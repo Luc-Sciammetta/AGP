@@ -57750,6 +57750,7 @@ const TRACK_DATA = {
   },
   singapore: {
     id: 'singapore',
+    raceLaps: 62,   // the real race: 62 laps (4.940 km); the 4.886 km centreline here would give 63 for 305 km
     name: 'Marina Bay Street Circuit',
     country: 'Singapore',
     character: 'street',
@@ -78282,7 +78283,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-11-26 20:01';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-11-29 11:09';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -115081,6 +115082,17 @@ const Game = (() => {
       // one of the season's entries (else it stays unset: the setting, as before)
       const ti = G.settings ? G.settings.teamIndex | 0 : -1;
       if (c && Array.isArray(c.rounds) && c.team == null && c.standings && c.standings[ti] != null) { c.team = ti; up = true; }
+      // a season saved before its race settings kept the % RACE choice (user 2026-11-29: "I got a 29 lap Monaco at 50 %" - cfg kept
+      // round 1's lap count, lapPct dropped, every round raced it): a count off the fixed list -> the share nearest to it on round 1
+      if (c && c.cfg && !('lapPct' in c.cfg) && Array.isArray(c.rounds) && TRACK_DATA[c.rounds[0]]) {
+        const n = +c.cfg.laps; let p = 0;
+        if (n > 0 && ![3, 5, 10, 15, 20, 25].includes(n)) try {
+          const full = U.raceLaps(100, buildTrack(TRACK_DATA[c.rounds[0]], { fresh: true }).length, c.rounds[0]);
+          const b = [25, 50, 100].map(q => [q, Math.abs(n / full - q / 100) / (q / 100)]).sort((x, y) => x[1] - y[1])[0];
+          if (b[1] < 0.2) p = b[0];
+        } catch (e) { p = 0; }
+        c.cfg.lapPct = p; up = true;
+      }
       if (up) localStorage.setItem('apexgp.champ', JSON.stringify(c));
       return c;
     } catch (e) { return null; }
@@ -116151,7 +116163,7 @@ const Game = (() => {
   }
 
   // a championship's race settings, fixed for the season (menu.js shows them locked)
-  function seasonCfg(s) { const o = {}; for (const k of ['laps', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl']) if (s[k] !== undefined) o[k] = JSON.parse(JSON.stringify(s[k])); return o; }
+  function seasonCfg(s) { const o = {}; for (const k of ['laps', 'lapPct', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl']) if (s[k] !== undefined) o[k] = JSON.parse(JSON.stringify(s[k])); return o; }
   return { boot, startSession, onStart, onQuit, setPaused, getTrack, rebuildBrains, get modules() { return M; },
     loading: { run: withLoading, show: loadingShow, hide: loadingHide, get busy() { return LD.busy; } } };   // (the loading screen: net.js wraps its session build)
 })();
@@ -116160,6 +116172,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-11-26 20:01 -->
+<!-- Apex GP build 2026-11-29 11:09 -->
 </body>
 </html>

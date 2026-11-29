@@ -2554,6 +2554,7 @@ const TRACK_DATA = {
   },
   singapore: {
     id: 'singapore',
+    raceLaps: 62,   // the real race: 62 laps (4.940 km); the 4.886 km centreline here would give 63 for 305 km
     name: 'Marina Bay Street Circuit',
     country: 'Singapore',
     character: 'street',
