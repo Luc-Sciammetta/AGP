@@ -18371,17 +18371,10 @@ const Race = (() => {
     // the entry / exit road (Physics in road coordinates); the AI keeps the autopilot until ROAD_REL m after the last one
     // (uRel, if that is past the limiter-end line), its own driving staying in the track's frame
     g.uRel = pit.autoU1 != null && pit.autoU1 + ROAD_REL > uL1 ? Math.min(P - 1, pit.autoU1 + ROAD_REL) : null;
-    // uHand: the player's hand-back - the limiter-end line, or ROAD_REL m past the end of a pit road that still turns > 10 deg
-    // after that line (user 2026-10-30: Monaco's line lies in the merge road's S, the car 50 deg off the lane after it went
-    // off to the left with the wheel straight; the autopilot now takes it through the S, the speed limit still ends at uL1)
+    // uHand: the player's hand-back = the limiter-end line, always (user 2026-11-29: "in Monaco the player doesn't get control of
+    // the car at the pit exit limiter, it's at the start finish line" - from 2026-10-30 to now it was pushed past Monaco's line to
+    // the end of the merge road's S, ~10 m before the line; the player now drives the S from the limiter line)
     g.uHand = uL1;
-    for (const r of pit.roads || []) {
-      if (!(uL1 > r.u0 && uL1 < r.u1) || !(r.n > 3) || !r.X) continue;
-      const hd = i => Math.atan2(r.Z[i + 1] - r.Z[i], r.X[i + 1] - r.X[i]), i0 = Math.min(r.n - 2, Math.round((uL1 - r.u0) / (r.u1 - r.u0) * (r.n - 1)));
-      let turn = 0;
-      for (let i = i0 + 1; i < r.n - 1; i++) turn = Math.max(turn, Math.abs(U.wrapAngle(hd(i) - hd(i0))));
-      if (turn > 10 * Math.PI / 180) g.uHand = Math.max(g.uHand, Math.min(P - 1, r.u1 + ROAD_REL));
-    }
     // road ends where the lane crosses the track's normals obliquely (> 10 deg, e.g. a road leaving round a bend): the
     // fast-lane shift (laneD) is along the track's normal on the path but along the road's own on the road, so it fades
     // out within ROAD_FADE m of such an end (no sideways / along-lane jump of the autopilot's line there)

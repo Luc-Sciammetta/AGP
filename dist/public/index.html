@@ -73567,17 +73567,10 @@ const Race = (() => {
     // the entry / exit road (Physics in road coordinates); the AI keeps the autopilot until ROAD_REL m after the last one
     // (uRel, if that is past the limiter-end line), its own driving staying in the track's frame
     g.uRel = pit.autoU1 != null && pit.autoU1 + ROAD_REL > uL1 ? Math.min(P - 1, pit.autoU1 + ROAD_REL) : null;
-    // uHand: the player's hand-back - the limiter-end line, or ROAD_REL m past the end of a pit road that still turns > 10 deg
-    // after that line (user 2026-10-30: Monaco's line lies in the merge road's S, the car 50 deg off the lane after it went
-    // off to the left with the wheel straight; the autopilot now takes it through the S, the speed limit still ends at uL1)
+    // uHand: the player's hand-back = the limiter-end line, always (user 2026-11-29: "in Monaco the player doesn't get control of
+    // the car at the pit exit limiter, it's at the start finish line" - from 2026-10-30 to now it was pushed past Monaco's line to
+    // the end of the merge road's S, ~10 m before the line; the player now drives the S from the limiter line)
     g.uHand = uL1;
-    for (const r of pit.roads || []) {
-      if (!(uL1 > r.u0 && uL1 < r.u1) || !(r.n > 3) || !r.X) continue;
-      const hd = i => Math.atan2(r.Z[i + 1] - r.Z[i], r.X[i + 1] - r.X[i]), i0 = Math.min(r.n - 2, Math.round((uL1 - r.u0) / (r.u1 - r.u0) * (r.n - 1)));
-      let turn = 0;
-      for (let i = i0 + 1; i < r.n - 1; i++) turn = Math.max(turn, Math.abs(U.wrapAngle(hd(i) - hd(i0))));
-      if (turn > 10 * Math.PI / 180) g.uHand = Math.max(g.uHand, Math.min(P - 1, r.u1 + ROAD_REL));
-    }
     // road ends where the lane crosses the track's normals obliquely (> 10 deg, e.g. a road leaving round a bend): the
     // fast-lane shift (laneD) is along the track's normal on the path but along the road's own on the road, so it fades
     // out within ROAD_FADE m of such an end (no sideways / along-lane jump of the autopilot's line there)
@@ -78283,7 +78276,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-11-29 11:09';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-11-29 18:11';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -79857,7 +79850,7 @@ const Engineer = (() => {
     if (!S) return null;
     const t = S.race.t;
     if ((o.verb || 0) > S.verb) return null;
-    if (!neuOk(o.key) && neuKind(S.race)) { S.stats.neu = (S.stats.neu || 0) + 1; return null; }
+    if (!o.asked && !neuOk(o.key) && neuKind(S.race)) { S.stats.neu = (S.stats.neu || 0) + 1; return null; }
     const last = S.lastKey[o.key];
     if (last != null && o.cool && t - last < o.cool) return null;
     const pri = o.pri != null ? o.pri : 2;
@@ -79885,7 +79878,7 @@ const Engineer = (() => {
   function flush(G) {
     const race = S.race, t = race.t;
     for (let i = S.q.length - 1; i >= 0; i--) if (t - S.q[i].t0 > S.q[i].maxAge) { const x = S.q.splice(i, 1)[0]; S.stats.expired[x.key] = (S.stats.expired[x.key] || 0) + 1; }
-    if (S.q.length && neuKind(race)) for (let i = S.q.length - 1; i >= 0; i--) if (!neuOk(S.q[i].key)) {   // (the SC / VSC came out: racing calls go)
+    if (S.q.length && neuKind(race)) for (let i = S.q.length - 1; i >= 0; i--) if (!S.q[i].asked && !neuOk(S.q[i].key)) {   // (the SC / VSC came out: racing calls go)
       const x = S.q.splice(i, 1)[0]; S.stats.dropped[x.key] = (S.stats.dropped[x.key] || 0) + 1; S.stats.neu = (S.stats.neu || 0) + 1;
     }
     if (!S.q.length) return;
@@ -81556,17 +81549,21 @@ const Engineer = (() => {
     if (!G || !G.race || !G.player || !on(G)) return false;
     if (!S || S.race !== G.race) init(G);
     const P = G.player, race = G.race;
+    if (what && what !== 'gaps' && ASK[what]) {   // (the radio list: one topic)
+      queue({ key: 'ask', cat: ASK[what].cat, pri: 1, verb: 0, urgent: true, asked: true, maxAge: 3, data: { topic: what }, build: () => answer(G, what) });
+      return true;
+    }
     if (QS()) {   // qualifying: the session position + the cut
       queue({ key: 'ask', cat: 'lap', pri: 1, verb: 0, urgent: true, asked: true, maxAge: 3, build: () => {
         const st = S.race.qs ? qStat(S.race.qs.idx, P) : null;
-        if (!st || st.best == null) return msg(['No time yet in ', sessN(S.race.qs ? S.race.qs.idx : 0), '.'], { short: 'NO TIME YET' });
+        if (!st || st.best == null) return msg(['No time yet in ', sessN(S.race.qs ? S.race.qs.idx : 0), '.'], { short: 'NO TIME YET', card: qCard(G, st) });
         const c = cutPart(G, st);
-        return msg([posP(st.pos), ', ', lapTP(st.best), c[0]], { short: 'P' + st.pos + ' · ' + fmtLap(st.best), sub: c[1] });
+        return msg([posP(st.pos), ', ', lapTP(st.best), c[0]], { short: 'P' + st.pos + ' · ' + fmtLap(st.best), sub: c[1], card: qCard(G, st) });
       } });
       return true;
     }
     if (race.mode === 'timetrial' || (race.order || []).length < 2) {
-      queue({ key: 'ask', cat: 'lap', pri: 1, verb: 0, urgent: true, asked: true, maxAge: 3, build: () => P.bestLap ? msg(['Best lap is ', lapTP(P.bestLap), '.'], { short: 'BEST ' + fmtLap(P.bestLap) }) : msg('No lap time yet.', { short: 'NO TIME YET' }) });
+      queue({ key: 'ask', cat: 'lap', pri: 1, verb: 0, urgent: true, asked: true, maxAge: 3, build: () => P.bestLap ? msg(['Best lap is ', lapTP(P.bestLap), '.'], { short: 'BEST ' + fmtLap(P.bestLap), card: [['BEST', fmtLap(P.bestLap)], P.lastLap ? ['LAST', fmtLap(P.lastLap) + ' (' + sgn(P.lastLap - P.bestLap) + ')'] : null].filter(Boolean) }) : msg('No lap time yet.', { short: 'NO TIME YET' }) });
       return true;
     }
     const nz = neuKind(race);
@@ -81576,7 +81573,7 @@ const Engineer = (() => {
         if (!n) return null;
         const what = n === 'red' ? 'Red flag' : n === 'vsc' ? 'VSC' : 'Safety car', todo = n === 'red' ? 'Follow the cars into the pit lane.'
           : n === 'vsc' ? 'Keep the delta positive.' : si && si.m === 1 ? 'Catch up the queue.' : si && si.m === 4 ? 'You lead the queue.' : 'Hold position, stay close.';
-        return msg([what, ', ', posP(P.pos), '. ', todo], { short: what.toUpperCase() + ' · P' + P.pos, sub: todo.replace(/\.$/, '').toUpperCase() });
+        return msg([what, ', ', posP(P.pos), '. ', todo], { short: what.toUpperCase() + ' · P' + P.pos, sub: todo.replace(/\.$/, '').toUpperCase(), card: [['POSITION', 'P' + P.pos + ' OF ' + race.order.length], ['DO', todo.replace(/\.$/, '').toUpperCase()]] });
       } });
       return true;
     }
@@ -81588,17 +81585,235 @@ const Engineer = (() => {
     const a = aheadOf(race, P), b = behindOf(race, P);
     const ga = a && sameLap(P, a) ? P.gapAhead : null, gb = b && sameLap(P, b) ? b.gapAhead : null;
     const facts = { pos: P.pos }, data = { pos: P.pos }, parts = [posP(P.pos), '. '];
-    if (ga == null && gb == null) return msg([parts, 'Clear air.'], { short: 'P' + P.pos + ' · CLEAR AIR', facts, data });
+    if (ga == null && gb == null) return msg([parts, 'Clear air.'], { short: 'P' + P.pos + ' · CLEAR AIR', facts, data, card: gapCard(race, P, a, b, ga, gb).filter(Boolean) });
     if (ga != null) { parts.push(nm(a), ' ', gapP(ga), ' ahead'); facts['gap:a:' + a.code] = r1(ga); data.ahead = { code: a.code, gap: ga }; }
     if (gb != null) { parts.push(ga != null ? ', ' : '', nm(b), ' ', gapP(gb), ' behind'); facts['gap:b:' + b.code] = r1(gb); data.behind = { code: b.code, gap: gb }; }
     parts.push('.');
     const short = ga != null ? 'GAP AHEAD ' + gapT(ga) : 'GAP BEHIND ' + gapT(gb);
     const sub = 'P' + P.pos + (ga != null && gb != null ? ' · BEHIND ' + g1(gb) : '');
-    return msg(parts, { short, sub, facts, data });
+    return msg(parts, { short, sub, facts, data, card: gapCard(race, P, a, b, ga, gb).filter(Boolean) });
+  }
+
+  // ---------- the radio list (user 2026-11-29: "a way to see basically everything the engineer can say, on command"): a topic
+  // asked from the list (EngineerUI: hold the radio key / LB / the phone's RADIO button, then 1-8) -> one short spoken answer +
+  // an answer card (m.card: [label, value] rows, upper case, the numbers). Answered at once (asked: no pacing, also under the
+  // SC / VSC / red flag); built when said from the live race state, like every other call. topics(G): the list for this session
+  // (qualifying / time trial name some slots differently; off = nothing to say there in this mode).
+  const ASK = { gaps: { cat: 'gap' }, tyres: { cat: 'tyre' }, strategy: { cat: 'pit' }, weather: { cat: 'wx' }, pace: { cat: 'drive' }, car: { cat: 'info' }, rivals: { cat: 'pos' }, race: { cat: 'rc' } };
+  const TOPIC_IDS = ['gaps', 'tyres', 'strategy', 'weather', 'pace', 'car', 'rivals', 'race'];
+  function topics(G) {
+    const race = G && G.race, q = !!(race && race.phase === 'quali' && race.qs), tt = !!(race && race.mode === 'timetrial');
+    const L = q ? { gaps: 'POSITION', strategy: 'SESSION', rivals: 'AROUND US', race: 'RULES' } : tt ? { gaps: 'BEST LAP' } : {};
+    return TOPIC_IDS.map(id => ({ id, label: L[id] || id.toUpperCase(), off: tt && (id === 'strategy' || id === 'rivals' || id === 'race') }));
+  }
+  const TY1 = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTER', W: 'WET' };
+  const lapsP = n => (n === 1 ? 'a lap' : X(n + ' laps', wn(n) + ' laps'));
+  const sgn = x => (x > 0.04 ? '+' : x < -0.04 ? '\u2212' : '±') + Math.abs(x).toFixed(1);   // (card deltas)
+  const lapD = (a, b) => (isNum(a) && isNum(b) && a > 0 && b > 0 ? a - b : null);
+  const tyreTxt = c => (c && c.tyre ? (TY1[c.tyre.compound] || '?') + ' ' + (c.tyre.laps | 0) + ((c.tyre.laps | 0) === 1 ? ' LAP' : ' LAPS') : '');
+  const clk = t => { t = Math.max(0, Math.round(t)); return ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0'); };
+  const andList = a => (a.length < 2 ? a : [a.slice(0, -1).join(', '), ' and ', a[a.length - 1]]);
+  function gapCard(race, P, a, b, ga, gb) {
+    const L0 = race.order && race.order[0], gl = L0 && L0 !== P && sameLap(P, L0) && isNum(P.gapLeader) ? P.gapLeader : null;
+    const far = o => ((o.lapsDown | 0) < (P.lapsDown | 0) ? '+1 LAP' : (o.lapsDown | 0) > (P.lapsDown | 0) ? 'LAPPED' : '');
+    return [a ? ['AHEAD', NM(a) + ' ' + (ga != null ? gapT(ga) : far(a))] : ['AHEAD', 'NOBODY · LEADING'], b ? ['BEHIND', NM(b) + ' ' + (gb != null ? gapT(gb) : far(b))] : ['BEHIND', 'NOBODY'],
+      gl != null ? ['LEADER', NM(L0) + ' ' + gapT(gl)] : null];
+  }
+  function qCard(G, st) {
+    const qs = S.race.qs, left = qs && qs.st === 'green' ? Math.max(0, qs.len[qs.idx] - qs.t) : null;
+    return [st && st.best != null ? ['POSITION', 'P' + st.pos + ' · ' + fmtLap(st.best)] : ['POSITION', 'NO TIME YET'], st && st.best != null ? ['GAP', cutPart(G, st)[1] || '\u2014'] : null,
+      left != null ? ['TIME LEFT', clk(left)] : ['SESSION', String(qs ? qs.st : '').toUpperCase()]];
+  }
+  // the corner costing the most on the last lap: vs the fastest car there (beyond his general pace gap), else vs his own best
+  function worstCorner(G) {
+    const P = G.player, segs = S.TI.segs, n = segs.length, t = S.race.t, lapT = P.lastLap || 90, rows = [];
+    for (let j = 0; j < n; j++) {
+      const runs = S.plRuns[j], last = runs[runs.length - 1];
+      if (!last || t - last.at > 2.2 * lapT) continue;
+      let ref = S.aiBest[last.cat][j], vs = 'field';
+      if (!ref || !sameCond(ref, last)) { ref = S.plBest[j]; vs = 'own'; }
+      if (!ref || ref === last || !sameCond(ref, last)) continue;
+      rows.push({ j, last, ref, vs, loss: last.t - ref.t });
+    }
+    const ks = rows.filter(r => r.vs === 'field').map(r => r.last.t / r.ref.t).sort((a, b) => a - b), k = ks.length ? clamp(ks[ks.length >> 1], 0.97, 1.08) : 1;
+    let best = null;
+    for (const r of rows) { r.norm = r.loss - (r.vs === 'field' ? r.ref.t * (k - 1) * 0.6 : 0); if (r.loss >= 0.08 && r.norm > 0.03 && (!best || r.norm > best.norm)) best = r; }
+    if (!best) return null;
+    const c = diagnose(best.last.m, best.ref.m, segs[best.j]);
+    return { T: 'T' + segs[best.j].num, loss: best.loss, vs: best.vs, cause: c && c.k ? c : null };
+  }
+  function answer(G, id) {
+    const race = S.race, P = G.player, q = !!QS(), tt = race.mode === 'timetrial', o = { cat: ASK[id].cat, data: { topic: id } };
+    const a = !q && !tt ? aheadOf(race, P) : null, b = !q && !tt ? behindOf(race, P) : null;
+    const done = (parts, short, sub, card) => msg(parts, Object.assign(o, { short, sub: sub || '', card: card.filter(Boolean).slice(0, 5) }));
+    if (tt && (id === 'strategy' || id === 'rivals' || id === 'race')) return done("Nothing on that, it's just you and the clock.", 'TIME TRIAL', 'JUST YOU AND THE CLOCK', [['MODE', 'TIME TRIAL · JUST YOU AND THE CLOCK']]);
+    switch (id) {
+      case 'tyres': {
+        const c = P.tyre.compound, w = P.tyre.wear || 0, pct = Math.round(w * 100), age = P.tyre.laps | 0, k = typeof COMPOUNDS !== 'undefined' && COMPOUNDS[c];
+        const parts = [capP(tyreName(c)), ', ', age ? [lapsP(age), ' old'] : 'new', ', ', pctP(pct), ' worn.'], card = [['SET', tyreTxt(P)], ['WEAR', pct + '%' + (k && k.cliff ? ' · CLIFF ~' + Math.round(k.cliff * 100) + '%' : '')]];
+        let sub = pct + '% WORN';
+        if (!race.wearScale) { parts.push(' Tyre wear is off.'); card.push(['LIFE', 'NO WEAR']); }
+        else if (!q && !tt && race.laps && !P.finished) {
+          const life = tyreLife(G, P), rem = lapsLeft(race, P), n = Math.max(1, Math.round(life)), ok = life >= rem - 0.3;
+          parts.push(ok ? " They'll make the end." : isFinite(life) ? [' About ', lapsP(n), ' left in them.'] : '');
+          if (ok || isFinite(life)) { sub = ok ? 'OK TO THE FLAG' : '~' + n + ' LAPS LEFT'; card.push(['LIFE', sub]); }
+        }
+        if (!q && !tt && ruleOpen(race, P)) card.push(['RULE', 'SECOND COMPOUND STILL NEEDED']);
+        o.data.wear = w;
+        return done(parts, TY1[c] + 'S · ' + pct + '%', sub, card);
+      }
+      case 'weather': {
+        const W = q ? race.qs.W : race.wx, wr = W || G.weather || {}, r = +wr.rain || 0, w = +wr.wet || 0;
+        const nowP = r > 0.3 ? 'Heavy rain' : r > 0.05 ? 'Light rain' : w > 0.45 ? 'Dry, but the track is wet' : w > 0.15 ? 'Dry, the track is damp' : 'Dry';
+        const nowT = r > 0.3 ? 'HEAVY RAIN' : r > 0.05 ? 'LIGHT RAIN' : w > 0.45 ? 'WET TRACK' : w > 0.15 ? 'DAMP TRACK' : 'DRY';
+        const card = [['NOW', nowT + ' · TRACK ' + Math.round(w * 100) + '% WET']], parts = [nowP, '.'];
+        const ol = W && W.dynamic && !q && race.phase === 'racing' && typeof Weather !== 'undefined' && Weather.outlook ? Weather.outlook(W, G) : null, h = ol && ol.head;
+        let short = nowT, sub = '';
+        if (h && h.key !== 'done') {
+          const n = h.lap ? h.lap - ol.lap : 0;
+          const nx = { rain: n >= 1 ? ['Rain expected in ', lapsP(n)] : 'Rain expected this lap', maybe: ['A chance of rain', h.lap ? [' from lap ', numP(h.lap)] : ''], dry: 'No rain expected',
+            flag: r > 0.05 || w > 0.15 ? 'No more rain to the flag' : 'Dry to the flag', heavy: 'Heavier rain coming', ease: "It's easing", wet: 'Rain all the way to the flag' }[h.key];
+          if (nx) parts.push(' ', nx, '.');
+          card.push(['RADAR', h.main + (h.sub ? ' · ' + h.sub : '')]); sub = h.main;
+        } else if (!W || !W.dynamic) { parts.push(' Conditions are fixed for the session.'); card.push(['FORECAST', 'FIXED CONDITIONS']); sub = 'FIXED CONDITIONS'; }
+        else if (q && W) { const tr = W.trend || 0; if (tr < -0.02 && w > 0.1) { parts.push(" It's drying."); card.push(['TREND', 'DRYING']); } else if (tr > 0.03) { parts.push(" It's getting wetter."); card.push(['TREND', 'GETTING WETTER']); } }
+        const pl = !q && !tt && typeof Race !== 'undefined' && Race.weatherCall ? Race.weatherCall(G) : null;
+        if (pl && pl.c1 && catOf(pl.c1) !== catOf(P.tyre.compound)) {
+          const n = (pl.j | 0) + 1;
+          parts.push(' ', capP(tyreName(pl.c1)), pl.j > 0 ? [' in about ', lapsP(n), '.'] : ' now.');
+          card.push(['TYRES', TY1[pl.c1] + 'S ' + (pl.j > 0 ? 'IN ~' + n + ' LAPS' : 'NOW')]);
+        } else if (ol && ol.track) card.push(['TYRES', 'BEST: ' + ol.track.best]);
+        o.data.rain = r; o.data.wet = w;
+        return done(parts, short, sub, card);
+      }
+      case 'car': {
+        const d = P.dmg && P.dmgFx && !P.dmg.term ? P.dmg : null, dm = [];
+        if (d) {
+          for (const k of ['FL', 'FR', 'RL', 'RR']) if (d['t' + k] > 0) dm.push(['a puncture ' + WHEEL[k], 'PUNCTURE ' + k]);
+          const fw = Math.max(d.fwL || 0, d.fwR || 0);
+          if (fw >= 0.12) dm.push(['front wing', 'FRONT WING ' + Math.round(fw * 100) + '%']);
+          if ((d.rw || 0) >= 0.12) dm.push(['rear wing', 'REAR WING ' + Math.round(d.rw * 100) + '%']);
+          if ((d.fl || 0) >= 0.25) dm.push(['floor', 'FLOOR ' + Math.round(d.fl * 100) + '%']);
+          for (const k of ['FL', 'FR', 'RL', 'RR']) if ((d['s' + k] || 0) >= 0.35) dm.push(['suspension ' + WHEEL[k], 'SUSPENSION ' + k]);
+          if (Math.max(d.pdL || 0, d.pdR || 0) >= 0.4) dm.push(['sidepod', 'SIDEPOD']);
+        }
+        const cap0 = P.batteryCap || 4, bat = Math.round(clamp((P.battery || 0) / cap0, 0, 1) * 100);
+        const parts = [dm.length ? ['Damage: ', andList(dm.map(x => x[0])), '.'] : 'No damage, the car looks fine.', ' Battery ', pctP(bat), '.'];
+        const card = [['DAMAGE', dm.length ? dm.map(x => x[1]).join(' · ') : 'NONE'], ['BATTERY', bat + '%' + (P.boosting ? ' · DEPLOYING' : '')]];
+        if (!q && !tt) {
+          if (P.overtake) parts.push(" Overtake's on.");
+          else if (P.overtakeNext) parts.push(" You'll have Overtake next lap.");
+          card.push(['OVERTAKE', P.overtake ? 'ON' : P.overtakeNext ? 'NEXT LAP' : 'NOT ARMED']);
+        }
+        if (G.track && G.track.zoneAt) card.push(['STRAIGHT MODE', P.aeroLock ? 'NOT ENABLED YET' : 'ENABLED']);
+        o.data.dmg = dm.length; o.data.bat = bat;
+        return done(parts, dm.length ? 'DAMAGE: ' + dm[0][1] : 'NO DAMAGE', 'BATTERY ' + bat + '%', card);
+      }
+      case 'pace': {
+        const last = P.lastLap, best = P.bestLap, wc = worstCorner(G), card = [];
+        if (!last) return done('No lap time yet.', 'NO LAP TIME YET', '', [['LAST', 'NO TIME YET']]);
+        const parts = ['Last lap ', lapTP(last)];
+        card.push(['LAST', fmtLap(last) + (best && best < last - 0.05 ? ' · BEST ' + fmtLap(best) : ' · YOUR BEST')]);
+        if (q) {
+          const st = qStat(race.qs.idx, P), p0 = st && st.rows[0];
+          if (st && st.best != null && p0 && p0.best != null && st.pos > 1) { parts.push(', ', gapP(st.best - p0.best), ' off pole'); card.push(['POLE', fmtLap(p0.best) + ' (' + sgn(st.best - p0.best) + ')']); }
+          else if (st && st.pos === 1) { parts.push(', on provisional pole'); card.push(['POLE', 'YOU']); }
+        } else if (!tt) {
+          const ref = a && sameLap(P, a) ? a : race.order && race.order[0] !== P ? race.order[0] : null, d = ref ? lapD(ref.lastLap, last) : null;
+          if (d != null && Math.abs(d) >= 0.05 && !neuKind(race)) parts.push(', ', tenthsP(Math.abs(d)), d > 0 ? ' quicker than ' : ' slower than ', nm(ref));
+          for (const [lb, c] of [['AHEAD', a], ['BEHIND', b]]) { const dd = c ? lapD(c.lastLap, last) : null; if (dd != null) card.push([lb, NM(c) + ' ' + fmtLap(c.lastLap) + ' (' + sgn(dd) + ')']); }
+          const tr = S.trend;
+          if (tr && tr.a === a && isNum(tr.tA) && Math.abs(tr.tA) >= 0.1) card.push(['TREND', (tr.tA > 0 ? 'CLOSING ' : 'LOSING ') + Math.abs(tr.tA).toFixed(1) + ' S/LAP ON ' + NM(a)]);
+        }
+        parts.push('.');
+        if (wc) {
+          parts.push(' Most time lost in ', turnP(wc.T), '.');
+          card.push(['CORNER', wc.T + ': ' + (wc.cause ? wc.cause.short : 'TIME LOST') + ' · \u2212' + wc.loss.toFixed(1) + ' S' + (wc.vs === 'own' ? ' TO YOUR BEST' : '')]);
+        }
+        o.data.last = last; o.data.corner = wc ? wc.T : null;
+        return done(parts, 'LAST ' + fmtLap(last), wc ? wc.T + ' · \u2212' + wc.loss.toFixed(1) + ' S' : '', card);
+      }
+      case 'strategy': {
+        if (q) {
+          const qs = race.qs, left = qs.st === 'green' ? Math.max(0, qs.len[qs.idx] - qs.t) : null, lapT = P.lastLap || P.bestLap || 90, n = left != null ? Math.ceil(left / lapT) : 0;
+          const parts = left == null ? [cap(sessN(qs.idx)), " isn't running."] : [left >= 60 ? [numP(Math.round(left / 60)), Math.round(left / 60) === 1 ? ' minute' : ' minutes'] : [numP(left), ' seconds'], ' left in ', sessN(qs.idx), n ? [', time for about ', lapsP(n), '.'] : ', no time for another lap.'];
+          return done(parts, left != null ? clk(left) + ' LEFT' : String(qs.st).toUpperCase(), n ? '~' + n + (n === 1 ? ' LAP' : ' LAPS') + ' LEFT' : '', [['SESSION', sessN(qs.idx).toUpperCase()], left != null ? ['TIME LEFT', clk(left)] : null, left != null ? ['LAPS LEFT', '~' + n] : null, ['CAR', P.inPitLane || P.kinematic ? 'IN THE PITS' : 'ON TRACK']]);
+        }
+        if (!race.laps || !G.track.pit) return done('No pit stops in this race.', 'NO PIT STOPS', '', [['PLAN', 'NO PIT STOPS']]);
+        const ps = PSt(), pl = ps && ps.plan, call = callOf(), lap = P.lap | 0, parts = [], card = [];
+        if (call) { const tn = tyreName(call.compound || planTyre(G, race, P)); parts.push("We're boxing this lap for ", tn, '.'); card.push(['BOX', 'THIS LAP · ' + tn.toUpperCase()]); }
+        else if (pl) { parts.push(pl.stops ? 'The plan is ' : '', pl.stops ? planP(pl) : 'No more stops, these go to the end', '.'); card.push(['PLAN', pl.stops ? pl.stops + (pl.stops === 1 ? ' STOP · ' : ' STOPS · ') + pl.seq.join('-') + ' · LAP ' + pl.laps.join(', ') : 'NO STOP · TO THE END']); }
+        else if (!race.wearScale && !ruleOpen(race, P)) { parts.push('Tyre wear is off, no stop needed.'); card.push(['PLAN', 'NO STOP NEEDED']); }
+        if (!call && pl && pl.stops) { const n = pl.laps[0] - lap; card.push(['NEXT STOP', n <= 0 ? 'THIS LAP' : 'IN ' + n + (n === 1 ? ' LAP' : ' LAPS') + ' · LAP ' + pl.laps[0]]); }
+        if (pl && pl.alt && isNum(pl.alt.dt)) card.push(['OPTION', pl.alt.stops + (pl.alt.stops === 1 ? ' STOP' : ' STOPS') + ' · ' + (pl.alt.dt >= 0 ? '+' : '\u2212') + Math.abs(pl.alt.dt).toFixed(0) + ' S']);
+        const rj = onTrackP(P) && lapsLeft(race, P) >= 1.5 && typeof Race !== 'undefined' && Race.rejoinAt ? Race.rejoinAt(G, P) : null, rjOk = !!rj && rj.pos >= 1 && rj.pos <= (race.order || []).length;
+        if (rjOk) {
+          const beh = rj.a && rj.ga < 2.5 && sameLap(P, rj.a);
+          parts.push(" Box now and you'd be out in ", ordP(rj.pos), beh ? [', behind ', nm(rj.a)] : '', '.');
+          card.push(['BOX NOW', 'OUT ~P' + rj.pos + (beh ? ' BEHIND ' + NM(rj.a) : '')]);
+          o.data.rejoin = rj.pos;
+        }
+        const nz = neuKind(race);
+        if (race.pitLossEst > 0) card.push(['STOP COSTS', '~' + Math.round(race.pitLossEst) + ' S' + (nz === 'sc' || nz === 'vsc' ? ' · CHEAPER NOW' : '')]);
+        if (ruleOpen(race, P)) card.push(['RULE', 'SECOND COMPOUND STILL NEEDED']);
+        if (!parts.length) parts.push('No stop planned.');
+        return done(parts, call ? 'BOX THIS LAP' : pl ? (pl.stops ? pl.stops + (pl.stops === 1 ? ' STOP' : ' STOPS') + ' PLANNED' : 'NO MORE STOPS') : 'STRATEGY', rjOk ? 'BOX NOW: OUT ~P' + rj.pos : '', card);
+      }
+      case 'rivals': {
+        if (q) {
+          const st = qStat(race.qs.idx, P);
+          if (!st || st.best == null) return done('No time yet, set a lap first.', 'NO TIME YET', '', [['POSITION', 'NO TIME YET']]);
+          const up = st.rows[st.pos - 2], dn = st.rows[st.pos], car = r => (G.cars || []).find(c => c.id === r.id), parts = [], card = [];
+          if (up && up.best != null) { const c = car(up); parts.push(nm(c), ' is ', gapP(st.best - up.best), ' ahead.'); card.push(['AHEAD', 'P' + (st.pos - 1) + ' ' + NM(c) + ' ' + fmtLap(up.best) + ' (' + sgn(up.best - st.best) + ')']); }
+          if (dn && dn.best != null) { const c = car(dn); parts.push(parts.length ? ' ' : '', nm(c), ' is ', gapP(dn.best - st.best), ' behind.'); card.push(['BEHIND', 'P' + (st.pos + 1) + ' ' + NM(c) + ' ' + fmtLap(dn.best) + ' (' + sgn(dn.best - st.best) + ')']); }
+          if (!parts.length) parts.push(st.pos === 1 ? "You're quickest, nobody close." : 'Nobody close.');
+          return done(parts, 'P' + st.pos + ' · ' + fmtLap(st.best), cutPart(G, st)[1], card);
+        }
+        const parts = [], card = [], one = (c, side) => {
+          if (!c) return;
+          const age = c.tyre ? c.tyre.laps | 0 : 0;
+          parts.push(parts.length ? ' ' : '', nm(c), ' ', side, ', ', tyreName(c.tyre && c.tyre.compound), age ? [', ', lapsP(age), ' old'] : ', new', '.');
+          const d = lapD(c.lastLap, P.lastLap), st = c.pitStops | 0;
+          card.push([side.toUpperCase(), NM(c) + ' · ' + tyreTxt(c) + ' · ' + st + (st === 1 ? ' STOP' : ' STOPS') + (c.penalty > 0 ? ' · +' + c.penalty + ' S PEN' : '') + (d != null ? ' · LAST ' + sgn(d) : '')]);
+        };
+        one(a, 'ahead'); one(b, 'behind');
+        if (!a && !b) return done('Nobody near us.', 'NOBODY NEAR', '', [['NEAR', 'NOBODY']]);
+        const da = a ? lapD(a.lastLap, P.lastLap) : null, db = b ? lapD(b.lastLap, P.lastLap) : null;   // (+ = he was slower)
+        if (neuKind(race)) { /* (laps under the SC / VSC: no pace to compare) */ }
+        else if (db != null && db <= -0.15) parts.push(' ', capP(hasN(b)), ' quicker by ', tenthsP(-db), '.');
+        else if (da != null && da <= -0.15) parts.push(' ', capP(hasN(a)), ' quicker by ', tenthsP(-da), '.');
+        return done(parts, a ? 'AHEAD: ' + NM(a) : 'BEHIND: ' + NM(b), a && b ? 'BEHIND: ' + NM(b) : '', card);
+      }
+      case 'race': {
+        const tl = race.pen && race.pen.tl, card = [], parts = [];
+        if (q) {
+          const qs = race.qs, cut = qs.idx < qs.fmt.k - 1 ? qs.fmt.start[qs.idx + 1] : null;
+          parts.push(cut ? ['Top ', numP(cut), ' go through.'] : 'Fastest lap takes pole.', ' Track limits delete the lap.');
+          card.push(['SESSION', sessN(qs.idx).toUpperCase() + ' (' + (qs.idx + 1) + ' OF ' + qs.fmt.k + ')'], ['CUT', cut ? 'TOP ' + cut + ' GO THROUGH' : 'FASTEST TAKES POLE'], ['TRACK LIMITS', 'LAP DELETED']);
+          return done(parts, sessN(qs.idx).toUpperCase(), cut ? 'TOP ' + cut + ' GO THROUGH' : 'POLE SHOOTOUT', card);
+        }
+        const left = race.laps ? lapsLeft(race, P) : null;
+        parts.push(left == null ? '' : left <= 1 ? 'Last lap, ' : [numP(left), ' laps to go, '], posP(P.pos), '.');
+        card.push(['POSITION', 'P' + P.pos + ' OF ' + race.order.length + (left != null ? ' · ' + (left <= 1 ? 'LAST LAP' : left + ' LAPS TO GO') : '')]);
+        if (P.penalty > 0) { parts.push(' ', numP(P.penalty), ' second penalty.'); card.push(['PENALTY', '+' + P.penalty + ' S']); }
+        if (tl && P.tlWarn > 0) { parts.push(' Track limits, warning ', numP(P.tlWarn), ' of ', numP(tl.warn), '.'); card.push(['TRACK LIMITS', P.tlWarn + ' OF ' + tl.warn]); }
+        const inv = race.inv && race.inv.list ? race.inv.list.filter(x => x.car === P || x.oth === P) : [];
+        const me = inv.find(x => x.car === P), them = inv.find(x => x.oth === P);
+        if (me) { parts.push(" We're under investigation."); card.push(['STEWARDS', 'INVESTIGATING US' + (me.reason ? ' · ' + String(me.reason).toUpperCase() : '')]); }
+        else if (them) card.push(['STEWARDS', 'INVESTIGATING ' + NM(them.car)]);
+        if (!(P.penalty > 0) && !(tl && P.tlWarn > 0) && !me) card.push(['PENALTIES', 'NONE']);
+        const nz = neuKind(race);
+        if (nz) { const w = nz === 'red' ? 'Red flag' : nz === 'vsc' ? 'VSC' : 'Safety car'; parts.push(' ', w, nz === 'red' ? '.' : ' out.'); card.push(['RACE CONTROL', w.toUpperCase()]); }
+        const fl = race.fastestLap;
+        if (fl && fl.car) { if (fl.car === P) parts.push(' You have fastest lap.'); card.push(['FASTEST LAP', (fl.car === P ? 'YOU' : NM(fl.car)) + ' ' + fmtLap(fl.time)]); }
+        return done(parts, 'P' + P.pos + (left != null ? ' · ' + (left <= 1 ? 'LAST LAP' : left + ' TO GO') : ''), P.penalty > 0 ? '+' + P.penalty + ' S PENALTY' : '', card);
+      }
+    }
+    return null;
   }
 
   return {
-    step, request,
+    step, request, topics, TOPICS: TOPIC_IDS,
     // delivered messages since `seq` (display / voice layer); the whole log (pause screen)
     feed: (G, seq) => (S && G && S.race === G.race ? S.log.filter(m => m.seq > (seq || 0)) : []),
     log: G => (S && G && S.race === G.race ? S.log : []),
@@ -105730,7 +105945,7 @@ html.agp-touch .agp-rl-head kbd, html.agp-touch .agp-rl-head > em { display: non
       <div class="agp-tc-btn agp-tc-aero" data-h="aero"><b>STRAIGHT</b><small>MODE</small></div>
       <div class="agp-tc-btn agp-tc-boost" data-h="boost"><b>BOOST</b><small>ERS</small></div>
       <div class="agp-tc-l" data-h="left"></div><div class="agp-tc-r" data-h="right"></div>
-      <div class="agp-tc-top"><b class="agp-tc-ps" data-a="pause" aria-label="Pause"></b><b data-a="camera">CAM</b><b data-a="reset">RESET</b><b class="agp-tc-fs" data-a="fs">\u26f6</b><b class="agp-tc-wheel" data-a="recenter" aria-label="Recenter tilt">${WHEEL}</b><b class="agp-tc-tchip" data-a="tilt">TILT</b></div>
+      <div class="agp-tc-top"><b class="agp-tc-ps" data-a="pause" aria-label="Pause"></b><b data-a="camera">CAM</b><b data-a="reset">RESET</b><b class="agp-tc-radio" data-a="radio">RADIO</b><b class="agp-tc-fs" data-a="fs">\u26f6</b><b class="agp-tc-wheel" data-a="recenter" aria-label="Recenter tilt">${WHEEL}</b><b class="agp-tc-tchip" data-a="tilt">TILT</b></div>
       <div class="agp-tc-prompt"><b class="agp-tc-go" data-a="tilt">ENABLE TILT STEERING</b><span>Turn the phone like a steering wheel. Until then, steer with the on-screen buttons.</span><em data-a="notilt">USE BUTTONS</em></div>
       <div class="agp-tc-toast"></div>`;
     (document.getElementById('app') || document.body).appendChild(layer);
@@ -105763,6 +105978,12 @@ html.agp-touch .agp-rl-head kbd, html.agp-touch .agp-rl-head > em { display: non
     layer.addEventListener('pointercancel', up);
     layer.addEventListener('lostpointercapture', up);
     layer.addEventListener('contextmenu', e => e.preventDefault());
+    // RADIO (user 2026-11-29): a tap asks for the gaps, a long-press opens the engineer's RADIO list (EngineerUI)
+    const rb = layer.querySelector('.agp-tc-radio');
+    if (rb && typeof EngineerUI !== 'undefined') {
+      rb.addEventListener('pointerdown', e => { e.preventDefault(); if (EngineerUI.radioOpen && EngineerUI.radioOpen()) EngineerUI.closeRadio(); else if (EngineerUI.radioHold) EngineerUI.radioHold(); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) rb.addEventListener(ev, () => { if (EngineerUI.radioRelease) EngineerUI.radioRelease(); });
+    }
     layer.addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (a && layer.contains(a)) { e.preventDefault(); tap(a.dataset.a); wake(); } });
     // HUD pit panel: tap a tyre, \u2212 / + for the wings
     const hud = document.getElementById('hud');
@@ -105796,6 +106017,7 @@ html.agp-touch .agp-rl-head kbd, html.agp-touch .agp-rl-head > em { display: non
     if (a === 'pause') once.pause = true;
     else if (a === 'camera') once.camera = true;
     else if (a === 'reset') once.reset = true;
+    else if (a === 'radio') { /* (pointer down / up below: tap = gaps, long-press = the RADIO list) */ }
     else if (a === 'recenter') { recenter(); flashWheel(); }
     else if (a === 'fs') { if (window.AGP_toggleFullscreen) { try { window.AGP_toggleFullscreen(); } catch (e) { /* ignore */ } } lockLandscape(); }
     else if (a === 'tilt') { enableTilt(); promptOff = true; }
@@ -112086,7 +112308,7 @@ const Input = (() => {
     { id: 'honk', group: 'drive', label: 'Honk (pick the sound in HONK)', keys: ['KeyH', 'KeyE'] },   // (honk.js)
     { id: 'boost', group: 'ers', label: 'Boost (battery)', keys: ['ShiftLeft', 'ShiftRight'] },
     { id: 'aero', group: 'ers', label: 'Straight mode (in zones)', keys: ['Space', null] },   // (E moved to honk, user 2026-10-19)
-    { id: 'radio', group: 'ers', label: 'Team radio: ask for the gaps', keys: ['KeyQ', null] },   // (EngineerUI)
+    { id: 'radio', group: 'ers', label: 'Team radio: tap = gaps, hold = RADIO list (1-8)', keys: ['KeyQ', null] },   // (EngineerUI)
     { id: 'camera', group: 'view', label: 'Change camera', keys: ['KeyC', null] },
     { id: 'mirror', group: 'view', label: 'Rear-view mirror on / off', keys: ['KeyM', null] },
     { id: 'tower', group: 'view', label: 'Timing tower: next view', keys: ['KeyT', null] },
@@ -112201,12 +112423,13 @@ const Input = (() => {
         if (Math.abs(ax) > 0.01) steer = ax; else if (target === 0) steer = 0;
       }
       if (b(2) > 0.5 || b(5) > 0.5) boost = true;
-      if (bp(0)) aero = true;
+      const rOpen = typeof EngineerUI !== 'undefined' && EngineerUI.radioOpen && EngineerUI.radioOpen();   // (the RADIO list takes A + the D-pad while open)
+      if (bp(0) && !rOpen) aero = true;
       if (bp(3)) cam = true;
       if (bp(9)) pause = true;
       if (bp(8)) reset = true;
-      if (bp(14)) comp = 'S'; if (bp(12)) comp = 'M'; if (bp(15)) comp = 'H';
-      if (bp(13)) fwc = true;   // (d-pad down: the front wing call)
+      if (!rOpen) { if (bp(14)) comp = 'S'; if (bp(12)) comp = 'M'; if (bp(15)) comp = 'H'; }
+      if (bp(13) && !rOpen) fwc = true;   // (d-pad down: the front wing call)
       if (pad.buttons.some((x, i) => x.value > 0.5 && !(padPrev[i] > 0.5))) out.anyPress = true;
       padPrev = pad.buttons.map(x => x.value);
       if (kUp || kDown || kL || kR) out.usingPad = false;
@@ -112247,7 +112470,11 @@ const Input = (() => {
 //     edge, mid height), POP_MAX at most (the newest at the bottom), each for 3.5-7 s by its length; off: none.
 //   Settings (G.settings): engineer, engVoice, engVisual, engPopups, engVerbosity (logic), engVoiceVol, engVoiceName.
 //   Pause screen: logHTML(G) = the scrollable radio log (menu timing board, RADIO tab).
-//   Radio key (Input action 'radio', Q by default): ask for the gaps.
+//   Radio key (Input action 'radio', Q by default): a tap asks for the gaps; held RADIO_HOLD s it opens the RADIO list (user
+//     2026-11-29: "see basically everything the engineer can say, on command"): Engineer.topics(G), 1-8 ask one (the number keys
+//     are taken from the pit panel only while the list is open), Q / Esc / RADIO_OPEN s close it; the race keeps running. Gamepad:
+//     LB (button 4) the same, D-pad up / down + LB / A pick. Phones: the RADIO button (mobile.js: tap = gaps, long-press = list,
+//     tap a topic). An answer (m.card) shows as the callout + its answer card rows, CARD_DUR s.
 const EngineerUI = (() => {
   const COL = { box: '#e10600', pit: '#ffd12e', gap: '#f3f5f8', pos: '#f3f5f8', drive: '#27d7f5', wx: '#4aa8ff', tyre: '#ff8a1f',
     energy: '#ffd400', ot: '#b44cff', sm: '#19e06a', rc: '#ffd400', blue: '#2f7bff', lap: '#b44cff', fin: '#ffffff', info: '#27d7f5' };
@@ -112299,6 +112526,26 @@ const EngineerUI = (() => {
 .agp-hud .agp-banners { transition: top .25s ease; }
 /* (2026-10-20) inside the HUD's notification stack (hud.js .agp-ntf, under the race-control row): in its flow, no own spot */
 .agp-ntf > .agp-eng { position: static; transform: none; }
+/* answer card (an asked topic: m.card rows) under the callout's words */
+.agp-eng-card { display: none; grid-template-columns: auto 1fr; gap: .16em .8em; margin-top: .25em; padding-top: .4em; border-top: 1px solid rgba(255, 255, 255, .14); }
+.agp-eng-co.has-card .agp-eng-card { display: grid; }
+.agp-eng-card em { font: 700 .72em/1.35 var(--agp-fd, Arial, sans-serif); letter-spacing: .12em; color: var(--c); font-style: normal; white-space: nowrap; }
+.agp-eng-card b { font: 700 .8em/1.3 var(--agp-fd, Arial, sans-serif) !important; letter-spacing: .04em !important; color: #eef1f5 !important; white-space: normal !important; font-style: normal !important; }
+/* RADIO list (hold the radio key) */
+.agp-radio { position: absolute; right: 1.6em; top: 31%; display: none; flex-direction: column; gap: .2em; min-width: 13em; padding: .55em .55em .6em; border-radius: .35em;
+  background: rgba(10, 12, 18, .88); box-shadow: 0 .4em 1.4em rgba(0, 0, 0, .45); z-index: 3; pointer-events: auto; animation: agp-eng-in .2s ease-out both; }
+.agp-radio.on { display: flex; }
+.agp-radio h4 { margin: 0 0 .25em; font: italic 800 .95em/1 var(--agp-ft, Arial, sans-serif); letter-spacing: .14em; color: #27d7f5; display: flex; justify-content: space-between; gap: 1em; }
+.agp-radio h4 small { font: 700 .68em/1.4 var(--agp-fd, Arial, sans-serif); letter-spacing: .1em; color: #8e96a5; font-style: normal; }
+.agp-radio button { all: unset; cursor: pointer; display: flex; align-items: center; gap: .6em; padding: .32em .5em; border-radius: .2em; font: 700 .95em/1.1 var(--agp-fd, Arial, sans-serif); letter-spacing: .08em; color: #eef1f5; }
+.agp-radio button kbd { font: 800 .85em/1 var(--agp-fd, Arial, sans-serif); min-width: 1.4em; text-align: center; padding: .18em .2em; border-radius: .2em; background: rgba(255, 255, 255, .12); color: #fff; }
+.agp-radio button:hover, .agp-radio button.sel { background: rgba(39, 215, 245, .2); }
+.agp-radio button.off { opacity: .35; }
+html.agp-touch .agp-radio { right: auto; left: 50%; top: 16%; transform: translateX(-50%); animation: none; display: none; grid-template-columns: repeat(4, auto); min-width: 0; font-size: 1.1em; }
+html.agp-touch .agp-radio.on { display: grid; }
+html.agp-touch .agp-radio h4 { grid-column: 1 / -1; }
+html.agp-touch .agp-radio button kbd { display: none; }
+html.agp-touch .agp-radio button { padding: .6em .8em; background: rgba(255, 255, 255, .07); justify-content: center; }
 /* pause screen: radio log (menu timing board, RADIO tab) */
 .agp-eng-log { display: flex; flex-direction: column; gap: .25em; max-height: 100%; overflow-y: auto; padding-right: .3em; }
 .agp-el-row { --c: #27d7f5; display: grid; grid-template-columns: 5.6em 1.8em 14em 1fr; align-items: center; gap: .7em; padding: .45em .7em; border-radius: .2em;
@@ -112414,22 +112661,70 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     hudEl = host.querySelector('.agp-hud') || host;
     const el = document.createElement('div');
     el.className = 'agp-eng';
-    el.innerHTML = '<div class="agp-eng-co"><div class="agp-eng-ic"></div><div class="agp-eng-tx"><b></b><span></span><s></s><div class="agp-eng-wave"><i></i><i></i><i></i></div></div></div>';
+    el.innerHTML = '<div class="agp-eng-co"><div class="agp-eng-ic"></div><div class="agp-eng-tx"><b></b><span></span><div class="agp-eng-card"></div><s></s><div class="agp-eng-wave"><i></i><i></i><i></i></div></div></div>';
     const ntf = hudEl.querySelector('.agp-ntf');   // (the HUD's notification stack: the callout is its first card)
     if (ntf) ntf.insertBefore(el, ntf.firstChild); else hudEl.appendChild(el);
-    E = { root: el, co: el.firstChild, ic: el.querySelector('.agp-eng-ic'), main: el.querySelector('b'), sub: el.querySelector('.agp-eng-tx span'), bar: el.querySelector('s') };
+    E = { root: el, co: el.firstChild, ic: el.querySelector('.agp-eng-ic'), main: el.querySelector('b'), sub: el.querySelector('.agp-eng-tx span'), bar: el.querySelector('s'), card: el.querySelector('.agp-eng-card') };
+    E.radio = document.createElement('div'); E.radio.className = 'agp-radio'; hudEl.appendChild(E.radio);
+    E.radio.addEventListener('pointerdown', e => { const b = e.target.closest('button[data-i]'); if (b) { e.preventDefault(); e.stopPropagation(); pick(+b.dataset.i); } });
     E.pop = document.createElement('div'); E.pop.className = 'agp-eng-pop'; hudEl.appendChild(E.pop);   // (last in the HUD: after .agp-pclk for its ~ rule)
     const ss = SS();
     if (ss) { loadVoices(); if (ss.addEventListener) ss.addEventListener('voiceschanged', loadVoices); else ss.onvoiceschanged = loadVoices; }
-    // radio key: ask for the gaps (not while typing / in a menu)
+    // radio key: a tap asks for the gaps, held it opens the RADIO list (not while typing / in a menu). Capture phase: while the
+    // list is open its number keys are taken before Input / the HUD's pit panel see them
+    const isRadio = c => (typeof Input !== 'undefined' && Input.is ? Input.is('radio', c) : c === 'KeyQ');
     addEventListener('keydown', e => {
-      const hit = typeof Input !== 'undefined' && Input.is ? Input.is('radio', e.code) : e.code === 'KeyQ';
-      if (!hit || e.repeat || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || (typeof Menu !== 'undefined' && Menu.visible && Menu.visible())) return;
-      const G = typeof window !== 'undefined' ? window.G : null;
-      if (G && G.screen === 'race' && !G.paused && typeof Engineer !== 'undefined') Engineer.request(G, 'gaps');
-    });
+      if ((e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || (typeof Menu !== 'undefined' && Menu.visible && Menu.visible()) || !canAsk()) return;
+      const n = R.open ? /^(Digit|Numpad)([1-9])$/.exec(e.code) : null;
+      if (n) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pick(+n[2] - 1); return; }
+      if (!isRadio(e.code)) return;
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (R.open) { closeRadio(); return; }
+      holdStart('key');
+    }, true);
+    addEventListener('keyup', e => { if (isRadio(e.code)) holdEnd('key'); }, true);
+    addEventListener('blur', () => { R.hold = null; });
   }
-  const dispDur = m => (m.pri === 0 ? 4 : Math.max(2.5, Math.min(4, 1.7 + ((m.short || '').length + (m.sub || '').length * 0.4) * 0.07)));
+  const CARD_DUR = 6, RADIO_HOLD = 0.3, RADIO_OPEN = 5;
+  const cardOf = m => (Array.isArray(m.card) ? m.card.filter(r => Array.isArray(r) && r[0]) : []);
+  const dispDur = m => (cardOf(m).length ? CARD_DUR : m.pri === 0 ? 4 : Math.max(2.5, Math.min(4, 1.7 + ((m.short || '').length + (m.sub || '').length * 0.4) * 0.07)));
+  // ---------- the RADIO list ----------
+  const R = { open: false, t: 0, sel: 0, list: [], hold: null, padPrev: [] };
+  const gameG = () => (typeof window !== 'undefined' ? window.G : null);
+  const canAsk = () => { const G = gameG(); return !!(G && G.screen === 'race' && !G.paused && !G.attract && G.race && G.player && set(G, 'engineer', true) !== false && typeof Engineer !== 'undefined'); };
+  function ask(id) { const G = gameG(); if (canAsk()) Engineer.request(G, id); }
+  function openRadio() {
+    const G = gameG();
+    if (!E.radio || !canAsk() || !Engineer.topics) return;
+    R.list = Engineer.topics(G); R.open = true; R.t = 0; R.sel = Math.max(0, R.list.findIndex(x => !x.off));
+    const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('agp-touch');
+    E.radio.innerHTML = '<h4>RADIO<small>' + (touch ? 'TAP A TOPIC' : '1-' + R.list.length + ' · ' + esc(keyLabel()) + ' CLOSE') + '</small></h4>' +
+      R.list.map((x, i) => `<button data-i="${i}" class="${x.off ? 'off' : ''}${i === R.sel && R.pad ? ' sel' : ''}"><kbd>${i + 1}</kbd>${esc(x.label)}</button>`).join('');
+    E.radio.classList.add('on');
+  }
+  function closeRadio() { R.open = false; R.pad = false; if (E.radio) E.radio.classList.remove('on'); }
+  function pick(i) { const x = R.list[i]; if (!x) return; closeRadio(); ask(x.id); }   // (an 'off' topic still answers: nothing to report in this mode)
+  const keyLabel = () => { try { return (typeof Input !== 'undefined' && Input.label && Input.label('radio', ' / ')) || 'Q'; } catch (e) { return 'Q'; } };
+  // tap / hold (src: 'key' | 'pad' | 'touch'): a release before RADIO_HOLD s = the gaps; held = the list (stays open)
+  function holdStart(src) { if (!canAsk()) return; R.hold = { src, t: now(), opened: false }; }
+  function holdEnd(src) { const h = R.hold; if (!h || h.src !== src) return; R.hold = null; if (!h.opened) ask('gaps'); }
+  function radioStep(dt) {
+    if (R.hold && !R.hold.opened && now() - R.hold.t >= RADIO_HOLD) { R.hold.opened = true; R.pad = R.hold.src === 'pad'; openRadio(); }
+    // gamepad: LB = the radio button; with the list open, D-pad up / down move, LB / A ask
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null, pad = pads ? Array.from(pads).find(p => p && p.connected) : null;
+    if (pad) {
+      const v = i => (pad.buttons[i] ? pad.buttons[i].value : 0), was = i => (R.padPrev[i] || 0) > 0.5, prs = i => v(i) > 0.5 && !was(i), rel = i => v(i) <= 0.5 && was(i);
+      if (R.open && R.pad) {
+        const mv = prs(12) ? -1 : prs(13) ? 1 : 0;
+        if (mv) { R.sel = (R.sel + mv + R.list.length) % R.list.length; E.radio.querySelectorAll('button').forEach((b, i) => b.classList.toggle('sel', i === R.sel)); }
+        if (prs(0) || (prs(4) && !R.hold)) pick(R.sel);
+      } else if (prs(4)) holdStart('pad');
+      if (rel(4)) holdEnd('pad');
+      R.padPrev = pad.buttons.map(b => b.value);
+    }
+    if (R.open) { R.t += dt; if (R.t > RADIO_OPEN || !canAsk()) closeRadio(); }
+  }
   function show(m, voiced) {
     if (!E.co) return;
     const c = m.color || COL[m.cat] || COL.info;
@@ -112437,7 +112732,9 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     E.ic.innerHTML = ICON[m.cat] || ICON.info;
     E.main.textContent = m.short || m.text;
     E.sub.textContent = m.sub || '';
-    E.co.className = 'agp-eng-co on' + (m.pri === 0 || m.cat === 'box' && /BOX BOX/.test(m.short || '') ? ' is-crit' : '') + (m.cat === 'fin' && m.pri === 0 ? ' is-dark' : '') + (voiced ? ' is-voice' : '');
+    const card = cardOf(m);
+    E.card.innerHTML = card.map(r => '<em>' + esc(r[0]) + '</em><b>' + esc(r[1]) + '</b>').join('');
+    E.co.className = 'agp-eng-co on' + (card.length ? ' has-card' : '') + (m.pri === 0 || m.cat === 'box' && /BOX BOX/.test(m.short || '') ? ' is-crit' : '') + (m.cat === 'fin' && m.pri === 0 ? ' is-dark' : '') + (voiced ? ' is-voice' : '');
     E.bar.style.transition = 'none'; E.bar.style.transform = 'scaleX(1)';
     cur = { m, t: 0, dur: dispDur(m), out: false };
     void E.bar.offsetWidth;
@@ -112479,6 +112776,7 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     const ES = typeof Engineer !== 'undefined' ? Engineer.state : null;
     if (G.race !== lastRace) { lastRace = G.race; lastSeq = 0; reset(); }
     if (ES !== lastS) { lastS = ES; lastSeq = 0; }   // (engineer switched off and on again: a fresh log)
+    radioStep(Math.min(0.1, dt || 0));
     if (!racing) { if (shown) { shown = false; reset(); } return; }
     shown = true;
     if (G.paused) { stopVoice(); return; }
@@ -112486,7 +112784,7 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     const nz = typeof Engineer !== 'undefined' && Engineer.neutral ? Engineer.neutral(G) : null;
     if (nz && !lastNz) {
       const ok = k => !Engineer.neuOk || Engineer.neuOk(k);
-      if (cur && !cur.out && !ok(cur.m.key)) hide(false);
+      if (cur && !cur.out && !ok(cur.m.key) && !cur.m.asked) hide(false);
       q = q.filter(x => ok(x.m.key));
       if (pend && !ok(pend.m.key)) pend = null;
       const ss = SS();
@@ -112544,6 +112842,7 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
   }
 
   return { init, update, logHTML, voiceOptions, test, COL, ICON,
+    radioOpen: () => R.open, radioHold: () => holdStart('touch'), radioRelease: () => holdEnd('touch'), openRadio, closeRadio, ask,
     get speechAvailable() { return !!SS(); }, get voice() { return voiceSel ? voiceSel.name : null },
     show: (m) => show(Object.assign({ pri: 1, cat: 'info' }, m), false) };   // (tests / previews)
 })();
@@ -116172,6 +116471,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-11-29 11:09 -->
+<!-- Apex GP build 2026-11-29 18:11 -->
 </body>
 </html>
