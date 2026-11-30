@@ -16938,7 +16938,8 @@ const Race = (() => {
   const CAPTURE_AFTER = 70;               // m after the pit entry: a car on pit-lane asphalt is taken over
   const AI_CAPTURE = 55;                  // m before the pit entry: an AI car with wantPit is taken over
   const PIT_CAP_COS = 0.85, PIT_CAP_R = 0.35, PIT_CAP_SLIP = 0.3;   // an AI car taken at the pit entry: heading within ~32 deg of the track, yaw rate (rad/s), slip angle (§67)
-  const ROAD_REL = 3;                     // m: the AI's hand-back after the pit roads (track.pit.roads)
+  const ROAD_REL = 3;
+  const HAND_STRAIGHT = 12;                // m: the player's car straightens its wheels before the pit hand-back (pitPose)                     // m: the AI's hand-back after the pit roads (track.pit.roads)
   const ROAD_FADE = 30;                   // m: the fast-lane shift fades out towards an oblique pit-road end (pitGeometry)
   const FAR_EDGE = 2.2;                   // m: the fast lane's centre from a pit road's far edge (track.pit.boxIn, laneD)
   const BOX_BLEND = 22;                   // m: lateral move from the fast lane into / out of the pit box
@@ -20691,6 +20692,7 @@ const Race = (() => {
     rc.pxEnd = rc.dist + G.track.wrapS(G.track.pit.exitS - car.s);   // (the lane's end: a line crossed before it is on the exit road, qualiLine)
     car.kinematic = false; car.inPitLane = false; car.pitLimiter = false; car.pitState = null; car.pitProgress = null; car.pitCap = 0;
     car.aLong = 0; car.aLat = 0; car.r = 0;
+    if (ps.manual || ps.hand) { car.steer = 0; car.steerAngle = 0; }   // (the player: handed back with the wheels straight)
     car.lastPitTime = (ps.laneT1 != null ? ps.laneT1 : race.t) - (ps.laneT0 != null ? ps.laneT0 : ps.enterT);
     rc.pit = null; rc.pitCooldown = rc.dist + 150; rc.pxOn = manualPit(race, car);   // (pitExitLine: the exit road, not straight onto the track)
     let nz = null;   // no Straight mode in the zone the car rejoins in: locked until the next zone starts
@@ -20759,6 +20761,9 @@ const Race = (() => {
     car.brake = acc < -0.5 ? U.clamp(-acc / 30, 0.15, 1) : 0;
     const k = speed > 1 ? car.r / speed : 0, sm = CFG.car.steerMax;
     car.steerAngle = U.clamp(Math.atan(CFG.car.wheelbase * k), -sm, sm);
+    // (user 2026-11-30: "when the car gets to the pit exit limiter, make sure it is handed back with the wheels straight"): the
+    // player's car straightens its wheels over the last HAND_STRAIGHT m before the hand-back (release zeroes them and the yaw)
+    if ((ps.manual || ps.hand) && ps.state === 'exit' && ps.uExit != null) car.steerAngle *= U.smooth(U.clamp((ps.uExit - ps.u) / HAND_STRAIGHT, 0, 1));
     car.steer = car.steerAngle / sm;
     car.wheelRot += speed * dt / WHEEL_R;
     const kmh = speed * 3.6, top = CFG.car.gearTop;
@@ -20930,7 +20935,7 @@ const Race = (() => {
     if (!pit || !pg) return false;
     const box = pit.boxS && pit.boxS[boxIx(car)] != null ? pit.boxS[boxIx(car)] : pit.entryS + pg.P / 2;
     const uBox = U.clamp(Math.min(pg.P, track.wrapS(box - pit.entryS)), pg.uL0 + 1, Math.max(pg.uL0 + 1, pg.uL1 - 1));
-    const ps = { P: pg.P, pg, u: uBox, u0: uBox, v: 0, tau: 1, d0: 0, h0: 0, blend: 30, base0: 0, manual: false, uL0: pg.uL0, uL1: pg.uL1, uBox, uExit: !manualPit(race, car) && pg.uRel != null ? pg.uRel : manualPit(race, car) ? pg.uHand : pg.uL1,
+    const ps = { P: pg.P, pg, u: uBox, u0: uBox, v: 0, tau: 1, d0: 0, h0: 0, blend: 30, base0: 0, manual: false, uL0: pg.uL0, uL1: pg.uL1, uBox, hand: manualPit(race, car), uExit: !manualPit(race, car) && pg.uRel != null ? pg.uRel : manualPit(race, car) ? pg.uHand : pg.uL1,
       state: 'garage', stop: true, service: 0, serviceDur: 0, penServed: 0, enterT: race.t, aEntry: 12, speeding: false, garageT: race.t };
     ps.base0 = ps.d0 = laneD(track, pit, ps, uBox);
     pitPose(track, pit, car, ps, 0, 0);
