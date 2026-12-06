@@ -58503,7 +58503,9 @@ const TRACK_DATA = {
       fireworks: { colours: ['uae', 'uae', 'gold', 'silver', 'red', 'green'], sites: [
         { x: 100, z: 235, water: 1, h: [95, 150] }, { x: 205, z: 290, water: 1, h: [95, 150] }, { x: 255, z: 480, water: 1, h: [95, 150] },
         { x: 140, z: 570, water: 1, h: [95, 150] }, { x: 300, z: 420, water: 1, h: [95, 150] },
-        { x: 15, y: 57, z: 393, h: [60, 95] }, { x: 131, y: 62, z: 375, h: [60, 95] }, { x: 69, y: 7, z: -379, h: [80, 130] }] },
+        { x: 15, y: 57, z: 393, h: [60, 95] }, { x: 131, y: 62, z: 375, h: [60, 95] }, { x: 69, y: 7, z: -379, h: [80, 130] },
+        // straight ahead past the T1 run-off: what you see as you cross the line (3 entries so more of the show is there)
+        { x: 345, z: 60, h: [90, 140] }, { x: 360, z: 35, h: [90, 140] }, { x: 375, z: 10, h: [90, 140] }] },
       // (T2, trackside.json) the painted run-offs: Yas Marina's dark / light blue paint where the satellite shows it (else the grey tarmac)
       runoffPaint: [
         { from: 296, to: 500, side: 1, col: '#2f6fa8' }, { from: 524, to: 596, side: 1, col: '#2f6fa8' }, { from: 888, to: 1044, side: -1, col: '#2f6fa8' },
@@ -78719,7 +78721,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-06 16:55';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-06 17:28';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -90497,7 +90499,7 @@ const Fireworks = (() => {
       pend.push({ t: tB, f: () => { R = rr; burst(bp, tB, ty, c1, c2, cols, sc, ns); } });
     }
     function burst(bp, tB, type, c1, c2, cols, sc, ns) {
-      put(bp, [0, 0, 0], 0.4, c1, 26 * sc, 1, 0, 0, 2, 0.3, tB, 0);   // glow (sky flash), alpha capped
+      put(bp, [0, 0, 0], 0.28, c1, 26 * sc, 1, 0, 0, 2, 0.3, tB, 0);   // glow (sky flash), alpha capped
       flashes.push({ t: tB, c: c1, s: ns < 0.7 ? 0.6 : 1 });
       if (opt.sound && tB >= t - 0.3) { try { opt.sound({ x: bp[0], y: bp[1], z: bp[2], big: ns >= 0.7, crackle: type === 'crackle', t: tB }); } catch (e) { /* never in the way */ } }
       const ball = (n, spd, life, k, gs, size, tail, typ, colf, segs, lagS, alpha) => {
@@ -90559,11 +90561,11 @@ const Fireworks = (() => {
         upload();
         UN.uT.value = t; UN.uRes.value.set(W, H);
         UN.uScale.value = H * camera.projectionMatrix.elements[5] * 0.5;
-        // scene flash: the recent bursts' sum (decays in ~0.2 s), capped
+        // scene flash: the recent bursts' sum (decays in ~0.2 s), capped, x0.7 (30 % softer, 2026-12-06)
         let f = 0, cr = 0, cg = 0, cb = 0;
         for (let i = flashes.length - 1; i >= 0; i--) { const a = t - flashes[i].t; if (a > 1.2) { flashes.splice(i, 1); continue; } if (a < 0) continue;
           const w = Math.exp(-a * 6) * flashes[i].s; f += w; cr += flashes[i].c[0] * w; cg += flashes[i].c[1] * w; cb += flashes[i].c[2] * w; }
-        flash.k = Math.min(f, 1.2); if (f > 1e-3) { flash.r = cr / f; flash.g = cg / f; flash.b = cb / f; }
+        flash.k = Math.min(f, 1.2) * 0.7; if (f > 1e-3) { flash.r = cr / f; flash.g = cg / f; flash.b = cb / f; }
         if (t > endT && qi >= queue.length && !pend.length) FX.stop();
       },
       dispose() { for (const o of objs) { scene.remove(o); o.material.dispose(); } g.dispose(); active = false; },
@@ -118050,6 +118052,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-06 16:55 -->
+<!-- Apex GP build 2026-12-06 17:28 -->
 </body>
 </html>

@@ -3300,7 +3300,9 @@ const TRACK_DATA = {
       fireworks: { colours: ['uae', 'uae', 'gold', 'silver', 'red', 'green'], sites: [
         { x: 100, z: 235, water: 1, h: [95, 150] }, { x: 205, z: 290, water: 1, h: [95, 150] }, { x: 255, z: 480, water: 1, h: [95, 150] },
         { x: 140, z: 570, water: 1, h: [95, 150] }, { x: 300, z: 420, water: 1, h: [95, 150] },
-        { x: 15, y: 57, z: 393, h: [60, 95] }, { x: 131, y: 62, z: 375, h: [60, 95] }, { x: 69, y: 7, z: -379, h: [80, 130] }] },
+        { x: 15, y: 57, z: 393, h: [60, 95] }, { x: 131, y: 62, z: 375, h: [60, 95] }, { x: 69, y: 7, z: -379, h: [80, 130] },
+        // straight ahead past the T1 run-off: what you see as you cross the line (3 entries so more of the show is there)
+        { x: 345, z: 60, h: [90, 140] }, { x: 360, z: 35, h: [90, 140] }, { x: 375, z: 10, h: [90, 140] }] },
       // (T2, trackside.json) the painted run-offs: Yas Marina's dark / light blue paint where the satellite shows it (else the grey tarmac)
       runoffPaint: [
         { from: 296, to: 500, side: 1, col: '#2f6fa8' }, { from: 524, to: 596, side: 1, col: '#2f6fa8' }, { from: 888, to: 1044, side: -1, col: '#2f6fa8' },
