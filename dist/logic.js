@@ -21277,10 +21277,65 @@ const Race = (() => {
     results._champApplied = true;
     const rows = results.map(r => ({ teamIndex: r.car ? r.car.teamIndex : r.teamIndex, pos: r.pos, points: r.points || 0, dnf: !!r.dnf }));
     for (const r of rows) champ.standings[r.teamIndex] = (champ.standings[r.teamIndex] || 0) + r.points;
-    champ.history.push({ round: champ.round, trackId: trackId || champ.rounds[champ.round] || null, results: rows });
+    champ.history.push({ round: champ.round, trackId: trackId || champ.rounds[champ.round] || null, src: 'champ', results: rows });   // (src: a round raced from the championship itself - repairChamp)
     champ.round++;
     champ.complete = champ.round >= champ.rounds.length;
     return champ;
+  }
+  // does G's finished race count as a round of G.champ? Only a single-player championship session (Race.create mode
+  // 'championship': main's START / NEXT ROUND of the season). Never a multiplayer race, host or client (race.net / a room
+  // open - the user's settings.mode can still say 'championship' then: 2026-12-06 its MP races became rounds 14-19),
+  // a quick race, a time trial or the menu showcase.
+  function champRoundOf(G) {
+    const r = G && G.race;
+    if (!r || !G.champ || !Array.isArray(G.champ.rounds) || G.attract || r.net || r.mode !== 'championship') return false;
+    if (typeof Net !== 'undefined' && Net && typeof Net.mode === 'function' && Net.mode()) return false;
+    return true;
+  }
+  // main applyChamp: records the round once (true = G.champ changed: save it)
+  function recordChampRound(G, trackId) {
+    if (!champRoundOf(G) || G.race._champApplied) return false;
+    const res = G.race.results || classify(G);
+    if (!res) return false;
+    G.race._champApplied = true;
+    applyResults(G.champ, res, trackId);
+    return true;
+  }
+  // one-time repair (main loadChamp) of a season whose history took in races that were not its rounds (multiplayer races
+  // before champRoundOf). A history entry i is foreign when it has no src 'champ' marker and either its circuit is not the
+  // calendar's round i, or fewer than half of the season's entry list are in its results (a real round has every car).
+  // Repaired only when the save is clear: entries numbered 0..n-1 in order, round = history length, real rounds first and
+  // every foreign one after them (a real round after a foreign one = ambiguous: left as it is). The foreign rounds' points
+  // come off the standings (teams only they added are dropped), round / complete go back. Returns the removed
+  // [{ round, trackId }] or null (nothing changed). rename: old circuit id -> new (main RENAMED).
+  function repairChamp(ch, rename) {
+    if (!ch || !Array.isArray(ch.rounds) || !Array.isArray(ch.history) || !ch.history.length || !ch.standings || typeof ch.standings !== 'object') return null;
+    const H = ch.history, R = ch.rounds, rn = id => (rename && id && rename[id]) || id;
+    if ((ch.round | 0) !== H.length || !H.every((h, i) => h && h.round === i && Array.isArray(h.results))) return null;
+    const ref = Array.isArray(ch.field) && ch.field.length >= 2 ? ch.field : H[0].results.map(r => r.teamIndex);
+    const refSet = new Set(ref);
+    const foreign = (h, i) => {
+      if (h.src === 'champ') return false;
+      if (i >= R.length || rn(h.trackId) !== rn(R[i])) return true;
+      const got = new Set(h.results.map(r => r.teamIndex).filter(t => refSet.has(t)));
+      return got.size < refSet.size / 2;
+    };
+    const bad = H.map(foreign);
+    const k = bad.indexOf(true);
+    if (k < 0 || (k === 0 && ref !== ch.field) || bad.slice(k).some(b => !b)) return null;   // (none; round 1 itself with no entry list to check it by; a real round after a foreign one: ambiguous)
+    const gone = H.slice(k);
+    for (const h of gone) for (const r of h.results) {
+      if (!(r.teamIndex in ch.standings)) continue;
+      ch.standings[r.teamIndex] = (ch.standings[r.teamIndex] || 0) - (r.points || 0);
+    }
+    const kept = new Set(H.slice(0, k).flatMap(h => h.results.map(r => r.teamIndex)));
+    for (const t of Object.keys(ch.standings)) if (!refSet.has(+t) && !kept.has(+t) && !ch.standings[t]) delete ch.standings[t];
+    ch.history = H.slice(0, k);
+    ch.round = k;
+    ch.complete = k >= R.length;
+    const removed = gone.map(h => ({ round: h.round, trackId: h.trackId || null }));
+    ch.repaired = (Array.isArray(ch.repaired) ? ch.repaired : []).concat([{ removed }]);
+    return removed;
   }
   function standingsTable(champ) {
     const rows = Object.keys(champ.standings).map(k => ({ teamIndex: +k, points: champ.standings[k], wins: 0, podiums: 0, best: 99 }));
@@ -21348,7 +21403,7 @@ const Race = (() => {
     playerStrategy: G => (G.race && G.race.ps) || null,
     wearPerMetre,   // (main / server: world.wearPerMetre from the race - circuit x race-day wear)
     rejoinAt: (G, car) => { const race = G.race; return race && car && car._race && race.laps ? rejoin(G, race, car, psLoss(race, car) * psK(psCheap(race))) : null; },
-    newChampionship, applyResults, standingsTable,
+    newChampionship, applyResults, standingsTable, champRoundOf, recordChampRound, repairChamp,
     // field size: pickField(playerTeam, n) -> team indices, champField(champ) -> a season's entry list, fieldSize(n) clamp
     pickField, champField, fieldSize, boxMap,   // boxMap(field, nBoxes) -> { teamIndex: pit box } (car.box)
     // pre-race screen: the player's starting tyre (fresh set)
