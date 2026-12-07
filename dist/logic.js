@@ -20138,8 +20138,10 @@ const Race = (() => {
       // (cls: a DNF classified where it rolled over the line on its last lap, dnfLine; out: a DNF anywhere else, at the back)
       return { car, laps, rawTime: raw, penalty: car.penalty, time, dnf: !!car.dnf, cls: !!car.dnf && !!car.finished, out: !!car.dnf && !car.finished, estimated: est };
     });
-    // (finishers first; the retired by the distance they covered, user 2026-11-10)
-    rows.sort((a, b) => (a.out - b.out) || (a.out && b.out ? outKey(b.car) - outKey(a.car) : 0) || (b.laps - a.laps) || ((a.time == null ? 1e12 : a.time) - (b.time == null ? 1e12 : b.time))
+    // (the retired by the distance they covered, user 2026-11-10; against a finisher too, user 2026-12-06: a lapped car taking the
+    // flag stays behind a car that retired on its last lap - it covered less; equal distance: the finisher first)
+    const dOf = r => (r.out ? outKey(r.car) : r.laps * L);
+    rows.sort((a, b) => (a.out !== b.out ? dOf(b) - dOf(a) || (a.out - b.out) : 0) || (a.out && b.out ? outKey(b.car) - outKey(a.car) : 0) || (b.laps - a.laps) || ((a.time == null ? 1e12 : a.time) - (b.time == null ? 1e12 : b.time))
       || ((a.rawTime || 0) - (b.rawTime || 0)));   // (same tie-break as the tower: equal totals -> first across the line)
     const w = rows[0], fl = race.fastestLap && race.fastestLap.car;
     rows.forEach((r, i) => {
@@ -20236,12 +20238,13 @@ const Race = (() => {
   const orderKey = car => (car.finished ? car._race.finishKey : car._race.dist);
   const outKey = car => { const r = car._race; return r.outD != null ? r.outD : Math.min(r.dist, r.maxDist); };   // (a retired car: its distance covered)
   // (user 2026-11-10) a retired car (not classified over the line: dnfLine) keeps its place by the distance it covered: a
-  // running car moves ahead of it once it has covered more; a finisher is always ahead; among retired cars, more distance first
+  // running car moves ahead of it once it has covered more; among retired cars, more distance first. (user 2026-12-06) a
+  // finisher too only once it has covered more: a lapped car taking the flag stays behind a car that retired on its last lap
   function aheadOf(a, b) {
     const oa = a.dnf && !a.finished, ob = b.dnf && !b.finished;   // (a DNF over the line on its last lap: dnfLine - finished there)
     if (oa && ob) return outKey(a) > outKey(b);
-    if (oa) return !b.finished && outKey(a) > orderKey(b);
-    if (ob) return a.finished || orderKey(a) >= outKey(b);
+    if (oa) return outKey(a) > orderKey(b);
+    if (ob) return orderKey(a) >= outKey(b);
     const ka = orderKey(a), kb = orderKey(b);
     if (a.finished && b.finished) return ka > kb || (ka === kb && (effT(a) < effT(b) || (effT(a) === effT(b) && a.finishTime < b.finishTime)));
     if (a.finished || b.finished) return ka > kb;
