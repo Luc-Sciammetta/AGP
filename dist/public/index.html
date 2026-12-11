@@ -78920,7 +78920,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-10 19:38';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-11 10:30';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -92034,8 +92034,9 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     return (shared.wetNoise = t);
   }
   // wet-capable road / kerb material: per-vertex wet mask (Geo style 'fstyle': 1 asphalt .. 0 tunnel) x the field
-  function wetMaterial(map, roughDry, roughWet, envK, envMax) {
-    const m = own(new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: roughDry, metalness: 0, envMap: shared.env || null, envMapIntensity: 1 }));
+  // (extra: more material options, e.g. polygonOffset / depthWrite for a layer drawn on the road)
+  function wetMaterial(map, roughDry, roughWet, envK, envMax, extra) {
+    const m = own(new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, map, roughness: roughDry, metalness: 0, envMap: shared.env || null, envMapIntensity: 1 }, extra || {})));
     const fmax = ((typeof Weather !== 'undefined' && Weather.FIELD && Weather.FIELD.MAX) || 2).toFixed(2);
     FU.uNoise.value = noiseTex();
     const lite = quality === 'low' || isTouch();   // (phones / low: no ripples or rings, the planar pass is off there anyway)
@@ -92057,6 +92058,10 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     wetMats.push(m);
     return m;
   }
+  // wet sessions (dynamic or fixed: the session's peak wetness) build every road surface with the wet material
+  const wetRoads = () => ENV.capWet > 0.02;
+  // a road layer's material: the wet asphalt one on a wet session (its Geo needs withStyle + withTrk), else plain Lambert
+  const roadMat = (o, rough) => wetRoads() ? wetMaterial(o.map || shared.grain, 0.85, rough || 0.22, 1.0, 0.8, Object.assign({}, o, { vertexColors: true, map: o.map || shared.grain })) : lambert(Object.assign({ vertexColors: true }, o));
 
   // one time of day's look: the theme's sky / fog / sun / sun height were authored for theme.palette (default: its default
   // timeOfDay); another time of day uses presets (a new default never mislights a track). rise: the dawn of a sunrise (the
@@ -94397,9 +94402,11 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const N = T.N, step = T.step, KW = CFG.kerbWidth || 1.4, LW = 0.24, UVS = 1 / 7;
     // wet sessions (dynamic or fixed): dry vertex colours, wetness / puddles in the shader from the water field
     const dynWet = ENV.capWet > 0.02, L = T.length;
-    if (dynWet) { g.withStyle(); g.withTrk(); wetU.value = ENV.wet; makeFieldTex(); }
+    // (closed roads, CRM: another track's s - off the lap's field, which only the lap itself (re)makes: making it here, on the other
+    // track, found no field of that length and switched the field off for every road, Dorado's / Kawasemi's layouts)
+    if (dynWet) { g.withStyle(); g.withTrk(); wetU.value = ENV.wet; if (!CRM) makeFieldTex(); }
     let bandFld = false;   // next bands are on the field (asphalt + lines) or off it (run-off, pit lane)
-    const tk = (k, d, s) => { if (g.tk) { g.tu = bandFld ? (d / (T.halfW[k] + KW) + 1) * 0.5 : -1; g.tv = s / L; } };
+    const tk = (k, d, s) => { if (g.tk) { g.tu = bandFld && !CRM ? (d / (T.halfW[k] + KW) + 1) * 0.5 : -1; g.tv = s / L; } };
     const wm = (sI, k) => { if (dynWet) g.style = inTunnel(sI) || underDeck(sI) ? 0 : k; };   // wet mask of the next band (tunnels stay dry)
     const wetK = dynWet ? 1 : 1 - 0.3 * ENV.wet;
     // asphalt a little lighter than the theme colour (dark cars read against it), more so at night / dusk under the lights
@@ -94434,8 +94441,29 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       if (!cg) { _n[0] = 0; _n[1] = 1; _n[2] = 0; return _n; }
       const l = Math.hypot(cg, 1); _n[0] = -cg * T.nx[k] / l; _n[1] = 1 / l; _n[2] = -cg * T.nz[k] / l; return _n;
     };
-    const bv = (k, s, d, c, u) => { tk(k, d, s); const n = nrm(k, s, d); return g.vert(PX(k, d), surfH(s, d), PZ(k, d), n[0], n[1], n[2], c, u, s * UVS); };
+    const bv = (k, s, d, c, u) => { tk(k, d, s); const n = nrm(k, s, d); return g.vert(PX(k, d), surfH(s, d) - lapSink(k, d), PZ(k, d), n[0], n[1], n[2], c, u, s * UVS); };
+    // (closed roads, CRM: where they share ground with the lap (the junctions) the lap's surface is the one raced and shown - its asphalt,
+    // kerbs and white edge lines. The other road's bands there z-fought it or lay a few cm over it (each track has its own height
+    // profile): its run-off / asphalt over the lap's, its white lines across the lap. A band whose four corners all lie on the lap's
+    // asphalt / kerbs is left out; the other road's vertices on the lap sink LAP_SINK under it (the two height profiles differ by up to
+    // ~15 cm), so a band reaching onto it slopes in under the lap's edge; one-colour bands (run-off, grass: one quad out to the wall,
+    // its corners off the lap with the lap crossing its middle) go in <= 2 m strips across, so their vertices on the lap sink too)
+    const LAP = CRM && CR ? CR.lap : null, LAP_SINK = 0.3, _lp = {}; let lpH = -1;
+    const onLap = (k, d) => onLapXZ(PX(k, d), PZ(k, d));
+    const onLapXZ = (x, z) => { LAP.project(x, z, lpH, _lp); lpH = _lp.idx >= 0 ? _lp.idx : -1;
+      const n = LAP.idxAt(_lp.s); return Math.abs(_lp.d) < LAP.halfW[n] + ((_lp.d < 0 ? LAP.kerbL : LAP.kerbR)[n] ? KW : 0) + 1.5; };   // (+ 1.5 m: the slope up to its own height lies off the lap's edge line)
+    function lapSink(k, d) { return LAP && onLap(k, d) ? LAP_SINK : 0; }
+    const lapSinkXZ = (x, z) => LAP && onLapXZ(x, z) ? LAP_SINK : 0;   // (track.paints areas of a closed road: Dorado layout 3's paved run-off over the lap)
     const band = (i, j, sI, sJ, dI0, dI1, dJ0, dJ1, c0, c1, c2, c3) => {
+      if (LAP && c0 === c1 && (!c2 || c2 === c0) && (!c3 || c3 === c1)) {
+        const n = Math.min(24, Math.ceil(Math.max(Math.abs(dI1 - dI0), Math.abs(dJ1 - dJ0)) / 2));
+        if (n > 1) { for (let q = 0; q < n; q++) { const t0 = q / n, t1 = (q + 1) / n;
+          bandP(i, j, sI, sJ, dI0 + (dI1 - dI0) * t0, dI0 + (dI1 - dI0) * t1, dJ0 + (dJ1 - dJ0) * t0, dJ0 + (dJ1 - dJ0) * t1, c0, c0); } return; }
+      }
+      bandP(i, j, sI, sJ, dI0, dI1, dJ0, dJ1, c0, c1, c2, c3);
+    };
+    const bandP = (i, j, sI, sJ, dI0, dI1, dJ0, dJ1, c0, c1, c2, c3) => {
+      if (LAP && onLap(i, dI0) && onLap(i, dI1) && onLap(j, dJ0) && onLap(j, dJ1)) return;
       const a = bv(i, sI, dI0, c0, dI0 * UVS), b = bv(i, sI, dI1, c1, dI1 * UVS);
       const c = bv(j, sJ, dJ1, c3 || c1, dJ1 * UVS), d = bv(j, sJ, dJ0, c2 || c0, dJ0 * UVS);
       g.face(a, b, c, d);
@@ -94501,10 +94529,10 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
             const cc = p === 0 ? cKerb : cKerb2;
             const dv = kerbDV[side < 0 ? 0 : 1][i], v0 = kv[i], v1 = v0 + dv;
             const vtx = (k, d, q, h, v) => {   // q = profile point index (p or p + 1)
-              if (kg.tk) { kg.tu = (d / (T.halfW[k] + KW) + 1) * 0.5; kg.tv = (k === i ? sI : sJ) / L; }
+              if (kg.tk) { kg.tu = CRM ? -1 : (d / (T.halfW[k] + KW) + 1) * 0.5; kg.tv = (k === i ? sI : sJ) / L; }
               const slope = (P[p + 1][1] - P[p][1]) * h / (KW * (fb - fa)) * side;
               const nxw = -slope * T.nx[k], nzw = -slope * T.nz[k], l = Math.hypot(nxw, 1, nzw);
-              return kg.vert(PX(k, d), P[q][1] * h + surfH(k * step, d), PZ(k, d), nxw / l, 1 / l, nzw / l, cc, P[q][0], v);
+              return kg.vert(PX(k, d), P[q][1] * h + surfH(k * step, d) - lapSink(k, d), PZ(k, d), nxw / l, 1 / l, nzw / l, cc, P[q][0], v);
             };
             const a = vtx(i, dAI, p, hf[0], v0), b = vtx(i, dBI, p + 1, hf[0], v0);
             const c = vtx(j, dBJ, p + 1, hf[1], v1), d = vtx(j, dAJ, p, hf[1], v1);
@@ -94671,6 +94699,9 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         // (to the walls; an open start: from the track's edge to its pulled-in far edge)
         const aR = sgI > 0 ? EO[q].eIn : EO[q].eOut, aL = sgI > 0 ? EO[q].eOut : EO[q].eIn, bR = sgI > 0 ? EO[q + 1].eIn : EO[q + 1].eOut, bL = sgI > 0 ? EO[q + 1].eOut : EO[q + 1].eIn;
         if (g.tk) { g.tu = -1; g.tv = sa / L; }
+        // (the road's asphalt wets like the lane's (style 1; it was the run-off's 0.6: the pit road looked drier than the lane it
+        // continues); a tunnel road stays dry under its cover)
+        wm(r.s0, r.tun && a[4] > r.tun.c0 && a[4] < r.tun.c1 ? 0 : 1);
         // (a tunnel road: brighter under its cover - the roof's shadow leaves the sky light, the lamps light it - eased in over 8 m)
         const cA = r.tun ? tunLit(r, a[4]) : cPit, cB = r.tun ? tunLit(r, b[4]) : cPit;
         const v0 = g.vert(a[0] - a[2] * aL, 0.01, a[1] - a[3] * aL, 0, 1, 0, cA, (a[0] - a[2] * aL) * UVS, (a[1] - a[3] * aL) * UVS);
@@ -94681,6 +94712,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         g.face(v0, v1, v2, v3);
         // (an open start: the verge between its pulled-in far edge and its far wall, in the track's grass colour)
         if (EO[q].open || EO[q + 1].open) {
+          wm(r.s0, 0.3);
           const OXa = r.OX ? r.OX[Math.min(r.n - 1, Math.max(0, Math.round(a[4])))] : 0, OXb = r.OX ? r.OX[Math.min(r.n - 1, Math.max(0, Math.round(b[4])))] : 0;
           const wa = -sgI * (a[5] + 0.6 + OXa), wb = -sgI * (b[5] + 0.6 + OXb), ea = -sgI * EO[q].eOut, eb = -sgI * EO[q + 1].eOut;
           const g0 = g.vert(a[0] + a[2] * ea, 0.008, a[1] + a[3] * ea, 0, 1, 0, cGrass, (a[0] + a[2] * ea) * UVS, (a[1] + a[3] * ea) * UVS);
@@ -94701,7 +94733,8 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       if ((pa.kind !== 'asph' && pa.kind !== 'runoff' && pa.kind !== 'line') || !pa.poly || pa.poly.length < 3) continue;
       const P = pa.poly, tris = THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p[0], p[1])), []), pr = {};
       const cP = pa.kind === 'runoff' ? cRun : pa.kind === 'line' ? cLine : pa.tone === 'pit' ? cPit : cAsph, dy = pa.kind === 'runoff' ? 0.003 : pa.kind === 'line' ? 0.007 : 0.004;
-      const pv = (x, z) => { T.project(x, z, -1, pr); if (g.tk) { g.tu = -1; g.tv = pr.s / L; } wm(pr.s, 0.6); return g.vert(x, surfH(pr.s, pr.d) + dy, z, 0, 1, 0, cP, x * UVS, z * UVS); };
+      const wk = pa.kind === 'runoff' ? 0.6 : pa.kind === 'line' ? 0.25 : 1;   // (an 'asph' area wets like the asphalt round it)
+      const pv = (x, z) => { T.project(x, z, -1, pr); if (g.tk) { g.tu = -1; g.tv = pr.s / L; } wm(pr.s, wk); return g.vert(x, surfH(pr.s, pr.d) + dy - lapSinkXZ(x, z), z, 0, 1, 0, cP, x * UVS, z * UVS); };
       const tri = (a, b, c, n) => {
         const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]), m = Math.max(ab, bc, ca);
         if (m > 4 && n < 7) { const h = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
@@ -94711,7 +94744,10 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       };
       for (const t of tris) tri(P[t[0]], P[t[1]], P[t[2]], 0);
     }
-    const mat = dynWet ? wetMaterial(shared.grain, 0.85, 0.22, 1.0, 0.8) : lambert({ vertexColors: true, map: shared.grain });
+    // (closed roads, CRM: pushed back in depth, so where their run-off / asphalt overlaps the lap's own (the mouths) the lap's surface
+    // shows - their bands z-fought it, a patch of the other road's run-off over the lap's asphalt, glaring in the wet)
+    const ofs = CRM ? { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 } : null;
+    const mat = dynWet ? wetMaterial(shared.grain, 0.85, 0.22, 1.0, 0.8, ofs) : lambert(Object.assign({ vertexColors: true, map: shared.grain }, ofs));
     addMesh(g, mat, { receive: true, chunk: CHUNK, noRefl: true });
     // painted kerb areas (track.paints, FIX3 Monaco: the T1 island beside the pit exit road, the Nouvelle Chicane's L kerb): flat, 6 mm
     // above the surface, the kerb stripes across the track (v = the nearest track s / KP), triangles split to <= 4 m (on the height field)
@@ -94721,7 +94757,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       let sRef = null;
       const pv = (x, z) => { T.project(x, z, -1, pr); let q = pr.s; if (sRef == null) sRef = q; let ds = q - sRef; if (ds > L / 2) ds -= L; else if (ds < -L / 2) ds += L;
         if (kg.tk) { kg.tu = -1; kg.tv = pr.s / L; } if (dynWet) kg.style = 1;
-        return kg.vert(x, surfH(pr.s, pr.d) + 0.006, z, 0, 1, 0, cKerb, 0.5, (sRef + ds) / KP); };
+        return kg.vert(x, surfH(pr.s, pr.d) + 0.006 - lapSinkXZ(x, z), z, 0, 1, 0, cKerb, 0.5, (sRef + ds) / KP); };
       const tri = (a, b, c, n) => {
         const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]), ca = Math.hypot(a[0] - c[0], a[1] - c[1]), m = Math.max(ab, bc, ca);
         if (m > 4 && n < 7) { const h = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
@@ -94742,7 +94778,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         for (let k = 0; k < w * h; k++) { const f = 0.94 + rnd() * 0.08; for (let q = 0; q < 3; q++) dd[k * 4 + q] = clamp(dd[k * 4 + q] * f, 0, 255); }
         c2.putImageData(img, 0, 0);
       }));
-      const kmat = dynWet ? wetMaterial(kt, 0.7, 0.25, 0.85, 0.6) : lambert({ vertexColors: true, map: kt });
+      const kmat = dynWet ? wetMaterial(kt, 0.7, 0.25, 0.85, 0.6, ofs) : lambert(Object.assign({ vertexColors: true, map: kt }, ofs));
       addMesh(kg, kmat, { receive: true, chunk: CHUNK, noRefl: true });
     }
   }
@@ -94751,9 +94787,19 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   function buildDecals() {
     const g = new Geo(), up = [0, 1, 0], Y = 0.012;
     const white = col('#f4f4f4'), black = col('#141414'), yellow = col('#ffd12e');
+    // (wet sessions: the wet material like the road under them - paint wets like the ribbon's lines (0.25), rubber marks like the
+    // asphalt (1); on the track the lap's field at the mark's middle, elsewhere (pit lane, roads) off the field: they stayed dry)
+    const wetD = wetRoads(), KWd = CFG.kerbWidth || 1.4, Ld = T.length;
+    if (wetD) { g.withStyle(); g.withTrk(); g.style = 0.25; }
+    let mkC = null;
     const q = (s0, s1, d0, d1, c) => {
+      if (wetD) {
+        const sm = (s0 + s1) / 2, dm = (d0 + d1) / 2, hk = T.halfW[idxOf(T.wrapS(sm))] + KWd;
+        g.tu = Math.abs(dm) <= hk ? (dm / hk + 1) * 0.5 : -1; g.tv = T.wrapS(sm) / Ld; g.style = c === mkC ? 1 : 0.25;
+      }
       const a = T.toWorld(s0, d0), b = T.toWorld(s0, d1), cc = T.toWorld(s1, d1), d = T.toWorld(s1, d0);
       g.quad([a.x, Y + surfH(s0, d0), a.z], [b.x, Y + surfH(s0, d1), b.z], [cc.x, Y + surfH(s1, d1), cc.z], [d.x, Y + surfH(s1, d0), d.z], up, c);
+      g.tu = -1; g.style = 0.25;
     };
     const strip = (s0, len, dFn0, dFn1, c, dash) => {
       for (let u = 0; u < len; u += 2) {
@@ -94782,6 +94828,27 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       q(f - 1.1, f, gs.d - 1.3, gs.d - 1.08, white);
       q(f - 1.1, f, gs.d + 1.08, gs.d + 1.3, white);
     }
+    // the lap's white edge lines through the junctions with closed roads (another layout's roads, CRS): painted on top, so the track being
+    // raced is outlined there - the other road's surface reaches over the lap's edge (each track has its own height profile) and hid
+    // the lap's own lines across the mouths. Samples within reach of a closed road's part (its half width + 12 m off the lap's edge)
+    {
+      const N = T.N, st = T.step, near = new Uint8Array(N), _cp = {}, cLn = col(TH.line), LWd = 0.24;
+      for (const E of CRS) { const T2 = E.T2; let h = -1;
+        for (let k = 0; k < T2.N; k++) { if (!E.mask[k]) continue;
+          T.project(T2.px[k], T2.pz[k], h, _cp); h = _cp.idx >= 0 ? _cp.idx : -1; const i = idxOf(_cp.s);
+          if (Math.abs(_cp.d) > T.halfW[i] + T2.halfW[k] + 12) continue;
+          for (let q = -3; q <= 3; q++) near[(i + q + N) % N] = 1; } }
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N; if (!near[i] || !near[j]) continue;
+        for (const sd of [-1, 1]) {
+          const sI = i * st, sJ = sI + st, hI = T.halfW[i], hJ = T.halfW[j];
+          const a = T.toWorld(sI, sd * (hI - LWd)), b = T.toWorld(sI, sd * hI), c = T.toWorld(sJ, sd * hJ), d = T.toWorld(sJ, sd * (hJ - LWd));
+          if (wetD) { g.tu = (sd * (hI - LWd / 2) / (hI + KWd) + 1) * 0.5; g.tv = T.wrapS(sI) / Ld; g.style = 0.25; }
+          g.quad([a.x, Y + surfH(sI, sd * (hI - LWd)), a.z], [b.x, Y + surfH(sI, sd * hI), b.z], [c.x, Y + surfH(sJ, sd * hJ), c.z], [d.x, Y + surfH(sJ, sd * (hJ - LWd)), d.z], up, cLn);
+          g.tu = -1;
+        }
+      }
+    }
     // Straight-mode zone start lines (dashed) + overtake detection line
     // solid painted lines across the track: Straight-mode zone start/end, sector lines, overtake detection
     const across = (s, wdt, c) => {   // on a crowned stretch in ~1.5 m pieces so the line follows the crown (one quad sinks under it)
@@ -94794,7 +94861,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     // rubber / skid marks in braking zones (two wheel tracks around the racing line, broken)
     {
       const N = T.N, st = T.step, ahead = Math.round(24 / st), rnd = U.rng(71 + N);
-      const mk = scaled(col(TH.asphalt), 0.62);
+      const mk = mkC = scaled(col(TH.asphalt), 0.62);
       for (let i = 0; i < N; i++) {
         const b = (T.raceSpeed[i] - T.raceSpeed[(i + ahead) % N]) / 18;
         if (b < 0.35 || rnd() > b * 0.9) continue;
@@ -94931,7 +94998,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         q(bs - 0.6, bs + 0.6, bd - 0.9, bd + 0.9, scaled(tc, 0.9));
       });
     }
-    addMesh(g, lambert({ vertexColors: true, map: shared.grain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false }), { order: 1, chunk: CHUNK, noRefl: true });
+    addMesh(g, roadMat({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, depthWrite: false }), { order: 1, chunk: CHUNK, noRefl: true });
   }
 
   // ------------------------------------------------------------------------------------------ structures
@@ -97588,6 +97655,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   function gateTarmac(OA) {
     if (!CR) return;
     const T2 = CR.T2, N2 = T2.N, g = new Geo(), cA = scaled(col(TH.asphalt), 1.3), cL = col(TH.line), KW = CFG.kerbWidth || 1.4, _p = {};
+    if (wetRoads()) { g.withStyle(); g.withTrk(); }   // (wet sessions: the wet asphalt (1) / line (0.25), off the lap's field; it stayed dry over the mouths)
     let hint = -1;
     const offLap = (x, z) => { T.project(x, z, hint, _p, true); hint = _p.idx >= 0 ? _p.idx : -1; const i = _p.idx >= 0 ? _p.idx : idxOf(_p.s);
       return Math.abs(_p.d) > T.halfW[i] + ((_p.d < 0 ? T.kerbL : T.kerbR)[i] ? KW : 0) + 0.05; };
@@ -97607,17 +97675,17 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       // (FAM: user 2026-11-24 - from the closure out to the lap, one piece each: the tarmac up to where it is all on the lap's, each edge
       // line up to the lap's asphalt (cut there exactly; the lap's own white line runs on across the mouth), never a broken piece beyond)
       const out = dir < 0 ? ids.slice().reverse() : ids;
-      const strip = (fe, c, dy) => {
+      const strip = (fe, c, dy) => { g.style = c === cA ? 1 : 0.25;
         for (let q = 0; q + 1 < ids.length; q++) { const i = ids[q], j = ids[q + 1], [a0, a1] = fe(i), [b0, b1] = fe(j), A = clipX(i, a0, a1), Bc = clipX(j, b0, b1);
           if (!A || !Bc || !inBayP(...W2(i, (A[0] + A[1]) / 2)) && !inBayP(...W2(j, (Bc[0] + Bc[1]) / 2))) continue;
           const v = [W2(i, A[0]), W2(i, A[1]), W2(j, Bc[1]), W2(j, Bc[0])].map(([x, z]) => g.vert(x, dy, z, 0, 1, 0, c, x / 7, z / 7)); g.face(v[0], v[1], v[2], v[3]); }
       };
-      const stripF = (fe, c, dy) => {
+      const stripF = (fe, c, dy) => { g.style = c === cA ? 1 : 0.25;
         for (let q = 0; q + 1 < out.length; q++) { const i = out[q], j = out[q + 1], [a0, a1] = fe(i), [b0, b1] = fe(j), A = clipX(i, a0, a1), Bc = clipX(j, b0, b1);
           if (!A || !Bc) break;
           const v = [W2(i, A[0]), W2(i, A[1]), W2(j, Bc[1]), W2(j, Bc[0])].map(([x, z]) => g.vert(x, dy, z, 0, 1, 0, c, x / 7, z / 7)); g.face(v[0], v[1], v[2], v[3]); }
       };
-      const lineF = (eF, c, dy) => {   // (the line's centre eF(k); 0.24 m wide)
+      const lineF = (eF, c, dy) => { g.style = 0.25;   // (the line's centre eF(k); 0.24 m wide)
         const m = k => W2(k, eF(k));
         for (let q = 0; q + 1 < out.length; q++) { const i = out[q], j = out[q + 1];
           if (!offLap(...m(i))) break;
@@ -97634,7 +97702,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       strip(k => [-T2.halfW[k], T2.halfW[k]], cA, 0.025);
       for (const sd of [-1, 1]) strip(k => sd < 0 ? [-T2.halfW[k], -T2.halfW[k] + 0.24] : [T2.halfW[k] - 0.24, T2.halfW[k]], cL, 0.04);
     }
-    if (g.i.length) addMesh(g, lambert({ vertexColors: true, map: shared.grain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { receive: true, chunk: CHUNK, noRefl: true });
+    if (g.i.length) addMesh(g, roadMat({ map: shared.grain, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { receive: true, chunk: CHUNK, noRefl: true });
   }
   // scenery.altRoads [{pts: [[s, along, across]], w, gates: [m from the start, m from the end]}] (opt-in, Kawasemi's alternative
   // layout, the drawing's cyan; junctions per the user's sketch kawasemi_junction_sketch.jpg): roads off the lap that are NOT raced.
@@ -97652,6 +97720,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   function buildAltRoads() {
     const L = (T.scenery || {}).altRoads; if (!Array.isArray(L) || !L.length) return;
     const g = new Geo(false), G2 = new Geo(false), cA = natural(TH.asphalt || '#393c41', 0.85), cL = natural('#f4f4f4', 0.85), cR = col('#c8202a'), cW = col('#f2f2f2'), cP = col('#8a8d92'), _p = {};
+    if (wetRoads()) { g.withStyle(); g.withTrk(); }   // (wet sessions: the wet asphalt / lines, off the lap's field)
     for (const r of L) {
       if (!r || !Array.isArray(r.pts) || r.pts.length < 2) continue;
       const P = altRoadPts(r), n = P.length, hw = (+r.w > 2 ? +r.w : 10) / 2, C = [0];
@@ -97660,7 +97729,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       const nrm = q => { const a = P[Math.max(0, q - 1)], b = P[Math.min(n - 1, q + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
       // (on the lap's asphalt: (x, z) inside its white lines - the alt road's own lines stop there, line A is the lap's)
       let hint = -1; const onLap = (x, z) => { T.project(x, z, hint, _p, true); hint = _p.idx >= 0 ? _p.idx : -1; const i = _p.idx >= 0 ? _p.idx : idxOf(_p.s); return Math.abs(_p.d) <= T.halfW[i] + 0.05; };
-      const strip = (e0, e1, c, dy, q0, q1, clip) => { let pv = null;
+      const strip = (e0, e1, c, dy, q0, q1, clip) => { let pv = null; g.style = c === cA ? 1 : 0.25;
         for (let q = q0; q <= q1; q++) { const [nx, nz] = nrm(q), x0 = P[q][0] + nx * e0, z0 = P[q][1] + nz * e0, x1 = P[q][0] + nx * e1, z1 = P[q][1] + nz * e1;
           if (clip && onLap((x0 + x1) / 2, (z0 + z1) / 2)) { pv = null; continue; }
           const a = g.vert(x0, GH(x0, z0) + dy, z0, 0, 1, 0, c, x0 / 8, z0 / 8), b = g.vert(x1, GH(x1, z1) + dy, z1, 0, 1, 0, c, x1 / 8, z1 / 8);
@@ -97681,7 +97750,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
           G2.box(x + nx * e, y + yb, z + nz * e, 2 * hw / segN, 0.16, 0.1, yaw, k % 2 ? cW : cR, k % 2 ? cW : cR, false); }
       }
     }
-    addMesh(g, lambert({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { receive: true, chunk: CHUNK, noRefl: true });
+    addMesh(g, roadMat({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), { receive: true, chunk: CHUNK, noRefl: true });
     if (G2.i.length) addMesh(G2, lambert({ vertexColors: true }), { cast: true, receive: true, chunk: CHUNK });
   }
   // scenery.lots [{pts: [[s, along, across]], cars: 0..1}] (opt-in, Kawasemi): car parks - a paved patch on the ground (4 m cells inside
@@ -98312,12 +98381,13 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     if (!shared.neAtlas) makeNEAtlas();
     const lite = quality === 'low' || isTouch();
     const BN = new Geo().withStyle(), SG = new Geo(), PK = new Geo();
+    if (wetRoads()) { SG.withStyle(); SG.withTrk(); SG.style = 0.45; }   // (wet sessions: the streets' asphalt wets like the track's (1), sidewalks / kerbs damp (0.45, no puddles))
     const tc = Object.assign({}, ctx, { BN, SG, PK, lite, rnd: U.rng(2024 + T.N) });
     const parts = [townSidewalks, townStreets, townChurch, townShops, townHouses];
     for (const f of parts) { try { f(tc); } catch (e) { console.error('[Render3D] ' + f.name + ' failed:', e); } }
     const dusk = TH.timeOfDay !== 'day';
     addMesh(BN, facadeMaterial(dusk, false, shared.neAtlas), { cast: true, chunk: CHUNK });
-    addMesh(SG, lambert({ vertexColors: true, map: shared.grain, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), { receive: true, chunk: CHUNK, noRefl: true });
+    addMesh(SG, roadMat({ map: shared.grain, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), { receive: true, chunk: CHUNK, noRefl: true });
     addMesh(PK, lambert({ vertexColors: true, map: shared.picket, alphaTest: 0.5, side: THREE.DoubleSide }), { receive: true, chunk: CHUNK, noRefl: true });
     return true;
   }
@@ -98426,7 +98496,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     }
     for (const st of all) {
       const P = st.P, n = P.length, free = st.free;
-      polyBand(SG, P, -SW_HALF, SW_HALF, 0.07, cAsph);
+      SG.style = SG.st ? 1 : 0; polyBand(SG, P, -SW_HALF, SW_HALF, 0.07, cAsph); SG.style = SG.st ? 0.45 : 0;
       // double yellow centre line (dashed off near the ends / junctions)
       const ok = k => free[k] && free[k + 1] && k > 1 && k < n - 3;
       polyBand(SG, P, -0.24, -0.1, 0.085, k => (ok(k) ? cYel : null));
@@ -118438,6 +118508,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-10 19:38 -->
+<!-- Apex GP build 2026-12-11 10:30 -->
 </body>
 </html>
