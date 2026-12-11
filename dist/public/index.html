@@ -2134,6 +2134,89 @@ html.agp-touch .agp-stp-cards { grid-template-columns: repeat(auto-fill, minmax(
 .agp-sdlg-btns { display: flex; gap: .8em; }
 .agp-sdlg-btns .agp-row-btn { cursor: pointer; }
 .agp-sdlg-btns [data-a="save"] { color: #fff; background: var(--agp-red); border-color: var(--agp-red); }
+/* pre-race STRATEGY view (menu.js stratPlanner / stratHTML, user 2026-12-10): ENTRY LIST | STRATEGY tabs over the table; the
+   plans as results-style rows (stint bar over the race laps, stops, pit laps, time, gap); the selected plan's editor below in
+   the car-setup panel's style */
+.agp-pre-tabs { display: flex; align-items: center; gap: 1em; margin-bottom: .55em; }
+.agp-pre-tabs .agp-ps-tabs i { font-size: .78em; padding: .6em 1em .55em; }
+.agp-pre-plan { font: 700 .72em/1 var(--agp-fd); font-style: normal; letter-spacing: .14em; color: #cfd5df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agp-pre-tabs > span { margin-left: auto; display: flex; align-items: center; gap: .4em; font: 700 .66em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); white-space: nowrap; }
+.agp-rs-table.is-strat { display: flex; flex-direction: column; }
+.agp-rs-table.is-strat > * { flex: none; }
+.agp-rs-row.agp-sp { grid-template-columns: minmax(13em, 1.25fr) minmax(14em, 3fr) 3.6em 8.4em 5.4em 6.2em; padding-left: 1em; cursor: pointer; }
+.agp-rs-row.agp-sp.is-still { animation: none; }
+.agp-rs-row.agp-sp.agp-rs-hd { cursor: default; }
+.agp-rs-row.agp-sp.agp-rs-hd > span:nth-child(n+3) { justify-self: center; }
+.agp-rs-row.agp-sp.agp-rs-hd > span:nth-child(n+5) { justify-self: end; }
+.agp-rs-row.agp-sp:not(.agp-rs-hd):not(.is-me):hover { background: rgba(36, 40, 52, .95); }
+.agp-sp-name { display: flex; align-items: baseline; gap: .5em; min-width: 0; white-space: nowrap; overflow: hidden; }
+.agp-sp-name small { font: 700 .62em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); }
+.agp-sp-name b { font: italic 800 1em/1 var(--agp-ft); letter-spacing: .04em; }
+.agp-rs-row.is-me .agp-sp-name small { color: #4d535e; }
+.agp-sp-tag { align-self: center; padding: .28em .45em .24em; border-radius: .2em; font: 700 .56em/1 var(--agp-fd); font-style: normal; letter-spacing: .14em; }
+.agp-sp-tag.is-run { background: var(--agp-red); color: #fff; }
+.agp-sp-tag.is-bad { background: rgba(255, 74, 66, .2); color: #ff8078; }
+.agp-sp-tag.is-warn { background: rgba(255, 212, 0, .16); color: var(--agp-yellow); }
+.agp-rs-row.is-me .agp-sp-tag.is-warn { background: rgba(176, 122, 0, .16); color: #8a5f00; }
+.agp-sp-bar { display: flex; gap: 2px; height: 1.45em; min-width: 0; }
+.agp-sp-bar b { --tc: #9aa0aa; position: relative; min-width: 0; display: flex; align-items: center; gap: .4em; padding: 0 .45em; border-radius: .18em; overflow: hidden;
+  background: color-mix(in srgb, var(--tc) 30%, #12141a); box-shadow: inset 0 -.2em 0 var(--tc); font: 700 .74em/1 var(--agp-fd); color: #fff; white-space: nowrap; }
+.agp-sp-bar b span { display: inline-flex; align-items: center; justify-content: center; width: 1.45em; height: 1.45em; border-radius: 50%; border: .16em solid var(--tc); box-sizing: border-box; font-size: .82em; color: var(--tc); background: #111318; flex: none; }
+.agp-sp-bar b small { font-size: .95em; opacity: .9; }
+.agp-sp-bar b.is-over { background-image: repeating-linear-gradient(135deg, rgba(255, 74, 66, .38) 0 .3em, transparent .3em .6em); }
+.agp-rs-row.is-me .agp-sp-bar b { color: var(--agp-ink); background: color-mix(in srgb, var(--tc) 30%, #c3c8d1); }   /* (a grey base: the hard's white stays visible on the white row) */
+.agp-sp-num { justify-self: center; font: 700 .98em/1 var(--agp-fd); }
+.agp-sp-pits { justify-self: center; font: 700 .82em/1 var(--agp-fd); letter-spacing: .06em; color: #cfd5df; white-space: nowrap; }
+.agp-rs-row.is-me .agp-sp-pits { color: #4d535e; }
+.agp-rs-row.agp-sp.is-add { grid-template-columns: minmax(13em, 1.25fr) 1fr; background: none; border: .12em dashed rgba(255, 255, 255, .2); box-sizing: border-box; }
+.agp-rs-row.agp-sp.is-add:hover { border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .04); }
+.agp-rs-row.agp-sp.is-add b { color: #cfd5df; }
+.agp-sp-addtx { font: 700 .64em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); }
+/* the editor: the selected plan's stints (the car-setup box's panel) */
+.agp-sp-ed { margin-top: .7em; padding: .75em .95em .8em; border-radius: .3em; background: rgba(24, 27, 36, .96); border: .14em solid rgba(255, 255, 255, .14); animation: agp-rs-in .4s .15s ease-out both; }
+.agp-sp-ed.is-still { animation: none; }
+.agp-sp-ed { padding: .6em .85em .65em; }
+.agp-sp-ed-head { display: flex; align-items: center; gap: .8em; }
+.agp-sp-ed-head > b { font: italic 900 1.25em/1 var(--agp-ft); letter-spacing: .03em; white-space: nowrap; }
+.agp-sp-ed-head > small { font: 700 .6em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); white-space: nowrap; }
+.agp-sp-ed-head .agp-sp-acts { flex: 1; justify-content: flex-end; margin: 0; flex-wrap: nowrap; }
+.agp-sp-stints { display: flex; align-items: stretch; gap: .5em; margin-top: .5em; }
+.agp-sp-stint { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .4em; padding: .5em .6em .5em; border-radius: .25em; background: rgba(255, 255, 255, .04); border-top: .18em solid rgba(255, 255, 255, .12); }
+.agp-sp-stint.is-over { border-top-color: #ff4a42; }
+.agp-sp-sh { display: flex; align-items: baseline; justify-content: space-between; gap: .5em; }
+.agp-sp-sh b { font: italic 800 .92em/1 var(--agp-ft); letter-spacing: .04em; }
+.agp-sp-sh span { font: 700 .62em/1 var(--agp-fd); letter-spacing: .14em; color: var(--agp-dim); white-space: nowrap; }
+.agp-sp-line { display: flex; align-items: center; gap: .5em; }
+.agp-sp-tyres { flex: 1.2; min-width: 0; display: flex; gap: .25em; }
+.agp-sp-ty { flex: 1; display: flex; justify-content: center; padding: .22em 0; border-radius: .22em; border: .12em solid transparent; cursor: pointer; opacity: .5; font-style: normal; transition: opacity .12s, background .12s; }
+.agp-sp-ty:hover { opacity: .85; background: rgba(255, 255, 255, .05); }
+.agp-sp-ty.is-sel { opacity: 1; background: #2e3340; border-color: rgba(255, 255, 255, .7); }
+.agp-sp-ty .agp-ring, .agp-sp-tyres.is-ro .agp-ring { font-size: 1em; }
+.agp-sp-tyres.is-ro { align-items: center; gap: .55em; padding: .3em 0; }
+.agp-sp-tyres.is-ro b { font: 700 .78em/1 var(--agp-fd); letter-spacing: .14em; }
+.agp-sp-laps { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: .4em; height: 2em; border-radius: .22em; background: rgba(0, 0, 0, .22); }
+.agp-sp-laps b { font: 700 1.25em/1 var(--agp-fd); font-variant-numeric: tabular-nums; min-width: 1.4em; text-align: center; }
+.agp-sp-laps > span:not(.agp-chev-hit) { font: 700 .6em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); }
+.agp-sp-laps .agp-chev-hit { margin: 0; width: 1.6em; }
+.agp-sp-laps .agp-chev-hit:hover .agp-chev { opacity: .9; }
+.agp-sp-stint > em { font: 700 .58em/1.2 var(--agp-fd); font-style: normal; letter-spacing: .14em; color: var(--agp-dim); }
+.agp-sp-stint.is-over > em { color: #ff8078; }
+.agp-sp-pit { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: .3em; font: 700 .6em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); }
+.agp-sp-pit b { font-size: 1.5em; letter-spacing: .04em; color: #fff; }
+.agp-sp-acts { display: flex; gap: .4em; }
+.agp-sp-btn { display: flex; flex-direction: column; justify-content: center; gap: .25em; height: 2.2em; padding: 0 .9em; border-radius: .25em; background: rgba(31, 35, 46, .96); border: .12em solid rgba(255, 255, 255, .1); cursor: pointer; transition: background .12s, color .12s; }
+.agp-sp-btn b { font: italic 800 .9em/1 var(--agp-ft); letter-spacing: .05em; white-space: nowrap; }
+.agp-sp-btn span { font: 700 .54em/1 var(--agp-fd); letter-spacing: .14em; opacity: .8; white-space: nowrap; }
+.agp-sp-btn:hover { background: #fff; color: var(--agp-ink); }
+.agp-sp-btn.is-quiet { color: #ff8078; }
+.agp-sp-btn.is-quiet:hover { background: #ff4a42; color: #fff; }
+.agp-sp-btn.is-run { margin-left: .5em; background: var(--agp-red); border-color: transparent; color: #fff; min-width: 11em; }
+.agp-sp-btn.is-run:hover { background: #ff2414; color: #fff; }
+.agp-sp-btn.is-run.is-on { background: #fff; color: var(--agp-ink); cursor: default; }
+.agp-sp-btn.is-off { opacity: .35; pointer-events: none; }
+.agp-sp-notes { margin-top: .5em; font: 700 .58em/1.5 var(--agp-fd); letter-spacing: .14em; color: var(--agp-dim); }
+.agp-sp-notes .is-bad { font-style: normal; color: #ff8078; }
+.agp-sp-notes .is-warn { font-style: normal; color: var(--agp-yellow); }
 
 </style>
 </head>
@@ -75651,6 +75734,100 @@ const Race = (() => {
     const ps = race.ps, c = ps && ((ps.call && ps.call.compound) || (!race.wx && ps.plan && ps.plan.seq[1]));
     return c && COMPOUNDS[c] && tyreSuits(race, c, car) ? c : pickCompound(race, car, L, true);
   }
+  // ---------- the player's own plan (the pre-race STRATEGY view, menu.js; user 2026-12-10) ----------
+  // The planner times any plan with the engineer's tyre model (stratTables / lapS: a lap on compound c at its wear costs its
+  // pace + lapLoss, a stop race.pitLossEst), so its "fastest" is the plan the engineer would pick (planOptions). A plan =
+  // { seq: compounds per stint, laps: stint lengths } over race.laps. Race.setPlayerPlan stores the chosen one as race.psUser
+  // { seq, stops: [stop laps] } and psStep follows it: the box call at its stop laps with its tyres. Still the engineer's: a
+  // cheap stop under the VSC / SC, undercut / cover calls (with the plan's next tyre), the weather, repairs, and a stop brought
+  // forward when the tyres won't last to the planned lap. A stop on other tyres, or one more than the plan has, leaves the plan
+  // (psUser.off): the engineer re-plans the rest as before.
+  const stintS = (race, c, n, w0) => {   // s an n-lap stint on compound c costs over n x lapTimeEst (w0: its wear at the start)
+    const k = COMPOUNDS[c] || COMPOUNDS.M, rate = race.wearScale > 0 ? SC.wearK * race.wearScale / (k.life * refLaps(race)) : 0;
+    let t = 0;
+    for (let i = 0; i < n; i++) t += lapS(race, c, (w0 || 0) + rate * (i + 0.5));
+    return t;
+  };
+  // the planner's frame for the race (null: no planning - no laps, no pit lane)
+  function planModel(G) {
+    const race = G && G.race;
+    if (!race || !(race.laps > 1) || race.laps >= 999 || !G.track || !G.track.pit || race.mode === 'timetrial') return null;
+    const T = stratTables(race), m = { laps: race.laps, lt: race.lapTimeEst, pit: race.pitLossEst, wear: race.wearScale > 0, rule: !!race.twoCompoundActive,
+      wet: wetCompound(race) || null, dyn: !!race.wx, ids: COMP_IDS.slice(), maxL: {}, life: {} };
+    for (const c of COMP_IDS) { m.maxL[c] = T.maxL[c] | 0; m.life[c] = race.wearScale > 0 ? Math.round(lapsToCliff(race, c)) : Infinity; }
+    return m;
+  }
+  // a plan's time -> { t (s over laps x lapTimeEst, stops included), total (s), stops, pits [stop laps], over [laps past the
+  // cliff per stint], rule (the two-compound rule met), ok (covers the race, every stint >= 1 lap, dry tyres) } | null
+  function planEval(G, seq, laps) {
+    const race = G && G.race;
+    if (!race || !Array.isArray(seq) || !Array.isArray(laps) || !seq.length || seq.length !== laps.length) return null;
+    const T = stratTables(race), pits = [], over = [];
+    let t = 0, n = 0, ok = true;
+    for (let i = 0; i < seq.length; i++) {
+      const c = seq[i], l = laps[i] | 0;
+      if (!COMPOUNDS[c] || isWetTyre(c) || l < 1) ok = false;
+      t += l > 0 && COMPOUNDS[c] ? stintS(race, c, l) : 0;
+      over.push(COMPOUNDS[c] && race.wearScale > 0 ? Math.max(0, l - (T.maxL[c] | 0)) : 0);
+      n += l;
+      if (i < seq.length - 1) pits.push(n);
+    }
+    if (n !== race.laps) ok = false;
+    const stops = seq.length - 1;
+    t += stops * race.pitLossEst;
+    return { t, total: race.laps * race.lapTimeEst + t, stops, pits, over, rule: ruleOk(race, [], seq), ok };
+  }
+  // the engineer's plans: the fastest (start: on that tyre), then the best of each other stop count (up to 3 stops) ->
+  // [{ seq, laps, t, stops, fastest }] (stints softest first after the start tyre, as planOptions times them)
+  function planBest(G, start) {
+    const race = G && G.race;
+    if (!planModel(G)) return [];
+    const st = start && COMP_IDS.indexOf(start) >= 0 ? start : null, opts = planOptions(race, race.laps, st, []), out = [], seen = {};
+    for (const o of opts) {
+      if (seen[o.stops] || o.stops > 3) continue;
+      seen[o.stops] = true;
+      let seq = o.ms.slice(), laps = o.alloc.slice();
+      if (st) { const i = seq.indexOf(st); seq.splice(i, 1); const l = laps.splice(i, 1)[0]; seq.unshift(st); laps.unshift(l); }
+      out.push({ seq, laps, t: o.t, stops: o.stops, fastest: !out.length });
+    }
+    return out;
+  }
+  // the pre-race choice (null: the engineer's own plan) -> race.psUser, or false when it doesn't fit the race
+  function setPlayerPlan(G, p) {
+    const race = G && G.race;
+    if (!race) return false;
+    if (!p) { race.psUser = null; return true; }
+    const ev = planEval(G, p.seq, p.laps);
+    if (!ev || !ev.ok || !ev.rule || (race.wearScale > 0 && !planModel(G))) { race.psUser = null; return false; }
+    race.psUser = { seq: p.seq.slice(), stops: ev.pits.slice(), name: p.name || '', off: false };
+    if (race.ps) race.ps.force = true;
+    return true;
+  }
+  // the player's plan while he is on it (the set he is on = its stint for the stops made), else null (and it is left for good)
+  function psUserPlan(race, car) {
+    const u = race.psUser;
+    if (!u || u.off) return null;
+    const k = car.pitStops | 0;
+    if (k >= u.seq.length || car.tyre.compound !== u.seq[k]) { u.off = true; return null; }
+    return u;
+  }
+  // its option at entry E (lap lapE ends there): j laps more on this set to its next stop (0 = box at E; a stop lap already
+  // passed: box now), then the rest of its stints (the first one from where this stop leaves it) -> { j, t, stops, ms, alloc,
+  // user, cliff (laps past this set's cliff at that stop) } in psOptions' terms
+  function psUserOpt(G, race, car, u, E, lapE, pitK) {
+    const L = G.track.length, k = car.pitStops | 0, cur = car.tyre.compound, N = race.laps, r = wearPerLap(race, car, L), rc = car._race;
+    const wE = (car.tyre.wear || 0) + Math.max(0, E - rc.dist) / L * r, nA = Math.max(0, Math.round((N * L - E) / L));
+    const toC = r > 0 ? ((COMPOUNDS[cur] ? COMPOUNDS[cur].cliff : 0.76) - wE) / r : Infinity;
+    let cum = 0;
+    const onSet = n => { let t = 0; for (let i = 0; i < n; i++) t += lapS(race, cur, wE + (i + 0.5) * r); return t; };
+    if (k >= u.stops.length) { cum = onSet(nA); return { j: nA, t: cum, stops: 0, ms: [], alloc: [], user: true, cliff: Math.max(0, nA - toC) }; }
+    const j = Math.max(0, Math.min(nA, u.stops[k] - lapE)), ms = u.seq.slice(k + 1), alloc = [];
+    let from = lapE + j;
+    for (let i = k + 1; i < u.seq.length; i++) { const end = i < u.stops.length ? u.stops[i] : N; alloc.push(Math.max(1, end - from)); from = Math.max(from + 1, end); }
+    cum = onSet(j) + race.pitLossEst * (j ? 1 : pitK);
+    for (let i = 0; i < ms.length; i++) cum += stintS(race, ms[i], alloc[i]);
+    return { j, t: cum, stops: ms.length, ms, alloc, user: true, cliff: Math.max(0, j - toC) };
+  }
   // The BOX board (car.boxCall) stays up until the car takes the entry it was called for or drives past it; a call driven
   // past is "declined": the same reason + tyre is not called again until the car next pits.
   function boxCallTrack(race, car, rc) {
@@ -75706,10 +75883,13 @@ const Race = (() => {
     }
     const cause = stopped ? ps.last || 'own' : ps.stayed ? 'stayed' : cheap && cheap !== was ? cheap : !ps.plan && W ? 'weather' : 'wear';
     if (stopped) { ps.last = null; ps.cover = null; }
+    // the player's own plan (pre-race STRATEGY, race.psUser): while he is on it, it is the plan (dry options only)
+    const lapE = Math.floor(E / L) + 1, UP = O ? psUserPlan(race, car) : null, uo = UP ? psUserOpt(G, race, car, UP, E, lapE, pitK) : null;
+    if (uo) { uo.v = uo.t; best = uo; }
     psPlan(race, car, ps, O, best, E, L, cause, stopped);
     ps.stayed = false;
     // what this entry calls for
-    const lapE = Math.floor(E / L) + 1, recent = rc.lastPitExitDist != null && rc.dist - rc.lastPitExitDist < 0.8 * L;
+    const recent = rc.lastPitExitDist != null && rc.dist - rc.lastPitExitDist < 0.8 * L;
     const used = car.lap >= 2 && (car.tyre.wear || 0) >= 0.35 * k.cliff, gain = box0 ? (minO ? minO.v : Infinity) - box0.v : -Infinity;
     const nextC = x => (x && x.ms && x.ms.length ? x.ms[0] : null);
     let want = null;
@@ -75720,9 +75900,11 @@ const Race = (() => {
       if (w) want = { reason: 'damage', why: w, compound: (box0 && gain > -PS.out && nextC(box0)) || pickCompound(race, car, L, false) };
     }
     if (!want && box0 && !recent) {
-      const cn = nextC(box0), rule = ruleOpen(race, car) && O.ns < box0.t;   // (only the rule makes us stop)
+      const cn = uo ? uo.ms[0] || nextC(box0) : nextC(box0), rule = ruleOpen(race, car) && O.ns < box0.t;   // (only the rule makes us stop; his plan: its next tyre)
       if (cheap && gain > (c0 ? -PS.out : 0)) want = { reason: cheap, compound: cn };
-      else if ((used || c0) && gain > (c0 ? -PS.out : PS.inS)) want = { reason: rule ? 'rule' : 'plan', compound: cn };
+      else if (uo && uo.stops && uo.j === 0) want = { reason: 'plan', compound: cn, user: true };   // (his plan's stop lap)
+      else if (uo && uo.stops && uo.cliff >= 1.5 && uo.j - uo.cliff <= 1) want = { reason: 'wear', compound: cn, user: true };   // (the set won't last to it: brought forward)
+      else if (!uo && (used || c0) && gain > (c0 ? -PS.out : PS.inS)) want = { reason: rule ? 'rule' : 'plan', compound: cn };
       else if (used && box0.v - best.v <= PS.uc && best.j <= 3) {
         const a = carAhead(race, car), n = psUndercut(G, race, car, a, cn, lapE, L, rj);
         if (n) want = { reason: 'undercut', compound: cn, target: a, why: n };
@@ -75739,7 +75921,7 @@ const Race = (() => {
       if (want) ps.wxNo = null;
       let raw = -Infinity;   // (staying out vs boxing here, without the plan's stickiness)
       if (O && box0) for (const x of O.out) if (x.j > 0) raw = Math.max(raw, box0.t - x.t);
-      if (want || c0.dev || c0.reason === 'damage' || toE < act || (box0 && !wx && !(raw > PS.out) && (c0.reason !== 'vsc' && c0.reason !== 'sc' || cheap === c0.reason))) return;
+      if (want || c0.dev || (c0.user && !wx) || c0.reason === 'damage' || toE < act || (box0 && !wx && !(raw > PS.out) && (c0.reason !== 'vsc' && c0.reason !== 'sc' || cheap === c0.reason))) return;
       if (wx && (ps.wxNo == null || race.t - ps.wxNo < 3)) { if (ps.wxNo == null) ps.wxNo = race.t; return; }   // (the radar's view held 3 s)
       ps.wxNo = null;
       const why = wx ? 'radar' : (c0.reason === 'vsc' || c0.reason === 'sc') && cheap !== c0.reason ? c0.reason : traf ? 'traffic' : c0.reason === 'cover' || c0.reason === 'undercut' ? c0.reason : 'plan';
@@ -75753,7 +75935,7 @@ const Race = (() => {
     if (!want || toE > PS.call * L || Math.floor(rc.dist / L) + 1 < lapE || toE < act) return;
     const key = want.reason + ':' + (want.compound || '');
     if (key === rc.boxDeclined || (ps.cancel && ps.cancel.entry === E && ps.cancel.reason === want.reason)) return;
-    ps.call = { entry: E, lap: lapE, reason: want.reason, compound: want.compound || null, target: want.target || null, why: want.why || null, k: key, t: race.t,
+    ps.call = { entry: E, lap: lapE, reason: want.reason, compound: want.compound || null, target: want.target || null, why: want.why || null, k: key, t: race.t, user: !!want.user,
       rejoin: rj ? { pos: rj.pos, a: rj.a, ga: rj.ga, b: rj.b, gb: rj.gb } : null };
     emit(G, { type: 'boxCall', car, entry: E, reason: want.reason, compound: want.compound || null, target: want.target || null });
   }
@@ -75771,7 +75953,7 @@ const Race = (() => {
     for (const s in O.alt) if (+s !== best.stops && O.alt[s] - best.t < dt) { dt = O.alt[s] - best.t; as = +s; }
     const p0 = ps.plan, ref = p0 && stopped ? { seq: p0.seq.slice(1), laps: p0.laps.slice(1), stops: p0.stops - 1 } : p0;
     const changed = !ref || ref.stops !== best.stops || ref.seq.join('') !== seq.join('') || (!!laps.length && !!ref.laps.length && Math.abs(laps[0] - ref.laps[0]) >= 2);
-    ps.plan = { seq, laps, stops: best.stops, j: best.j, t: best.t, win: best.stops && lo <= hi ? [lo, hi] : null, alt: as != null ? { stops: as, dt } : null };
+    ps.plan = { seq, laps, stops: best.stops, j: best.j, t: best.t, win: best.stops && lo <= hi && !best.user ? [lo, hi] : null, alt: as != null ? { stops: as, dt } : null, user: !!best.user };
     if (changed) { ps.ver++; ps.why = p0 ? cause : 'start'; }
   }
   // the undercut on the car ahead `a`: its stop due 1-3 laps after ours (AI: its plan; a human: tyres as old as ours), our
@@ -76520,6 +76702,7 @@ const Race = (() => {
     const res = G.race.results || classify(G);
     if (!res) return false;
     titleStep(G, G.race);   // (the title: decided by this round's result? before the round goes in)
+    try { G.race._champPre = JSON.parse(JSON.stringify(G.champ)); } catch (e) { G.race._champPre = null; }   // (the season before this round: titleStep's maths while the race runs on)
     G.race._champApplied = true;
     applyResults(G.champ, res, trackId);
     const T = G.race._title;   // (decided in this round: kept in the save, never announced again - ch.titleDecided)
@@ -76591,12 +76774,16 @@ const Race = (() => {
       return;
     }
     if (!champRoundOf(G)) return;
-    const ch = G.champ;
-    if (ch.titleDecided) { race._title = { ti: ch.titleDecided.ti, old: true }; return; }
+    // (user 2026-12-10: "it said I was champion but I can only clinch it next round") the maths runs on the season BEFORE this
+    // round: once recordChampRound has put the round into the standings (the results screen / raceEnd; cars can still be
+    // running) its live result was added a second time with a round fewer left - a false title at the end of the race. The
+    // copy it kept (race._champPre) keeps the check right while the race runs on.
+    const live = G.champ, ch = race._champPre || live;
+    if (live.titleDecided) { race._title = { ti: live.titleDecided.ti, old: true }; return; }
     if (race._titleK == null) {   // (a season decided before this flag existed: noted quietly, never announced)
       race._titleK = -1;
       const pre = titleDecided(ch, null);
-      if (pre) { ch.titleDecided = { round: pre.round, ti: pre.ti, quiet: true }; race._title = { ti: pre.ti, old: true }; return; }
+      if (pre) { live.titleDecided = { round: pre.round, ti: pre.ti, quiet: true }; race._title = { ti: pre.ti, old: true }; return; }
     }
     const fin = !!race.resultsFinal;
     let n = 0;
@@ -76609,6 +76796,7 @@ const Race = (() => {
     if (!d) return;
     const car = G.cars.find(c => c.teamIndex === d.ti) || null;
     race._title = { ti: d.ti, car, name: tName(car), round: d.round, left: d.left, final: fin, t: race.t, banner: false };
+    if (race._champApplied) live.titleDecided = { round: d.round, ti: d.ti, name: race._title.name, at: fin ? 'final' : 'line' };   // (the round already recorded: the save's flag now - main saves on 'title')
     emit(G, { type: 'title', ti: d.ti, car, name: race._title.name, round: d.round, left: d.left, total: ch.rounds.length, final: fin });
     titleStep(G, race);   // (the champion already over the line: the banner now)
   }
@@ -76720,6 +76908,8 @@ const Race = (() => {
     // field size: pickField(playerTeam, n) -> team indices, champField(champ) -> a season's entry list, fieldSize(n) clamp
     pickField, champField, fieldSize, boxMap,   // boxMap(field, nBoxes) -> { teamIndex: pit box } (car.box)
     // pre-race screen: the player's starting tyre (fresh set)
+    // pre-race STRATEGY view (menu.js): the planner's frame, a plan's time, the engineer's plans, the player's choice (race.psUser)
+    planModel, planEval, planBest, setPlayerPlan,
     setStartCompound: (G, c) => {
       const P = G.player; if (!P || !COMPOUNDS[c] || !G.race || (G.race.phase !== 'grid' && G.race.phase !== 'lights' && !G.race.awaitConfirm)) return false;
       P.tyre.compound = c; P.tyre.wear = 0; P.tyre.laps = 0; P.compoundsUsed = [c]; P._startC = c; G.race.suggestedCompound = c;
@@ -78730,7 +78920,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-06 22:43';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-10 19:38';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -80311,10 +80501,13 @@ const Engineer = (() => {
     const m = Object.assign({ cat: 'info', vis: true, sub: '' }, o, { pri, t0: t, maxAge: o.maxAge || MAX_AGE[pri] });
     const k = S.q.findIndex(x => x.key === m.key);
     if (k >= 0 && S.q[k].asked && !m.asked) return null;   // (a routine call never replaces the driver's answer)
-    if (k >= 0) S.q.splice(k, 1);   // a newer trigger of the same call replaces the queued one
+    if (k >= 0) { const o = S.q.splice(k, 1)[0]; if (o.invIds) m.invIds = (m.invIds || []).concat(o.invIds); }   // a newer trigger of the same call replaces the queued one (it carries the old one's cases)
     S.q.push(m); S.stats.queued++;
     return m;
   }
+  // investigation cases told to the driver (user 2026-12-10: the RADIO list's RACE card must not show a case before its radio
+  // call): a call's cases (m.invIds) count as told when it is said, or when it lapses / is dropped (the HUD banner had it)
+  const invKnow = m => { if (m && m.invIds) { const k = S.invSaid || (S.invSaid = {}); for (const id of m.invIds) k[id] = 1; } };
   const klass = m => (m.asked ? -1 : m.pri === 0 ? 0 : m.urgent ? 1 : 2);   // (the radio key's answer first)
   function ready(m, t) {
     if (m.notBefore && t < m.notBefore) return false;
@@ -80331,9 +80524,9 @@ const Engineer = (() => {
   const sameSay = r => { const x = S.lastSay.get(r.say || r.text); return x != null && S.race.t - x < SAME_SAY; };
   function flush(G) {
     const race = S.race, t = race.t;
-    for (let i = S.q.length - 1; i >= 0; i--) if (t - S.q[i].t0 > S.q[i].maxAge) { const x = S.q.splice(i, 1)[0]; S.stats.expired[x.key] = (S.stats.expired[x.key] || 0) + 1; }
+    for (let i = S.q.length - 1; i >= 0; i--) if (t - S.q[i].t0 > S.q[i].maxAge) { const x = S.q.splice(i, 1)[0]; S.stats.expired[x.key] = (S.stats.expired[x.key] || 0) + 1; invKnow(x); }
     if (S.q.length && neuKind(race)) for (let i = S.q.length - 1; i >= 0; i--) if (!S.q[i].asked && !neuOk(S.q[i].key)) {   // (the SC / VSC came out: racing calls go)
-      const x = S.q.splice(i, 1)[0]; S.stats.dropped[x.key] = (S.stats.dropped[x.key] || 0) + 1; S.stats.neu = (S.stats.neu || 0) + 1;
+      const x = S.q.splice(i, 1)[0]; S.stats.dropped[x.key] = (S.stats.dropped[x.key] || 0) + 1; S.stats.neu = (S.stats.neu || 0) + 1; invKnow(x);
     }
     if (!S.q.length) return;
     if (!(race.phase === 'racing' || race.phase === 'finished' || race.phase === 'quali')) return;
@@ -80342,7 +80535,7 @@ const Engineer = (() => {
       S.q.splice(S.q.indexOf(m), 1);
       let r = m.build ? m.build() : null;
       if (r && sameSay(r) && m.pri <= 1) r = m.build();          // (an important call: another wording)
-      if (!r || !r.text || (sameSay(r) && !m.urgent && m.pri > 0)) { S.stats.dropped[m.key] = (S.stats.dropped[m.key] || 0) + 1; continue; }
+      if (!r || !r.text || (sameSay(r) && !m.urgent && m.pri > 0)) { S.stats.dropped[m.key] = (S.stats.dropped[m.key] || 0) + 1; invKnow(m); continue; }
       deliver(G, m, r);
       return;   // (one per step)
     }
@@ -80360,6 +80553,7 @@ const Engineer = (() => {
       m.ctx = { speed: P.speed || 0, brake: P.brake || 0, aLat: P.aLat || 0, busy: !!S.TI.busy[i], quiet: S.TI.quiet[i], s: P.s, pit: !!(P.inPitLane || P.kinematic), pos: P.pos };
     }
     delete m.build;
+    invKnow(m);
     if (m.on) { m.on(); delete m.on; }
     const f = m.facts || {};
     for (const k in f) S.said.set(k, { v: f[k], t });
@@ -80649,12 +80843,13 @@ const Engineer = (() => {
         const victim = !me && String(e.oids || '').split(',').indexOf(String(P.id)) >= 0, id = e.id, dec = S.invDec || (S.invDec = {});
         if (id != null) { if (e.phase === 'decision') dec[id] = 1; else delete dec[id]; }   // (open again: a rewind)
         const open = () => !dec[id];   // (not decided meanwhile: an open case's call still waiting is dropped)
-        if (me && e.phase === 'open') queue({ key: 'inv', cat: 'rc', pri: 1, verb: 0, vis: false, maxAge: INV_AGE, build: () => id != null && !open() ? null :
-          msg([vary('inv:o', [["We're under investigation for "], ['The stewards are investigating us for ']]), what, T && what === 'the contact' ? [' at ', turnP(T)] : '', '.'], { short: 'UNDER INVESTIGATION', sub: why.toUpperCase() }) });
+        const ids = id != null ? [id] : null, told = m => { if (!m) invKnow({ invIds: ids }); };   // (not queued: nothing will say it)
+        if (me && e.phase === 'open') told(queue({ key: 'inv', cat: 'rc', pri: 1, verb: 0, vis: false, maxAge: INV_AGE, invIds: ids, build: () => id != null && !open() ? null :
+          msg([vary('inv:o', [["We're under investigation for "], ['The stewards are investigating us for ']]), what, T && what === 'the contact' ? [' at ', turnP(T)] : '', '.'], { short: 'UNDER INVESTIGATION', sub: why.toUpperCase() }) }));
         else if (me && e.out === 'nfa') queue({ key: 'inv', cat: 'rc', pri: 1, verb: 0, vis: false, maxAge: INV_AGE, build: () =>
           msg(vary('inv:n', [['No further action on that one, good.'], ['Stewards say no further action. Keep pushing.']]), { short: 'NO FURTHER ACTION', sub: why.toUpperCase() }) });
-        else if (victim && e.phase === 'open') { const c = e.car; queue({ key: 'invv', cat: 'rc', pri: 2, verb: 1, vis: false, maxAge: INV_AGE, build: () => id != null && !open() ? null :
-          msg(['The stewards are looking at ', nm(c), ' for ', what, '.'], { short: 'INVESTIGATION', sub: NM(c) + ' · ' + why.toUpperCase() }) }); }
+        else if (victim && e.phase === 'open') { const c = e.car; told(queue({ key: 'invv', cat: 'rc', pri: 2, verb: 1, vis: false, maxAge: INV_AGE, invIds: ids, build: () => id != null && !open() ? null :
+          msg(['The stewards are looking at ', nm(c), ' for ', what, '.'], { short: 'INVESTIGATION', sub: NM(c) + ' · ' + why.toUpperCase() }) })); }
         break;
       }
       case 'trackLimits':
@@ -81172,7 +81367,8 @@ const Engineer = (() => {
       const p2 = PSt() && PSt().plan;
       if (!p2 || !onTrackP(P) || callOf()) return null;
       let why = '';
-      if (!said) {
+      if (!said && p2.user) why = '';   // (his own plan from the pre-race STRATEGY view: no "one more stop would cost")
+      else if (!said) {
         const a = p2.alt;
         const alt = a ? (a.stops > p2.stops ? (p2.stops ? 'One more stop' : 'A stop') : p2.stops - a.stops === 1 ? 'One stop less' : capP(stopsP(a.stops))) : '';
         why = !a ? '' : a.dt < 1.5 ? [' ', alt, " is close, we'll watch it."] : a.dt < 30 ? [' ', alt, ' would cost about ', numP(a.dt), ' seconds.'] : '';
@@ -81183,7 +81379,7 @@ const Engineer = (() => {
           : w === 'damage' ? ' After the repairs.' : w === 'weather' ? ' After the rain.' : w === 'own' ? ' After that stop.' : later ? ' The tyres are holding up.' : ' The tyres are wearing faster.';
       }
       S.planSaid = { stops: p2.stops, seq: p2.seq.slice(), laps: p2.laps.slice(), ps: P.pitStops | 0 }; S.planLap = P.lap | 0;
-      return msg([said ? 'Change of plan: ' : 'The plan is ', planP(p2), '.', why], { short: said ? 'NEW PLAN' : 'RACE PLAN',
+      return msg([said ? 'Change of plan: ' : p2.user ? "We're on your plan, " : 'The plan is ', planP(p2), '.', why], { short: said ? 'NEW PLAN' : p2.user ? 'YOUR PLAN' : 'RACE PLAN',
         sub: (p2.stops ? p2.stops + (p2.stops === 1 ? ' STOP · ' : ' STOPS · ') + p2.seq.join('-') + ' · LAP ' + p2.laps.join(', ') : 'NO STOP · TO THE END'), facts: { plan: planSig(p2) } });
     } });
   }
@@ -82213,7 +82409,7 @@ const Engineer = (() => {
         if (!race.laps || !G.track.pit) return done('No pit stops in this race.', 'NO PIT STOPS', '', [['PLAN', 'NO PIT STOPS']]);
         const ps = PSt(), pl = ps && ps.plan, call = callOf(), lap = P.lap | 0, parts = [], card = [];
         if (call) { const tn = tyreName(call.compound || planTyre(G, race, P)); parts.push("We're boxing this lap for ", tn, '.'); card.push(['BOX', 'THIS LAP · ' + tn.toUpperCase()]); }
-        else if (pl) { parts.push(pl.stops ? 'The plan is ' : '', pl.stops ? planP(pl) : 'No more stops, these go to the end', '.'); card.push(['PLAN', pl.stops ? pl.stops + (pl.stops === 1 ? ' STOP · ' : ' STOPS · ') + pl.seq.join('-') + ' · LAP ' + pl.laps.join(', ') : 'NO STOP · TO THE END']); }
+        else if (pl) { parts.push(pl.stops ? 'The plan is ' : '', pl.stops ? planP(pl) : 'No more stops, these go to the end', '.'); card.push([pl.user ? 'YOUR PLAN' : 'PLAN', pl.stops ? pl.stops + (pl.stops === 1 ? ' STOP · ' : ' STOPS · ') + pl.seq.join('-') + ' · LAP ' + pl.laps.join(', ') : 'NO STOP · TO THE END']); }
         else if (!race.wearScale && !ruleOpen(race, P)) { parts.push('Tyre wear is off, no stop needed.'); card.push(['PLAN', 'NO STOP NEEDED']); }
         if (!call && pl && pl.stops) { const n = pl.laps[0] - lap; card.push(['NEXT STOP', n <= 0 ? 'THIS LAP' : 'IN ' + n + (n === 1 ? ' LAP' : ' LAPS') + ' · LAP ' + pl.laps[0]]); }
         if (pl && pl.alt && isNum(pl.alt.dt)) card.push(['OPTION', pl.alt.stops + (pl.alt.stops === 1 ? ' STOP' : ' STOPS') + ' · ' + (pl.alt.dt >= 0 ? '+' : '\u2212') + Math.abs(pl.alt.dt).toFixed(0) + ' S']);
@@ -82268,8 +82464,9 @@ const Engineer = (() => {
         card.push(['POSITION', 'P' + P.pos + ' OF ' + race.order.length + (left != null ? ' · ' + (left <= 1 ? 'LAST LAP' : left + ' LAPS TO GO') : '')]);
         if (P.penalty > 0) { parts.push(' ', numP(P.penalty), ' second penalty.'); card.push(['PENALTY', '+' + P.penalty + ' S']); }
         if (tl && P.tlWarn > 0) { parts.push(' Track limits, warning ', numP(P.tlWarn), ' of ', numP(tl.warn), '.'); card.push(['TRACK LIMITS', P.tlWarn + ' OF ' + tl.warn]); }
-        const inv = race.inv && race.inv.list ? race.inv.list.filter(x => x.car === P || x.oth === P) : [];
-        const me = inv.find(x => x.car === P), them = inv.find(x => x.oth === P);
+        // (only cases the radio has told us about: announced and said, Engineer invKnow - never ahead of the radio call)
+        const told = S.invSaid || {}, inv = race.inv && race.inv.list ? race.inv.list.filter(x => x.ph && told[x.id] && (x.car === P || (x.oth || []).indexOf(P) >= 0)) : [];
+        const me = inv.find(x => x.car === P), them = inv.find(x => x.car !== P);
         if (me) { parts.push(" We're under investigation."); card.push(['STEWARDS', 'INVESTIGATING US' + (me.reason ? ' · ' + String(me.reason).toUpperCase() : '')]); }
         else if (them) card.push(['STEWARDS', 'INVESTIGATING ' + NM(them.car)]);
         if (!(P.penalty > 0) && !(tl && P.tlWarn > 0) && !me) card.push(['PENALTIES', 'NONE']);
@@ -109798,6 +109995,7 @@ const Menu = (() => {
         const inp = typeof Input !== 'undefined' && Input.is;
         if (scr === 'pause' && (inp ? Input.is('pause', code) : code === 'KeyP')) { if (!e.repeat) back(scr); }   // the pause key resumes
         else if (scr === 'pause' && inp && Input.is('tower', code)) { if (!e.repeat) psStep(1); }                  // timing board: next view
+        else if (scr === 'pre' && preStrat && (inp ? Input.is('tower', code) : code === 'KeyT')) { if (!e.repeat) preStrat.toggle(); }   // pre-race: ENTRY LIST / STRATEGY
         else if (scr === 'results' && rsPick && inp && Input.is('tower', code)) { if (!e.repeat) rsStep(e.shiftKey ? -1 : 1); }   // results board: next (+ Shift: previous) view
         else if (scr === 'results' && rsChampSt && AW() && code === 'KeyC') { if (!e.repeat) rsChampSet(rsChampSt.tab === 'tm' ? 'st' : 'tm'); }   // championship panel: STANDINGS / TITLE MATHS
         else handled = false;
@@ -110109,17 +110307,7 @@ const Menu = (() => {
       if (sum.length) E.rsTable.insertAdjacentHTML('beforeend', `<div class="agp-rs-sum">${sum.join('')}</div>`);
       // the drivers' title decided this round, but not shown at the line (only final with the classification - penalties at the
       // end - or the champion never crossed it): the banner here once (Race titleStep race._title; championship rounds only)
-      const T = race._title;
-      if (T && !T.old && !T.banner && !T.shownRes && race.mode === 'championship') {
-        T.shownRes = true;
-        const c = T.car, tm = (c && c.team) || (typeof TEAMS !== 'undefined' ? TEAMS[T.ti] : null) || {}, mine = c === me, nm = String(T.name || '').toUpperCase(), left = T.left | 0;
-        const sub = [nm, (tm.name || '').toUpperCase(), left > 0 ? 'TITLE WON WITH ' + left + (left === 1 ? ' ROUND' : ' ROUNDS') + ' TO SPARE' : 'TITLE DECIDED'].filter(Boolean).join(' \u00b7 ');
-        const bn = document.createElement('div');
-        bn.className = 'agp-rs-tbn';
-        bn.innerHTML = `<div class="agp-bn agp-bn-title" style="--c:${esc(tm.primary || '#e10600')}"><div class="agp-bn-in"><div class="agp-bn-main">WORLD CHAMPION \u2014 ${esc(mine ? 'YOU' : nm.split(' ').pop() || nm)}</div><div class="agp-bn-sub">${esc(sub)}</div></div></div>`;
-        root.appendChild(bn);
-        setTimeout(() => { if (bn.parentNode) bn.parentNode.removeChild(bn); }, 7600);
-      }
+      titleBanner(G, false);
       // lap-by-lap panel below the board: the player by default, hover / click a row or \u2191 \u2193 to switch driver
       E.rsTable.insertAdjacentHTML('beforeend', '<div class="agp-rs-laps"></div>');
       const board = E.rsTable.firstElementChild, lst = board.querySelector('.agp-rs-list');
@@ -110201,6 +110389,22 @@ const Menu = (() => {
   };
   let rsView = 'res';
   let rsDotd = null;   // the race's Driver of the Day (car), starred on the board
+  // the drivers' title on the results screen, once (Race titleStep race._title; championship rounds only): decided this round
+  // but not shown at the line (only final with the classification - penalties at the end - or the champion never crossed it);
+  // late = the 'champion' event while the results screen is up (decided after it opened: main), the HUD's banner hidden
+  function titleBanner(G, late) {
+    const race = (G && G.race) || {}, me = G && G.player, T = race._title;
+    if (T && !T.old && (late || !T.banner) && !T.shownRes && race.mode === 'championship') {
+      T.shownRes = true;
+      const c = T.car, tm = (c && c.team) || (typeof TEAMS !== 'undefined' ? TEAMS[T.ti] : null) || {}, mine = c === me, nm = String(T.name || '').toUpperCase(), left = T.left | 0;
+      const sub = [nm, (tm.name || '').toUpperCase(), left > 0 ? 'TITLE WON WITH ' + left + (left === 1 ? ' ROUND' : ' ROUNDS') + ' TO SPARE' : 'TITLE DECIDED'].filter(Boolean).join(' \u00b7 ');
+      const bn = document.createElement('div');
+      bn.className = 'agp-rs-tbn';
+      bn.innerHTML = `<div class="agp-bn agp-bn-title" style="--c:${esc(tm.primary || '#e10600')}"><div class="agp-bn-in"><div class="agp-bn-main">WORLD CHAMPION \u2014 ${esc(mine ? 'YOU' : nm.split(' ').pop() || nm)}</div><div class="agp-bn-sub">${esc(sub)}</div></div></div>`;
+      root.appendChild(bn);
+      setTimeout(() => { if (bn.parentNode) bn.parentNode.removeChild(bn); }, 7600);
+    }
+  }
   function rsHeadHTML(title, tabs) {
     return `<div class="agp-ps-tm-head agp-rs-tmhead"><b>${title}</b>${tabs ? '<div class="agp-ps-tabs"></div><span></span>' : ''}</div>`;
   }
@@ -110375,6 +110579,118 @@ const Menu = (() => {
     const num = c.number != null ? c.number : drv.number;
     return `${nameHTML(carName(c, drv))}${num != null ? ` <small>${num}</small>` : ''}`;
   }
+  // ---------- pre-race STRATEGY view (user 2026-12-10): plan the race, compare plans, pick the one you run ----------
+  // The table area of the screen where you choose the starting tyre switches between ENTRY LIST and STRATEGY (its tabs / the
+  // tower key T). Rows: the race engineer's fastest plan (the default; Race.planBest: the tyre model of his in-race plan) and
+  // his best with other stop counts, then your own plans (up to STR_MAX, kept per circuit / laps / wear while the game is
+  // open): a stint bar over the race laps, the stops, the pit laps, the model race time and the gap to the fastest. The
+  // selected row opens in the editor below it (each stint: its tyre, its laps; add / remove a stop). RUN THIS PLAN makes it
+  // the plan you start on: the starting tyre follows it, and the tyre box changes it (your plan's first stint; the engineer's
+  // plan on that tyre for his). CONTINUE hands it to Race.setPlayerPlan (the engineer calls its stops) with the starting tyre.
+  const STR = { key: '', plans: [], run: null, sel: null, view: 'entry', n: 0 };
+  const STR_MAX = 5, STR_LET = 'ABCDEFGHIJ', STR_STINTS = 4;
+  const TY_NAME = { S: 'SOFT', M: 'MEDIUM', H: 'HARD', I: 'INTER', W: 'WET' };
+  const fmtRace = t => { if (!isNum(t)) return '\u2014'; const s = Math.round(t), h = (s / 3600) | 0, m = ((s % 3600) / 60) | 0, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  // -> the planner for this race, or null (no laps / no pit lane / a wet race: the engineer calls the stops live)
+  function stratPlanner(G, start) {
+    const R = typeof Race !== 'undefined' && Race.planModel ? Race : null, M = R ? R.planModel(G) : null;
+    if (!M || M.wet || !R.planBest(G, null).length) return null;   // (nothing covers the race: no plan to show)
+    const race = G.race, key = [G.track.id, M.laps, race.wearScale, M.rule ? 1 : 0, race.difficulty].join('|');
+    if (STR.key !== key) { STR.key = key; STR.plans = []; STR.run = null; STR.sel = null; STR.n = 0; }
+    const P = { M, start: null };
+    const engRows = () => {
+      const b = R.planBest(G, null), rows = b.map(p => ({ id: 'e' + p.stops, eng: true, fastest: p.fastest, name: p.fastest ? 'FASTEST' : p.stops ? p.stops + (p.stops === 1 ? ' STOP' : ' STOPS') : 'NO STOP', seq: p.seq, laps: p.laps }));
+      // (his plan on the starting tyre you chose, when his rows have none)
+      const st = P.start;
+      if (st && M.ids.indexOf(st) >= 0 && !rows.some(r => r.seq[0] === st)) { const v = R.planBest(G, st)[0]; if (v) rows.push({ id: 'es', eng: true, name: 'ON ' + TY_NAME[st] + 'S', seq: v.seq, laps: v.laps }); }
+      return rows;
+    };
+    P.all = () => engRows().concat(STR.plans);
+    P.get = id => P.all().find(p => p.id === id) || null;
+    P.fastest = () => P.all()[0] || null;
+    P.running = () => P.get(STR.run) || P.fastest();
+    P.selected = () => P.get(STR.sel) || P.running();
+    P.ev = p => (p ? R.planEval(G, p.seq, p.laps) : null);
+    P.okToRun = p => { const e = P.ev(p); return !!(e && e.ok && e.rule); };
+    // the tyre box changed the starting tyre: your plan's first stint takes it; the engineer's plan becomes his on that tyre
+    P.setStart = c => {
+      P.start = c;
+      const run = P.running();
+      if (!run || M.ids.indexOf(c) < 0 || run.seq[0] === c) return;
+      if (!run.eng) { run.seq[0] = c; return; }
+      const e = engRows().find(r => r.seq[0] === c);
+      if (e) { STR.run = e.id; if (STR.sel && P.get(STR.sel) && P.get(STR.sel).eng) STR.sel = e.id; }
+    };
+    P.start = start;
+    if (!STR.run || !P.get(STR.run)) STR.run = (P.fastest() || {}).id || null;
+    if (!STR.sel || !P.get(STR.sel)) STR.sel = STR.run;
+    // edits (your plans only)
+    const freeName = () => { for (const ch of STR_LET) if (!STR.plans.some(p => p.name === 'PLAN ' + ch)) return 'PLAN ' + ch; return 'PLAN ' + (STR.plans.length + 1); };
+    P.copy = src => { if (!src || STR.plans.length >= STR_MAX) return null; const p = { id: 'u' + (++STR.n), name: freeName(), seq: src.seq.slice(), laps: src.laps.slice() }; STR.plans.push(p); STR.sel = p.id; return p; };
+    P.del = p => { const i = STR.plans.indexOf(p); if (i < 0) return; STR.plans.splice(i, 1); if (STR.run === p.id) STR.run = (P.fastest() || {}).id; STR.sel = STR.run; };
+    P.tyre = (p, i, c) => { if (p.eng || !p.seq[i] || M.ids.indexOf(c) < 0) return false; p.seq[i] = c; return true; };
+    P.lapStep = (p, i, d) => {   // one lap more / less on stint i, from / to the next stint (the last one: the one before)
+      const n = p.laps.length, j = i < n - 1 ? i + 1 : i - 1;
+      if (p.eng || j < 0 || (d > 0 ? p.laps[j] <= 1 : p.laps[i] <= 1)) return false;
+      p.laps[i] += d; p.laps[j] -= d; return true;
+    };
+    P.addStop = p => {   // the longest stint split in two, the new half on another compound
+      if (p.eng || p.laps.length >= STR_STINTS) return false;
+      let i = 0;
+      for (let k = 1; k < p.laps.length; k++) if (p.laps[k] > p.laps[i]) i = k;
+      if (p.laps[i] < 2) return false;
+      const a = Math.ceil(p.laps[i] / 2), c = p.seq[i] === 'H' ? 'M' : 'H';
+      p.seq.splice(i + 1, 0, c); p.laps.splice(i + 1, 0, p.laps[i] - a); p.laps[i] = a;
+      return true;
+    };
+    P.delStop = p => { if (p.eng || p.laps.length < 2) return false; const l = p.laps.pop(); p.seq.pop(); p.laps[p.laps.length - 1] += l; return true; };
+    // the plan for Race.setPlayerPlan (null: the engineer's own - the starting tyre isn't the plan's, or it can't run)
+    P.final = comp => { const p = P.running(); return p && p.seq[0] === comp && P.okToRun(p) ? { seq: p.seq.slice(), laps: p.laps.slice(), name: p.eng ? 'ENGINEER ' + p.name : p.name } : null; };
+    return P;
+  }
+  const stripTxt = (p, ev) => (ev && ev.stops ? p.seq.join('-') + ' · L' + ev.pits.join(' · L') : p.seq[0] + ' · NO STOP');
+  function stratHTML(P, first) {
+    const M = P.M, all = P.all(), f = P.fastest(), fe = P.ev(f), run = P.running(), sel = P.selected(), ring = c => `<i class="agp-ring" style="--tc:${compColor(c)}">${esc(c)}</i>`;
+    const bar = (p, ev) => `<div class="agp-sp-bar">${p.seq.map((c, i) => `<b class="${ev && ev.over[i] ? 'is-over' : ''}" style="flex:${p.laps[i]};--tc:${compColor(c)}" title="${TY_NAME[c] || c} · ${p.laps[i]} LAPS"><span>${esc(c)}</span><small>${p.laps[i]}</small></b>`).join('')}</div>`;
+    const rows = all.map((p, i) => {
+      const ev = P.ev(p), gap = ev && fe ? ev.t - fe.t : null, bad = ev && !ev.rule;
+      const tags = (p.id === run.id ? '<em class="agp-sp-tag is-run">YOUR PLAN</em>' : '') + (bad ? '<em class="agp-sp-tag is-bad">NEEDS 2 COMPOUNDS</em>' : ev && ev.over.some(x => x > 0) ? '<em class="agp-sp-tag is-warn">PAST THE CLIFF</em>' : '');
+      return `<div class="agp-rs-row agp-sp${p.id === run.id ? ' is-me' : ''}${p.id === sel.id ? ' is-sel' : ''}${p.eng ? ' is-eng' : ''}${first ? '' : ' is-still'}" data-st="${p.id}" style="animation-delay:${i * 40}ms">` +
+        `<span class="agp-sp-name">${p.eng ? '<small>ENGINEER</small>' : ''}<b>${esc(p.name)}</b>${tags}</span>${bar(p, ev)}` +
+        `<span class="agp-sp-num">${ev ? ev.stops : '\u2014'}</span><span class="agp-sp-pits">${ev && ev.stops ? ev.pits.map(x => 'L' + x).join(' · ') : '\u2014'}</span>` +
+        `<span class="agp-rs-time">${ev ? fmtRace(ev.total) : '\u2014'}</span><span class="agp-rs-best">${gap == null ? '' : Math.abs(gap) < 0.05 ? (p.eng && p.fastest ? 'FASTEST' : '±0.0') : (gap > 0 ? '+' : '\u2212') + Math.abs(gap).toFixed(1) + ' S'}</span></div>`;
+    }).join('');
+    const add = STR.plans.length < STR_MAX ? `<div class="agp-rs-row agp-sp is-add${first ? '' : ' is-still'}" data-act="new" style="animation-delay:${all.length * 40}ms"><span class="agp-sp-name"><b>+ NEW PLAN</b></span><span class="agp-sp-addtx">A COPY OF THE SELECTED PLAN TO CHANGE · UP TO ${STR_MAX}</span></div>` : '';
+    // the editor: the selected plan's stints
+    const ev = P.ev(sel), ro = sel.eng;
+    let from = 1;
+    const stints = sel.seq.map((c, i) => {
+      const l = sel.laps[i], a = from, b = from + l - 1, over = ev ? ev.over[i] : 0, life = M.life[c];
+      from += l;
+      const tyres = M.ids.map(x => `<i data-act="tyre" data-i="${i}" data-c="${x}" class="agp-sp-ty${x === c ? ' is-sel' : ''}">${ring(x)}</i>`).join('');
+      return (i ? `<div class="agp-sp-pit"><span>PIT</span><b>L${a - 1}</b></div>` : '') +
+        `<div class="agp-sp-stint${over ? ' is-over' : ''}"><div class="agp-sp-sh"><b>STINT ${i + 1}</b><span>${a === b ? 'LAP ' + a : 'LAPS ' + a + '\u2013' + b}</span></div>` +
+        `<div class="agp-sp-line">` + (ro ? `<div class="agp-sp-tyres is-ro">${ring(c)}<b>${TY_NAME[c] || c}</b></div>` : `<div class="agp-sp-tyres">${tyres}</div>`) +
+        `<div class="agp-sp-laps">${ro ? '' : `<span class="agp-chev-hit" data-act="lap" data-i="${i}" data-d="-1"><i class="agp-chev l"></i></span>`}<b>${l}</b><span>${l === 1 ? 'LAP' : 'LAPS'}</span>${ro ? '' : `<span class="agp-chev-hit" data-act="lap" data-i="${i}" data-d="1"><i class="agp-chev r"></i></span>`}</div></div>` +
+        `<em>${over ? over + (over === 1 ? ' LAP' : ' LAPS') + ' PAST THE CLIFF' : isFinite(life) ? 'CLIFF AFTER ~' + life + ' LAPS' : 'NO WEAR'}</em></div>`;
+    }).join('');
+    const btn = (act, b, s, cls, off) => `<div class="agp-sp-btn${cls ? ' ' + cls : ''}${off ? ' is-off' : ''}" role="button" data-act="${act}"><b>${b}</b>${s ? `<span>${s}</span>` : ''}</div>`;
+    const canRun = P.okToRun(sel), isRun = sel.id === run.id;
+    const acts = (ro ? btn('copy', 'EDIT A COPY', 'AS A NEW PLAN', '', STR.plans.length >= STR_MAX)
+      : btn('add', '+ STOP', '', '', sel.laps.length >= STR_STINTS) + btn('del', '\u2212 STOP', '', '', sel.laps.length < 2) + btn('copy', 'COPY', '', '', STR.plans.length >= STR_MAX) + btn('drop', 'DELETE', '', 'is-quiet')) +
+      btn('run', isRun ? 'YOUR PLAN' : 'RUN THIS PLAN', isRun ? 'YOU START ON IT' : 'START ON ' + (TY_NAME[sel.seq[0]] || '') + 'S', 'is-run' + (isRun ? ' is-on' : ''), !canRun && !isRun);
+    const notes = [];
+    if (P.start && M.ids.indexOf(P.start) < 0) notes.push(`<em class="is-warn">STARTING ON ${TY_NAME[P.start] || P.start}S: NO PLAN, THE ENGINEER CALLS THE STOPS LIVE</em>`);
+    if (ev && !ev.rule) notes.push('<em class="is-bad">THE TWO-COMPOUND RULE: USE AT LEAST TWO DRY COMPOUNDS</em>');
+    if (ev && ev.over.some(x => x > 0)) notes.push('<em class="is-warn">PAST THE CLIFF THE TYRES LOSE A LOT OF GRIP · THE ENGINEER BRINGS A STOP FORWARD IF THEY WON\u2019T LAST</em>');
+    if (!ro) notes.push('CLICK A TYRE TO CHANGE A STINT · \u2039 \u203a MOVE LAPS TO / FROM THE NEXT STINT');
+    notes.push(`MODEL: ~${fmtT(M.lt, 1)} A LAP · A STOP COSTS ~${Math.round(M.pit)} S` + (M.wear ? ' · CLIFF: ' + M.ids.map(c => c + ' ~' + M.life[c] + ' L').join(' · ') : ' · TYRE WEAR OFF'));
+    if (M.dyn) notes.push('CHANGEABLE WEATHER: IF IT RAINS THE ENGINEER RE-PLANS');
+    const head = `<div class="agp-rs-row agp-rs-hd agp-sp"><span>PLAN</span><span>STINTS · LAP 1 \u2192 ${M.laps}</span><span>STOPS</span><span>PITS ON</span><span>EST. TIME</span><span>GAP</span></div>`;
+    return `<div class="agp-sp-board">${head}${rows}${add}</div>` +
+      `<div class="agp-sp-ed${first ? '' : ' is-still'}"><div class="agp-sp-ed-head"><b>${ro ? 'ENGINEER · ' : ''}${esc(sel.name)}</b><small>${ro ? 'HIS PLAN · COPY IT TO CHANGE' : 'YOUR PLAN TO EDIT'}</small><div class="agp-sp-acts">${acts}</div></div>` +
+      `<div class="agp-sp-stints">${stints}</div><div class="agp-sp-notes">${notes.join(' &nbsp;·&nbsp; ')}</div></div>`;
+  }
   function preRace(kind, G, onContinue) {
     if (!root) return;
     lastG = G;
@@ -110414,7 +110730,7 @@ const Menu = (() => {
       E.rsSub.textContent = bits.concat(['YOU RUN ' + (myIdx + 1) + ' OF ' + rows.length]).filter(Boolean).join('  ·  ');
       E.rsMe.innerHTML = ran.length ? `<span>TIME TO BEAT</span><b>${fmtT(ran[0].time)}</b>` : '<span>FIRST ON TRACK</span><b>\u2014</b>';
     }
-    E.rsTable.innerHTML = qpre ? qualiPreHTML(rows, qt, me) : kind === 'grid' && qt && race.qs ? qGridHTML(race, qt, me) : `<div class="agp-rs-row agp-rs-hd agp-pre">${hd}</div>` + rows.map((r, i) => {
+    const entryHTML = qpre ? qualiPreHTML(rows, qt, me) : kind === 'grid' && qt && race.qs ? qGridHTML(race, qt, me) : `<div class="agp-rs-row agp-rs-hd agp-pre">${hd}</div>` + rows.map((r, i) => {
       const c = r.car || {}, team = c.team || {};
       const pos = kind === 'grid' ? i + 1 : (showGridNo ? (c.grid || i + 1) : '\u2014');
       let a, b;
@@ -110436,8 +110752,13 @@ const Menu = (() => {
     const autoC = race.wx && race.wxStart ? race.wxStart : G && G.weather && typeof Weather !== 'undefined' && Weather.startChoice ? Weather.startChoice(G.weather, { slick: 'M' }) : null;
     let comp = autoC || race.suggestedCompound || (me && me.tyre && me.tyre.compound) || 'M';
     if (!ids.includes(comp)) comp = ids[1] || ids[0];
+    // the STRATEGY view (stratPlanner; not before qualifying - the tyre is chosen after it): a dry start begins on the plan you
+    // run, the engineer's fastest by default (AUTO marks his starting tyre)
+    const SP = pick ? stratPlanner(G, comp) : null, autoWet = autoC === 'I' || autoC === 'W';
+    let autoT = autoC;
+    if (SP && !autoWet) { const f = SP.fastest(), r = SP.running(); if (f) autoT = f.seq[0]; if (r) comp = r.seq[0]; SP.setStart(comp); }
     const tyreHTML = pick
-      ? `<div class="agp-tyrepick" role="group"><div class="agp-tp-head"><b>CHOOSE YOUR STARTING TYRE</b>${condBadge(G)}<span><kbd>\u2190</kbd><kbd>\u2192</kbd> OR CLICK</span></div>${fcHTML(G)}<div class="agp-tp-chips">${ids.map(c => `<div class="agp-tp-chip" data-c="${c}"><i class="agp-ring" style="--tc:${compColor(c)}">${c}</i><b>${cName(c)}</b>${c === autoC ? '<em class="agp-tp-auto">AUTO</em>' : ''}</div>`).join('')}</div></div>`
+      ? `<div class="agp-tyrepick" role="group"><div class="agp-tp-head"><b>CHOOSE YOUR STARTING TYRE</b>${condBadge(G)}<span><kbd>\u2190</kbd><kbd>\u2192</kbd> OR CLICK</span></div>${fcHTML(G)}<div class="agp-tp-chips">${ids.map(c => `<div class="agp-tp-chip" data-c="${c}"><i class="agp-ring" style="--tc:${compColor(c)}">${c}</i><b>${cName(c)}</b>${c === autoT ? '<em class="agp-tp-auto">AUTO</em>' : ''}</div>`).join('')}</div></div>`
       : qf ? qEntryNote(G) : fcHTML(G) + `<div class="agp-tp-note">QUALIFYING ON <b>${cName(race.qualiCompound || (me && me.tyre && me.tyre.compound) || 'S')}</b></div>`;
     E.rsBtns.classList.toggle('has-tp', pick);
     // car setup for this circuit (the race's settings are the source of truth; changes apply to the player's car now)
@@ -110458,19 +110779,62 @@ const Menu = (() => {
       const PL = { S: 'SOFTS', M: 'MEDIUMS', H: 'HARDS', I: 'INTERS', W: 'WETS' };
       const btn = E.rsBtns.querySelector('.agp-btn[data-k="continue"] b');
       if (btn) btn.textContent = 'START ON ' + (PL[comp] || cName(comp)) + ' \u203a';
+      if (SP) {   // (the plan you start on: under the button and beside the tabs)
+        const fp = SP.final(comp), rp = SP.running(), txt = fp && rp ? (rp.eng ? 'ENGINEER ' + rp.name : rp.name) + ': ' + stripTxt(rp, SP.ev(rp)) : 'NO PLAN · THE ENGINEER CALLS THE STOPS';
+        const sp = E.rsBtns.querySelector('.agp-btn[data-k="continue"] span'), tg = E.rsTable.querySelector('.agp-pre-plan');
+        if (sp) sp.textContent = contSub + ' \u00b7 ' + txt;
+        if (tg) tg.textContent = txt;
+      }
+    };
+    const contSub = kind === 'entry' && qOne ? 'TO QUALIFYING' : post ? 'START THE RACE' : 'TO THE GRID';
+    // the table: ENTRY LIST | STRATEGY (tabs, the tower key)
+    const keyT = () => (HAS_INPUT() ? Input.label('tower', ' / ') : 'T');
+    const renderTable = first => {
+      const v = SP && STR.view === 'strat' ? 'strat' : 'entry';
+      const tabs = SP ? `<div class="agp-pre-tabs"><div class="agp-ps-tabs">${[['entry', 'ENTRY LIST'], ['strat', 'STRATEGY']].map(x => `<i data-v="${x[0]}"${x[0] === v ? ' class="on"' : ''}>${x[1]}</i>`).join('')}</div>` +
+        `<em class="agp-pre-plan"></em><span><kbd>${esc(keyT())}</kbd>SWITCH VIEW</span></div>` : '';
+      const sc = v === 'strat' ? E.rsTable.scrollTop : 0;
+      E.rsTable.innerHTML = tabs + (v === 'strat' ? stratHTML(SP, first) : entryHTML);
+      E.rsTable.classList.toggle('is-strat', v === 'strat');
+      if (v === 'strat' && !first) E.rsTable.scrollTop = sc;
+    };
+    const setView = v => { if (!SP || STR.view === v) return; STR.view = v; renderTable(true); paint(); sfx('change'); if (v === 'entry') centreRow(E.rsTable, E.rsTable.querySelector(':scope > .agp-rs-row.is-me')); };
+    preStrat = SP ? { toggle: () => setView(STR.view === 'strat' ? 'entry' : 'strat') } : null;
+    const redraw = () => { renderTable(false); paint(); };
+    E.rsTable.onclick = !SP ? null : ev => {
+      if (screen !== 'pre' || done) return;
+      const tab = ev.target.closest('[data-v]');
+      if (tab) { setView(tab.dataset.v); return; }
+      const a = ev.target.closest('[data-act]'), row = ev.target.closest('[data-st]');
+      if (!a && row) { if (STR.sel !== row.dataset.st) { STR.sel = row.dataset.st; redraw(); sfx('move'); } return; }
+      if (!a || a.classList.contains('is-off')) return;
+      const p = SP.selected(), k = a.dataset.act;
+      let ok = true;
+      if (k === 'new' || k === 'copy') ok = !!SP.copy(p);
+      else if (k === 'drop') SP.del(p);
+      else if (k === 'add') ok = SP.addStop(p);
+      else if (k === 'del') ok = SP.delStop(p);
+      else if (k === 'tyre') ok = SP.tyre(p, +a.dataset.i, a.dataset.c);
+      else if (k === 'lap') ok = SP.lapStep(p, +a.dataset.i, +a.dataset.d);
+      else if (k === 'run') { ok = SP.okToRun(p); if (ok) { STR.run = p.id; comp = p.seq[0]; SP.setStart(comp); } }
+      if (!ok) { sfx('move'); return; }
+      if (p.id === STR.run && !p.eng && p.seq[0] !== comp && k === 'tyre') { comp = p.seq[0]; SP.setStart(comp); }   // (your running plan's first tyre = the starting tyre)
+      redraw(); sfx('change');
     };
     let done = false;
     const act = () => {
       if (done) return; done = true; sfx('start'); preBackFn = null;
-      if (pick) { try { if (typeof Race !== 'undefined' && Race.setStartCompound) Race.setStartCompound(G, comp); } catch (e) { console.error(e); } }
+      if (pick) { try { if (typeof Race !== 'undefined' && Race.setStartCompound) Race.setStartCompound(G, comp); if (typeof Race !== 'undefined' && Race.setPlayerPlan) Race.setPlayerPlan(G, SP ? SP.final(comp) : null); } catch (e) { console.error(e); } }
+      preStrat = null;
       if (onContinue) onContinue();
     };
-    preBackFn = backOn ? () => { if (done || screen !== 'pre') return; done = true; preBackFn = null; sfx('back'); H.onBack(); } : null;
+    preBackFn = backOn ? () => { if (done || screen !== 'pre') return; done = true; preBackFn = null; preStrat = null; sfx('back'); H.onBack(); } : null;
     const items = [];
     if (tp) {
-      const it = { k: 'tyre', type: 'tyre', el: tp, step: d => { const i = ids.indexOf(comp); const j = ((i + d) % ids.length + ids.length) % ids.length; if (j !== i) { comp = ids[j]; paint(); sfx('change'); } }, act };
+      const newStart = c => { comp = c; if (SP) { SP.setStart(c); if (STR.view === 'strat') renderTable(false); } paint(); };
+      const it = { k: 'tyre', type: 'tyre', el: tp, step: d => { const i = ids.indexOf(comp); const j = ((i + d) % ids.length + ids.length) % ids.length; if (j !== i) { newStart(ids[j]); sfx('change'); } }, act };
       items.push(it);
-      tp.querySelectorAll('.agp-tp-chip').forEach(ch => ch.addEventListener('click', ev => { ev.stopPropagation(); comp = ch.dataset.c; paint(); setFocus('pre', 0, false); sfx('change'); }));
+      tp.querySelectorAll('.agp-tp-chip').forEach(ch => ch.addEventListener('click', ev => { ev.stopPropagation(); newStart(ch.dataset.c); setFocus('pre', 0, false); sfx('change'); }));
     }
     if (sb) {   // FRONT / REAR WING rows: \u2190 / \u2192 one click (clamped 1..11), click a pip to jump; Enter = continue
       const carGrip = () => (me && isNum(me.grip) && me.grip > 0 ? me.grip : 1);   // lap estimate in today's conditions
@@ -110485,6 +110849,7 @@ const Menu = (() => {
       paintPreSetup(sb, tid, tr && tr.N ? tr : null, carGrip());
     }
     items.push({ k: 'continue', type: 'button', el: E.rsBtns.querySelector('.agp-btn[data-k="continue"]'), act });
+    renderTable(true);
     const f0 = tp ? 0 : items.length - 1;   // tyre choice first; without one (qualifying next) the CONTINUE button
     lists.pre = { items, focus: f0 };
     items.forEach((it, i) => { if (it.type === 'tyre') { it.el.addEventListener('pointerenter', () => { if (screen === 'pre') setFocus('pre', i, false); }); } else wire('pre', it, i); });
@@ -110497,6 +110862,7 @@ const Menu = (() => {
     atMe(); requestAnimationFrame(atMe);
   }
   let preBackFn = null;   // pre-race BACK (Esc): the open entry list / grid screen's way out, null once left
+  let preStrat = null;    // the pre-race screen's ENTRY LIST / STRATEGY switch (the tower key), null without the STRATEGY view
 
   // ---------- time trial garage (car parked in its box): session laps by run + next tyres / wings ----------
   let garageGoFn = null, garageQuitT = 0;
@@ -112460,7 +112826,7 @@ const Menu = (() => {
     store();
   }
 
-  return { init, showMain, showSetup, showPause, showResults, showEntryList, showGrid, showChampFinal, showGarage, hide, visible, settings: () => clone(S), setupBox, remember, liveryBg: swPat,   // (swPat: the livery-card background, also the lobby's LIVERY tab)
+  return { init, showMain, showSetup, showPause, showResults, showEntryList, showGrid, titleBanner, showChampFinal, showGarage, hide, visible, settings: () => clone(S), setupBox, remember, liveryBg: swPat,   // (swPat: the livery-card background, also the lobby's LIVERY tab)
     showQualiGarage, showQualiResult,   // Q1 / Q2 / Q3: the garage (ctl: the single-player default, or net.js'), a session's result
     showRaceControl,   // a DNF in a single-player race: the race control screen (ctl: { speed(k?), skip() })
     showRedFlag,   // the red flag's suspension screen (ctl: { tyre(c?), resume(), mp })
@@ -114117,6 +114483,13 @@ const EngineerUI = (() => {
 .agp-eng-co.has-card .agp-eng-card { display: grid; }
 .agp-eng-card em { font: 700 .72em/1.35 var(--agp-fd, Arial, sans-serif); letter-spacing: .12em; color: var(--c); font-style: normal; white-space: nowrap; }
 .agp-eng-card b { font: 700 .8em/1.3 var(--agp-fd, Arial, sans-serif) !important; letter-spacing: .04em !important; color: #eef1f5 !important; white-space: normal !important; font-style: normal !important; }
+/* (user 2026-12-10: the WORLD CHAMPION callout's card was white on white) a full-colour (critical) callout: the card in white;
+   on a light one (is-dark: the 'fin' white) in ink */
+.agp-eng-co.is-crit .agp-eng-card { border-top-color: rgba(255, 255, 255, .3); }
+.agp-eng-co.is-crit .agp-eng-card em { color: rgba(255, 255, 255, .78); }
+.agp-eng-co.is-dark .agp-eng-card { border-top-color: rgba(11, 12, 16, .18); }
+.agp-eng-co.is-dark .agp-eng-card em { color: #5a616d; }
+.agp-eng-co.is-dark .agp-eng-card b { color: #0b0c10 !important; }
 /* RADIO list (hold the radio key) */
 .agp-radio { position: absolute; right: 1.6em; top: 31%; display: none; flex-direction: column; gap: .2em; min-width: 13em; padding: .55em .55em .6em; border-radius: .35em;
   background: rgba(10, 12, 18, .88); box-shadow: 0 .4em 1.4em rgba(0, 0, 0, .45); z-index: 3; pointer-events: auto; animation: agp-eng-in .2s ease-out both; }
@@ -114272,7 +114645,7 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     addEventListener('keyup', e => { if (isRadio(e.code)) holdEnd('key'); }, true);
     addEventListener('blur', () => { R.hold = null; });
   }
-  const CARD_DUR = 6, RADIO_HOLD = 0.3, RADIO_OPEN = 5;
+  const CARD_DUR = 6, RADIO_HOLD = 0.15, RADIO_OPEN = 5;   // (RADIO_HOLD: 0.3 -> 0.15 s, user 2026-12-10: a tap is ~0.1 s)
   const cardOf = m => (Array.isArray(m.card) ? m.card.filter(r => Array.isArray(r) && r[0]) : []);
   const dispDur = m => (cardOf(m).length ? CARD_DUR : m.pri === 0 ? 4 : Math.max(2.5, Math.min(4, 1.7 + ((m.short || '').length + (m.sub || '').length * 0.4) * 0.07)));
   // ---------- the RADIO list ----------
@@ -117862,6 +118235,10 @@ const Game = (() => {
     if (ev.type === 'raceEnd' && resultsTimer < 0 && G.screen === 'race') resultsTimer = 2.5;
     if (ev.type === 'finish' && ev.car === G.player && G.race && G.race.mode === 'timetrial' && resultsTimer < 0 && G.screen === 'race') resultsTimer = 5;
     if (ev.type === 'raceEnd') applyChamp();
+    // the title decided after the round was recorded (cars still running when the results screen opened): keep the flag, and on
+    // the results screen its banner (the HUD's is hidden there)
+    if (ev.type === 'title' && G.race && G.race._champApplied && G.champ && G.champ.titleDecided) saveChamp();
+    if (ev.type === 'champion' && G.screen === 'results' && M.menu && M.menu.titleBanner) M.menu.titleBanner(G, true);
     if (ev.type === 'lap' && ev.ghost && M.ghost) {   // time trial: a new best lap -> keep its ghost for next time
       try { M.ghost.save(localStorage, G.track.id, ev.ghost); } catch (e) { /* ignore */ }   // (with its lap + sector times, tyre, wings)
     }
@@ -118061,6 +118438,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-06 22:43 -->
+<!-- Apex GP build 2026-12-10 19:38 -->
 </body>
 </html>

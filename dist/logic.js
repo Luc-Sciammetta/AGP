@@ -20448,6 +20448,100 @@ const Race = (() => {
     const ps = race.ps, c = ps && ((ps.call && ps.call.compound) || (!race.wx && ps.plan && ps.plan.seq[1]));
     return c && COMPOUNDS[c] && tyreSuits(race, c, car) ? c : pickCompound(race, car, L, true);
   }
+  // ---------- the player's own plan (the pre-race STRATEGY view, menu.js; user 2026-12-10) ----------
+  // The planner times any plan with the engineer's tyre model (stratTables / lapS: a lap on compound c at its wear costs its
+  // pace + lapLoss, a stop race.pitLossEst), so its "fastest" is the plan the engineer would pick (planOptions). A plan =
+  // { seq: compounds per stint, laps: stint lengths } over race.laps. Race.setPlayerPlan stores the chosen one as race.psUser
+  // { seq, stops: [stop laps] } and psStep follows it: the box call at its stop laps with its tyres. Still the engineer's: a
+  // cheap stop under the VSC / SC, undercut / cover calls (with the plan's next tyre), the weather, repairs, and a stop brought
+  // forward when the tyres won't last to the planned lap. A stop on other tyres, or one more than the plan has, leaves the plan
+  // (psUser.off): the engineer re-plans the rest as before.
+  const stintS = (race, c, n, w0) => {   // s an n-lap stint on compound c costs over n x lapTimeEst (w0: its wear at the start)
+    const k = COMPOUNDS[c] || COMPOUNDS.M, rate = race.wearScale > 0 ? SC.wearK * race.wearScale / (k.life * refLaps(race)) : 0;
+    let t = 0;
+    for (let i = 0; i < n; i++) t += lapS(race, c, (w0 || 0) + rate * (i + 0.5));
+    return t;
+  };
+  // the planner's frame for the race (null: no planning - no laps, no pit lane)
+  function planModel(G) {
+    const race = G && G.race;
+    if (!race || !(race.laps > 1) || race.laps >= 999 || !G.track || !G.track.pit || race.mode === 'timetrial') return null;
+    const T = stratTables(race), m = { laps: race.laps, lt: race.lapTimeEst, pit: race.pitLossEst, wear: race.wearScale > 0, rule: !!race.twoCompoundActive,
+      wet: wetCompound(race) || null, dyn: !!race.wx, ids: COMP_IDS.slice(), maxL: {}, life: {} };
+    for (const c of COMP_IDS) { m.maxL[c] = T.maxL[c] | 0; m.life[c] = race.wearScale > 0 ? Math.round(lapsToCliff(race, c)) : Infinity; }
+    return m;
+  }
+  // a plan's time -> { t (s over laps x lapTimeEst, stops included), total (s), stops, pits [stop laps], over [laps past the
+  // cliff per stint], rule (the two-compound rule met), ok (covers the race, every stint >= 1 lap, dry tyres) } | null
+  function planEval(G, seq, laps) {
+    const race = G && G.race;
+    if (!race || !Array.isArray(seq) || !Array.isArray(laps) || !seq.length || seq.length !== laps.length) return null;
+    const T = stratTables(race), pits = [], over = [];
+    let t = 0, n = 0, ok = true;
+    for (let i = 0; i < seq.length; i++) {
+      const c = seq[i], l = laps[i] | 0;
+      if (!COMPOUNDS[c] || isWetTyre(c) || l < 1) ok = false;
+      t += l > 0 && COMPOUNDS[c] ? stintS(race, c, l) : 0;
+      over.push(COMPOUNDS[c] && race.wearScale > 0 ? Math.max(0, l - (T.maxL[c] | 0)) : 0);
+      n += l;
+      if (i < seq.length - 1) pits.push(n);
+    }
+    if (n !== race.laps) ok = false;
+    const stops = seq.length - 1;
+    t += stops * race.pitLossEst;
+    return { t, total: race.laps * race.lapTimeEst + t, stops, pits, over, rule: ruleOk(race, [], seq), ok };
+  }
+  // the engineer's plans: the fastest (start: on that tyre), then the best of each other stop count (up to 3 stops) ->
+  // [{ seq, laps, t, stops, fastest }] (stints softest first after the start tyre, as planOptions times them)
+  function planBest(G, start) {
+    const race = G && G.race;
+    if (!planModel(G)) return [];
+    const st = start && COMP_IDS.indexOf(start) >= 0 ? start : null, opts = planOptions(race, race.laps, st, []), out = [], seen = {};
+    for (const o of opts) {
+      if (seen[o.stops] || o.stops > 3) continue;
+      seen[o.stops] = true;
+      let seq = o.ms.slice(), laps = o.alloc.slice();
+      if (st) { const i = seq.indexOf(st); seq.splice(i, 1); const l = laps.splice(i, 1)[0]; seq.unshift(st); laps.unshift(l); }
+      out.push({ seq, laps, t: o.t, stops: o.stops, fastest: !out.length });
+    }
+    return out;
+  }
+  // the pre-race choice (null: the engineer's own plan) -> race.psUser, or false when it doesn't fit the race
+  function setPlayerPlan(G, p) {
+    const race = G && G.race;
+    if (!race) return false;
+    if (!p) { race.psUser = null; return true; }
+    const ev = planEval(G, p.seq, p.laps);
+    if (!ev || !ev.ok || !ev.rule || (race.wearScale > 0 && !planModel(G))) { race.psUser = null; return false; }
+    race.psUser = { seq: p.seq.slice(), stops: ev.pits.slice(), name: p.name || '', off: false };
+    if (race.ps) race.ps.force = true;
+    return true;
+  }
+  // the player's plan while he is on it (the set he is on = its stint for the stops made), else null (and it is left for good)
+  function psUserPlan(race, car) {
+    const u = race.psUser;
+    if (!u || u.off) return null;
+    const k = car.pitStops | 0;
+    if (k >= u.seq.length || car.tyre.compound !== u.seq[k]) { u.off = true; return null; }
+    return u;
+  }
+  // its option at entry E (lap lapE ends there): j laps more on this set to its next stop (0 = box at E; a stop lap already
+  // passed: box now), then the rest of its stints (the first one from where this stop leaves it) -> { j, t, stops, ms, alloc,
+  // user, cliff (laps past this set's cliff at that stop) } in psOptions' terms
+  function psUserOpt(G, race, car, u, E, lapE, pitK) {
+    const L = G.track.length, k = car.pitStops | 0, cur = car.tyre.compound, N = race.laps, r = wearPerLap(race, car, L), rc = car._race;
+    const wE = (car.tyre.wear || 0) + Math.max(0, E - rc.dist) / L * r, nA = Math.max(0, Math.round((N * L - E) / L));
+    const toC = r > 0 ? ((COMPOUNDS[cur] ? COMPOUNDS[cur].cliff : 0.76) - wE) / r : Infinity;
+    let cum = 0;
+    const onSet = n => { let t = 0; for (let i = 0; i < n; i++) t += lapS(race, cur, wE + (i + 0.5) * r); return t; };
+    if (k >= u.stops.length) { cum = onSet(nA); return { j: nA, t: cum, stops: 0, ms: [], alloc: [], user: true, cliff: Math.max(0, nA - toC) }; }
+    const j = Math.max(0, Math.min(nA, u.stops[k] - lapE)), ms = u.seq.slice(k + 1), alloc = [];
+    let from = lapE + j;
+    for (let i = k + 1; i < u.seq.length; i++) { const end = i < u.stops.length ? u.stops[i] : N; alloc.push(Math.max(1, end - from)); from = Math.max(from + 1, end); }
+    cum = onSet(j) + race.pitLossEst * (j ? 1 : pitK);
+    for (let i = 0; i < ms.length; i++) cum += stintS(race, ms[i], alloc[i]);
+    return { j, t: cum, stops: ms.length, ms, alloc, user: true, cliff: Math.max(0, j - toC) };
+  }
   // The BOX board (car.boxCall) stays up until the car takes the entry it was called for or drives past it; a call driven
   // past is "declined": the same reason + tyre is not called again until the car next pits.
   function boxCallTrack(race, car, rc) {
@@ -20503,10 +20597,13 @@ const Race = (() => {
     }
     const cause = stopped ? ps.last || 'own' : ps.stayed ? 'stayed' : cheap && cheap !== was ? cheap : !ps.plan && W ? 'weather' : 'wear';
     if (stopped) { ps.last = null; ps.cover = null; }
+    // the player's own plan (pre-race STRATEGY, race.psUser): while he is on it, it is the plan (dry options only)
+    const lapE = Math.floor(E / L) + 1, UP = O ? psUserPlan(race, car) : null, uo = UP ? psUserOpt(G, race, car, UP, E, lapE, pitK) : null;
+    if (uo) { uo.v = uo.t; best = uo; }
     psPlan(race, car, ps, O, best, E, L, cause, stopped);
     ps.stayed = false;
     // what this entry calls for
-    const lapE = Math.floor(E / L) + 1, recent = rc.lastPitExitDist != null && rc.dist - rc.lastPitExitDist < 0.8 * L;
+    const recent = rc.lastPitExitDist != null && rc.dist - rc.lastPitExitDist < 0.8 * L;
     const used = car.lap >= 2 && (car.tyre.wear || 0) >= 0.35 * k.cliff, gain = box0 ? (minO ? minO.v : Infinity) - box0.v : -Infinity;
     const nextC = x => (x && x.ms && x.ms.length ? x.ms[0] : null);
     let want = null;
@@ -20517,9 +20614,11 @@ const Race = (() => {
       if (w) want = { reason: 'damage', why: w, compound: (box0 && gain > -PS.out && nextC(box0)) || pickCompound(race, car, L, false) };
     }
     if (!want && box0 && !recent) {
-      const cn = nextC(box0), rule = ruleOpen(race, car) && O.ns < box0.t;   // (only the rule makes us stop)
+      const cn = uo ? uo.ms[0] || nextC(box0) : nextC(box0), rule = ruleOpen(race, car) && O.ns < box0.t;   // (only the rule makes us stop; his plan: its next tyre)
       if (cheap && gain > (c0 ? -PS.out : 0)) want = { reason: cheap, compound: cn };
-      else if ((used || c0) && gain > (c0 ? -PS.out : PS.inS)) want = { reason: rule ? 'rule' : 'plan', compound: cn };
+      else if (uo && uo.stops && uo.j === 0) want = { reason: 'plan', compound: cn, user: true };   // (his plan's stop lap)
+      else if (uo && uo.stops && uo.cliff >= 1.5 && uo.j - uo.cliff <= 1) want = { reason: 'wear', compound: cn, user: true };   // (the set won't last to it: brought forward)
+      else if (!uo && (used || c0) && gain > (c0 ? -PS.out : PS.inS)) want = { reason: rule ? 'rule' : 'plan', compound: cn };
       else if (used && box0.v - best.v <= PS.uc && best.j <= 3) {
         const a = carAhead(race, car), n = psUndercut(G, race, car, a, cn, lapE, L, rj);
         if (n) want = { reason: 'undercut', compound: cn, target: a, why: n };
@@ -20536,7 +20635,7 @@ const Race = (() => {
       if (want) ps.wxNo = null;
       let raw = -Infinity;   // (staying out vs boxing here, without the plan's stickiness)
       if (O && box0) for (const x of O.out) if (x.j > 0) raw = Math.max(raw, box0.t - x.t);
-      if (want || c0.dev || c0.reason === 'damage' || toE < act || (box0 && !wx && !(raw > PS.out) && (c0.reason !== 'vsc' && c0.reason !== 'sc' || cheap === c0.reason))) return;
+      if (want || c0.dev || (c0.user && !wx) || c0.reason === 'damage' || toE < act || (box0 && !wx && !(raw > PS.out) && (c0.reason !== 'vsc' && c0.reason !== 'sc' || cheap === c0.reason))) return;
       if (wx && (ps.wxNo == null || race.t - ps.wxNo < 3)) { if (ps.wxNo == null) ps.wxNo = race.t; return; }   // (the radar's view held 3 s)
       ps.wxNo = null;
       const why = wx ? 'radar' : (c0.reason === 'vsc' || c0.reason === 'sc') && cheap !== c0.reason ? c0.reason : traf ? 'traffic' : c0.reason === 'cover' || c0.reason === 'undercut' ? c0.reason : 'plan';
@@ -20550,7 +20649,7 @@ const Race = (() => {
     if (!want || toE > PS.call * L || Math.floor(rc.dist / L) + 1 < lapE || toE < act) return;
     const key = want.reason + ':' + (want.compound || '');
     if (key === rc.boxDeclined || (ps.cancel && ps.cancel.entry === E && ps.cancel.reason === want.reason)) return;
-    ps.call = { entry: E, lap: lapE, reason: want.reason, compound: want.compound || null, target: want.target || null, why: want.why || null, k: key, t: race.t,
+    ps.call = { entry: E, lap: lapE, reason: want.reason, compound: want.compound || null, target: want.target || null, why: want.why || null, k: key, t: race.t, user: !!want.user,
       rejoin: rj ? { pos: rj.pos, a: rj.a, ga: rj.ga, b: rj.b, gb: rj.gb } : null };
     emit(G, { type: 'boxCall', car, entry: E, reason: want.reason, compound: want.compound || null, target: want.target || null });
   }
@@ -20568,7 +20667,7 @@ const Race = (() => {
     for (const s in O.alt) if (+s !== best.stops && O.alt[s] - best.t < dt) { dt = O.alt[s] - best.t; as = +s; }
     const p0 = ps.plan, ref = p0 && stopped ? { seq: p0.seq.slice(1), laps: p0.laps.slice(1), stops: p0.stops - 1 } : p0;
     const changed = !ref || ref.stops !== best.stops || ref.seq.join('') !== seq.join('') || (!!laps.length && !!ref.laps.length && Math.abs(laps[0] - ref.laps[0]) >= 2);
-    ps.plan = { seq, laps, stops: best.stops, j: best.j, t: best.t, win: best.stops && lo <= hi ? [lo, hi] : null, alt: as != null ? { stops: as, dt } : null };
+    ps.plan = { seq, laps, stops: best.stops, j: best.j, t: best.t, win: best.stops && lo <= hi && !best.user ? [lo, hi] : null, alt: as != null ? { stops: as, dt } : null, user: !!best.user };
     if (changed) { ps.ver++; ps.why = p0 ? cause : 'start'; }
   }
   // the undercut on the car ahead `a`: its stop due 1-3 laps after ours (AI: its plan; a human: tyres as old as ours), our
@@ -21317,6 +21416,7 @@ const Race = (() => {
     const res = G.race.results || classify(G);
     if (!res) return false;
     titleStep(G, G.race);   // (the title: decided by this round's result? before the round goes in)
+    try { G.race._champPre = JSON.parse(JSON.stringify(G.champ)); } catch (e) { G.race._champPre = null; }   // (the season before this round: titleStep's maths while the race runs on)
     G.race._champApplied = true;
     applyResults(G.champ, res, trackId);
     const T = G.race._title;   // (decided in this round: kept in the save, never announced again - ch.titleDecided)
@@ -21388,12 +21488,16 @@ const Race = (() => {
       return;
     }
     if (!champRoundOf(G)) return;
-    const ch = G.champ;
-    if (ch.titleDecided) { race._title = { ti: ch.titleDecided.ti, old: true }; return; }
+    // (user 2026-12-10: "it said I was champion but I can only clinch it next round") the maths runs on the season BEFORE this
+    // round: once recordChampRound has put the round into the standings (the results screen / raceEnd; cars can still be
+    // running) its live result was added a second time with a round fewer left - a false title at the end of the race. The
+    // copy it kept (race._champPre) keeps the check right while the race runs on.
+    const live = G.champ, ch = race._champPre || live;
+    if (live.titleDecided) { race._title = { ti: live.titleDecided.ti, old: true }; return; }
     if (race._titleK == null) {   // (a season decided before this flag existed: noted quietly, never announced)
       race._titleK = -1;
       const pre = titleDecided(ch, null);
-      if (pre) { ch.titleDecided = { round: pre.round, ti: pre.ti, quiet: true }; race._title = { ti: pre.ti, old: true }; return; }
+      if (pre) { live.titleDecided = { round: pre.round, ti: pre.ti, quiet: true }; race._title = { ti: pre.ti, old: true }; return; }
     }
     const fin = !!race.resultsFinal;
     let n = 0;
@@ -21406,6 +21510,7 @@ const Race = (() => {
     if (!d) return;
     const car = G.cars.find(c => c.teamIndex === d.ti) || null;
     race._title = { ti: d.ti, car, name: tName(car), round: d.round, left: d.left, final: fin, t: race.t, banner: false };
+    if (race._champApplied) live.titleDecided = { round: d.round, ti: d.ti, name: race._title.name, at: fin ? 'final' : 'line' };   // (the round already recorded: the save's flag now - main saves on 'title')
     emit(G, { type: 'title', ti: d.ti, car, name: race._title.name, round: d.round, left: d.left, total: ch.rounds.length, final: fin });
     titleStep(G, race);   // (the champion already over the line: the banner now)
   }
@@ -21517,6 +21622,8 @@ const Race = (() => {
     // field size: pickField(playerTeam, n) -> team indices, champField(champ) -> a season's entry list, fieldSize(n) clamp
     pickField, champField, fieldSize, boxMap,   // boxMap(field, nBoxes) -> { teamIndex: pit box } (car.box)
     // pre-race screen: the player's starting tyre (fresh set)
+    // pre-race STRATEGY view (menu.js): the planner's frame, a plan's time, the engineer's plans, the player's choice (race.psUser)
+    planModel, planEval, planBest, setPlayerPlan,
     setStartCompound: (G, c) => {
       const P = G.player; if (!P || !COMPOUNDS[c] || !G.race || (G.race.phase !== 'grid' && G.race.phase !== 'lights' && !G.race.awaitConfirm)) return false;
       P.tyre.compound = c; P.tyre.wear = 0; P.tyre.laps = 0; P.compoundsUsed = [c]; P._startC = c; G.race.suggestedCompound = c;
