@@ -79221,7 +79221,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-12 10:17';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-12 10:19';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -90848,20 +90848,22 @@ const LVFX = (() => {
 
 // ===== src/fireworks.js =====
 // Apex GP \u2014 night-race fireworks (browser only; render3d.js builds and runs them, audio.js SFX.firework plays the booms).
-// A ~60 s show from the WINNER's chequered flag through the cool-down lap at night races: opening volley, calmer middle,
-// dense finale. Declares only `Fireworks`.
+// A show from the WINNER's chequered flag to the end of the cool-down lap at night races (60 s at least; render3d sets its length):
+// opening volley, calmer middle with a lift every ~30 s, dense finale. Declares only `Fireworks`.
 //  - one GPU spark pool: ONE instanced draw call of velocity-oriented quads (capsule streaks: head = the spark now, tail =
 //    the same trajectory `tail` s earlier), additive. Motion is analytic in the vertex shader from the launch params + a time
 //    uniform: p(t) = p0 + vt t + (v0 - vt)(1 - e^-kt)/k (linear drag k, terminal velocity vt = g/k), so the CPU writes a spark
 //    once, at its burst (ring buffer; one upload of the written range per frame). Willow / palm trails = extra segments
 //    sampled further back. Optional 2nd draw of the same geometry: soft, stretched reflections on a water mask.
-//  - the show is a seeded plan (plan(seed, ...): the same on every multiplayer client) on its own clock: start(seed, t0) with
-//    t0 = s already past the flag (a late start skips ahead, the analytic motion puts the sky where it would be).
+//  - the show is a seeded plan (plan(seed, ...): the same on every multiplayer client) on its own clock: start(seed, t0, dur) with
+//    t0 = s already past the flag (a late start skips ahead, the analytic motion puts the sky where it would be), dur = its length.
+//  - sites carry a group g (render3d: the main stand, the end of the start straight, out on the water): a shell picks a group
+//    first, then a site in it, so every group stays busy however many sites each has; more groups = a few more shells.
 //  - per burst: a scene flash (FX.flash {k, r, g, b}: render3d brightens / tints the hemisphere light, no shader change) and
 //    a sound callback (opt.sound({x, y, z, big, crackle})).
-// API: Fireworks.create({THREE, scene, pool, sites: [{p: [x, y, z], h: [min, max]}], colours: [set names], waterY, mask:
-//      {tex, x0, z0, w, h} | null, sound}) -> FX { start(seed, t0), update(dt, camera, W, H), stop(), dispose(), active,
-//      flash, objects }; Fireworks.plan(seed, nSites, scale, colours) (DOM-free); Fireworks.COL; Fireworks.poolFor(q, touch).
+// API: Fireworks.create({THREE, scene, pool, sites: [{p: [x, y, z], h: [min, max], g?}], colours: [set names], waterY, mask:
+//      {tex, x0, z0, w, h} | null, sound}) -> FX { start(seed, t0, dur), update(dt, camera, W, H), stop(), dispose(), active,
+//      flash, objects }; Fireworks.plan(seed, nSites, scale, colours, {dur, groups}) (DOM-free); Fireworks.COL; Fireworks.poolFor(q, touch).
 const Fireworks = (() => {
   const SZ = 1.5;   // global spark size scale (m)
   const COL = {   // colour sets (linear, > 1 = hot: the game's bloom picks them up)
@@ -90870,18 +90872,24 @@ const Fireworks = (() => {
     cyan: [[0.2, 1.2, 1.6]], orange: [[1.7, 0.55, 0.12]], mix: [[1.7, 0.15, 0.1], [0.25, 0.5, 1.8], [1.7, 1.0, 0.35], [0.2, 1.5, 0.4]],
   };
   const DEF_SETS = ['gold', 'silver', 'blue', 'violet', 'red', 'green', 'cyan', 'orange', 'mix'];
-  const TYPES = ['peony', 'chrys', 'willow', 'ring', 'palm', 'crackle', 'strobe'];
+  const TYPES = ['peony', 'chrys', 'willow', 'palm', 'crackle', 'strobe'];   // (no ring / oval shell: taken out 2026-12-12)
   // pool (sparks) per quality: high / ultra 16k, medium 10k, low or touch 6k; the shell rate scales with it
   const poolFor = (q, touch) => (touch || q === 'low' ? 6144 : q === 'medium' ? 10240 : 16384);
-  const SHOW = 60;   // s: opening 0-7, middle 7-44, finale 44-58
+  const SHOW = 60;   // s: the shortest show (opening 0-7, middle 7-(dur-16), finale (dur-16)-(dur-2)); render3d stretches it to the cool-down lap
+  const MAXSHOW = 300;
 
   function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   // the show's shells: [{t (s after the flag), si (site), ty, cs (colour set), hr (0..1 in the site's height range), ns (spark scale)}]
-  function plan(seed, nSites, scale, sets) {
-    const R = mulberry((seed >>> 0) || 7), out = [], S = sets && sets.length ? sets : DEF_SETS, k = Math.max(0.35, Math.min(1, scale || 1));
-    const pick = a => a[(R() * a.length) | 0], add = (t, ty, ns, cs, si) => out.push({ t, si: si != null ? si : (R() * nSites) | 0, ty, cs: cs || pick(S), hr: R(), ns });
+  // o: {dur (s, the show's length: SHOW..MAXSHOW), groups ([[site index]]: a shell picks a group, then a site in it)}
+  function plan(seed, nSites, scale, sets, o) {
+    const R = mulberry((seed >>> 0) || 7), out = [], S = sets && sets.length ? sets : DEF_SETS;
+    const D = Math.max(SHOW, Math.min(MAXSHOW, (o && +o.dur) || SHOW));
+    const GR = (o && Array.isArray(o.groups) ? o.groups : []).filter(g => g && g.length), nG = Math.max(1, GR.length);
+    const k = Math.max(0.35, Math.min(1, scale || 1)) * Math.min(1.7, 1 + 0.35 * (nG - 1));   // (a few more shells with more groups to fill)
+    const site = () => { if (GR.length > 1) { const g = GR[(R() * GR.length) | 0]; return g[(R() * g.length) | 0]; } return (R() * nSites) | 0; };
+    const pick = a => a[(R() * a.length) | 0], add = (t, ty, ns, cs, si) => out.push({ t, si: si != null ? si : site(), ty, cs: cs || pick(S), hr: R(), ns });
     // opening volley: one shell from every site at once, then a quick run
-    for (let i = 0; i < nSites; i++) add(0.3 + i * 0.05, i & 1 ? 'ring' : 'peony', 0.8, S[0], i);
+    for (let i = 0; i < nSites; i++) add(0.3 + i * 0.05, i & 1 ? 'chrys' : 'peony', 0.8, S[0], i);
     const seg = (t0, t1, rate, types, ns, salvo) => {
       let t = t0;
       for (;;) {
@@ -90891,11 +90899,18 @@ const Fireworks = (() => {
         if (salvo && R() < salvo) { const cs = pick(S), ty = R() < 0.5 ? 'peony' : 'chrys'; for (let j = 0; j < 4; j++) add(t + 0.06 + j * 0.13, ty, ns * 0.55, cs); }
       }
     };
-    seg(1.2, 7, 3.2, ['peony', 'chrys', 'ring', 'strobe', 'crackle'], 0.85, 0.15);
-    seg(7, 44, 1.25, TYPES, 1, 0);
-    seg(44, 52, 4.5, TYPES, 0.6, 0.18);
-    seg(52, 57, 8, ['peony', 'chrys', 'crackle', 'strobe', 'willow'], 0.5, 0.3);
-    for (let i = 0; i < nSites; i++) { add(57.2 + i * 0.07, 'willow', 0.9, 'gold', i); add(57.5 + i * 0.07, 'crackle', 0.7, 'silver', i); }   // the closing curtain
+    seg(1.2, 7, 3.2, ['peony', 'chrys', 'strobe', 'crackle'], 0.85, 0.15);
+    // the middle (7 .. D - 16 s): calm, with a short lift every ~30 s when the show runs long (a cool-down lap of 2-3 min)
+    const mEnd = D - 16, nLift = Math.floor((mEnd - 7 - 20) / 30);
+    if (nLift < 1) seg(7, mEnd, 1.25, TYPES, 1, 0);
+    else {
+      let t0 = 7;
+      for (let j = 1; j <= nLift; j++) { const tl = 7 + (mEnd - 7) * j / (nLift + 1); seg(t0, tl, 1.25, TYPES, 1, 0); seg(tl, tl + 3.5, 3.4, ['peony', 'chrys', 'strobe', 'crackle'], 0.75, 0.12); t0 = tl + 3.5; }
+      seg(t0, mEnd, 1.25, TYPES, 1, 0);
+    }
+    seg(D - 16, D - 8, 4.5, TYPES, 0.6, 0.18);
+    seg(D - 8, D - 3, 8, ['peony', 'chrys', 'crackle', 'strobe', 'willow'], 0.5, 0.3);
+    for (let i = 0; i < nSites; i++) { add(D - 2.8 + i * 0.07, 'willow', 0.9, 'gold', i); add(D - 2.5 + i * 0.07, 'crackle', 0.7, 'silver', i); }   // the closing curtain
     out.sort((a, b) => a.t - b.t);
     out.forEach((q, i) => { q.i = i; });
     return out;
@@ -90972,6 +90987,7 @@ const Fireworks = (() => {
   function create(opt) {
     const { THREE, scene } = opt, POOL = opt.pool || 16384, scale = POOL / 16384;
     const sites = (opt.sites || []).filter(s => s && s.p), sets = (opt.colours || []).filter(n => COL[n]);
+    const groups = []; sites.forEach((s, i) => { const g = s.g | 0; (groups[g] || (groups[g] = [])).push(i); });   // (sites by group g)
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0]), 3));
     g.setIndex([0, 2, 1, 1, 2, 3]);
@@ -91006,8 +91022,6 @@ const Fireworks = (() => {
     }
     const posAt = (p, v, k, gs, tt) => { const vt = -9.8 * gs / k, f = (1 - Math.exp(-k * tt)) / k; return [p[0] + v[0] * f, p[1] + v[1] * f + vt * (tt - f), p[2] + v[2] * f]; };
     const sph = () => { const z = R() * 2 - 1, a = R() * 6.2832, r = Math.sqrt(1 - z * z); return [r * Math.cos(a), z, r * Math.sin(a)]; };
-    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
     // one shell (q: a plan entry): the rise now (written at launch), the burst at tB (written then: a slot is held only while a spark lives)
     function shell(q) {
@@ -91036,10 +91050,6 @@ const Fireworks = (() => {
         case 'peony': ball(150, 60, 2.4, 1.1, 0.35, 2.4, 0.1, 0, (i, d) => (d[1] > 0.15 ? c1 : c2)); break;
         case 'chrys': ball(110, 58, 2.8, 1.0, 0.35, 2.0, 0.3, 0, i => cols[i % cols.length], 1, 0.3); break;
         case 'willow': ball(70, 45, 5.0, 1.2, 1.0, 2.2, 0.5, 0, () => [1.7, 0.95, 0.3], 3, 0.5); break;
-        case 'ring': { const ax = sph(), u = norm(cross(ax, [0, 1, 0.01])), w = cross(ax, u), n = Math.round(110 * Math.max(0.6, ns));
-          for (let i = 0; i < n; i++) { const a = i / n * 6.2832, s = 55 * sc, v = [(u[0] * Math.cos(a) + w[0] * Math.sin(a)) * s, (u[1] * Math.cos(a) + w[1] * Math.sin(a)) * s, (u[2] * Math.cos(a) + w[2] * Math.sin(a)) * s];
-            put(bp, v, 2.3, i & 1 ? c1 : c2, 2.6, 1.1, 0.3, 0, 0, 1, tB, 0.14); }
-          ball(30, 7, 1.6, 1.3, 0.3, 2.0, 0, 1, () => [1.5, 1.5, 1.5]); break; }
         case 'palm': for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832 + R() * 0.3, el = 0.35 + R() * 0.3, s = 45 * sc, v = [Math.cos(a) * Math.cos(el) * s, Math.sin(el) * s, Math.sin(a) * Math.cos(el) * s];
             put(bp, v, 3.4, [1.7, 1.05, 0.4], 4.0, 0.9, 0.5, 0, 0, 1, tB, 0.35);
             for (let j = 1; j <= 3; j++) put(bp, v, 3.4, [1.7, 0.9, 0.35], 4.0 * (1 - j / 5), 0.9, 0.5, j * 0.35, 0, 0.75 - j * 0.15, tB, 0.35); }
@@ -91065,10 +91075,11 @@ const Fireworks = (() => {
     const FX = {
       get active() { return active; }, get t() { return t; }, flash, objects: objs, pool: POOL, reflect: !!ref, sites,
       // seed: the show (plan); t0: s since the winner's flag (a late start: the shells of the last 8 s are written as they would be now)
-      start(seed, t0) {
+      // dur: the show's length (s; SHOW .. MAXSHOW, default SHOW)
+      start(seed, t0, dur) {
         if (!sites.length) return false;
         clear(); seedS = ((seed >>> 0) ^ 0x51ed) >>> 0;
-        queue = plan(seed, sites.length, scale, sets); qi = 0; t = Math.max(0, t0 || 0);
+        queue = plan(seed, sites.length, scale, sets, { dur, groups }); qi = 0; t = Math.max(0, t0 || 0);
         while (qi < queue.length && queue[qi].t < t - 8) qi++;
         endT = queue.length ? queue[queue.length - 1].t + 2.6 + 6 : 0;
         active = true; for (const o of objs) o.visible = true;
@@ -91097,7 +91108,7 @@ const Fireworks = (() => {
     };
     return FX;
   }
-  return { create, plan, COL, TYPES, poolFor, SHOW };
+  return { create, plan, COL, TYPES, poolFor, SHOW, MAXSHOW };
 })();
 
 
@@ -101323,8 +101334,8 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     FLX = time => { uT.value = time; };
   }
   // ------------------------------------------------------------------------------------------ fireworks
-  // Night races (dark at the WINNER's chequered flag: ENV.ph >= 1.5, the race's own time of day then): a ~60 s show (fireworks.js)
-  // from that flag through the cool-down lap and the results page; never at the start, in time trial or qualifying. Settings >
+  // Night races (dark at the WINNER's chequered flag: ENV.ph >= 1.5, the race's own time of day then): a show (fireworks.js)
+  // from that flag to the end of the cool-down lap (fwDur); never at the start, in time trial or qualifying. Settings >
   // Graphics "Fireworks" (settings.fireworks, on by default). Seeded from the race weather's seed + circuit + laps (the same show
   // on every multiplayer client). Launch sites: scenery.fireworks.sites (hand-set: Yas Marina's barges, hotel roofs, infield),
   // else auto (fwAuto). Reflections only over osm water rings (a mask texture). Built at load only for a track that reaches night
@@ -101332,36 +101343,118 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   let FWX = null;
   const FWS = { sites: null, mask: null, race: null, done: false, err: false, auto: false };
   const fwOn = G => !(G && G.settings && G.settings.fireworks === false);
-  // auto sites: the main grandstand's side of the start straight (opposite the pits), 150-400 m from the line, on free ground
-  // (occupancy grid: no building / stand / road / track band within 25 m; water is fine) 90 m+ beyond the nearest barrier;
-  // up to 5, 70 m+ apart. The other side when this one has under 3.
+  // where the water is (water launch sites): a 10 m grid over the track's bounds + 700 m of every water the scene draws -
+  // scenery.osm.water rings (at osm.waterY, else on the ground), scenery.water's basin (WATER_Y), the pond (its level), scenery.coast's
+  // sea (seaY) - with each wet cell's distance to the nearest dry one (m, chamfer; the grid's edge counts as wet: open sea goes on)
+  function fwWaterGrid() {
+    const b = T.bounds, M = 700, cs = 10, x0 = b.minX - M, z0 = b.minZ - M;
+    const nx = Math.ceil((b.maxX - b.minX + 2 * M) / cs) + 1, nz = Math.ceil((b.maxZ - b.minZ + 2 * M) / cs) + 1;
+    if (nx * nz > 1.2e6) return null;
+    const src = new Uint8Array(nx * nz);   // 0 dry, 1 osm water, 2 basin, 3 pond, 4 coast sea
+    const A = (T.scenery || {}).osm && osmAreas(); let any = false;
+    if (A) for (const R of A.water) scanRing(R, x0, z0, cs, nx, nz, (x, z, i, j) => { src[j * nx + i] = 1; any = true; });
+    const basin = !!waterField, pond = !!pondPoly, coast = !!(COAST && COAST.sdN);
+    if (basin || pond || coast) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const k = j * nx + i; if (src[k]) continue; const x = x0 + i * cs, z = z0 + j * cs;
+      if (basin && waterAt(x, z) > 0) src[k] = 2; else if (pond && pondDist(x, z) < 0) src[k] = 3; else if (coast && COAST.sdN(x, z) < 0) src[k] = 4;
+      if (src[k]) any = true;
+    }
+    if (!any) return null;
+    const D = new Float32Array(nx * nz), d1 = cs, d2 = cs * Math.SQRT2;
+    for (let k = 0; k < D.length; k++) D[k] = src[k] ? 1e9 : 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!D[k]) continue; let v = D[k];
+      if (i > 0) v = Math.min(v, D[k - 1] + d1); if (j > 0) { v = Math.min(v, D[k - nx] + d1); if (i > 0) v = Math.min(v, D[k - nx - 1] + d2); if (i < nx - 1) v = Math.min(v, D[k - nx + 1] + d2); } D[k] = v; }
+    for (let j = nz - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (!D[k]) continue; let v = D[k];
+      if (i < nx - 1) v = Math.min(v, D[k + 1] + d1); if (j < nz - 1) { v = Math.min(v, D[k + nx] + d1); if (i < nx - 1) v = Math.min(v, D[k + nx + 1] + d2); if (i > 0) v = Math.min(v, D[k + nx - 1] + d2); } D[k] = v; }
+    const O = (T.scenery || {}).osm, WY = O && Number.isFinite(+O.waterY) ? +O.waterY : null;
+    const cell = (x, z) => { const i = Math.round((x - x0) / cs), j = Math.round((z - z0) / cs); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
+    // the water's surface at (x, z), or null on land
+    const surf = (x, z) => { const k = cell(x, z), t = k < 0 ? 0 : src[k];
+      return !t ? null : t === 1 ? (WY != null ? WY : terrH(x, z)) : t === 2 ? WATER_Y : t === 3 ? pondPoly.level : COAST.seaY; };
+    return { x0, z0, cs, nx, nz, src, D, cell, surf, open: (x, z) => { const k = cell(x, z); return k < 0 || !src[k] ? 0 : D[k]; } };
+  }
+  // auto sites, in three groups (fireworks.js picks a group, then a site in it, so each stays busy):
+  //  0 the main grandstand's side of the start straight (opposite the pits), 150-400 m from the line, on free ground (occupancy
+  //    grid: no building / stand / road / track band within 25 m; water is fine) 90 m+ beyond the nearest barrier; up to 5, 70 m+
+  //    apart. The other side when this one has under 3.
+  //  1 straight ahead at the end of the start straight (past the first corner's outside): what you see as you cross the line; up to 3
+  //  2 out on the water (fwWaterGrid: 40 m+ from every shore, so only a large enough water), 60-700 m beyond the barriers, up to 5,
+  //    150 m+ apart: the most open water nearest the track first
   function fwAuto() {
     const x0 = T.px[0], z0 = T.pz[0], tx = T.tx[0], tz = T.tz[0], nx = -tz, nz = tx, pitS = T.pit && T.pit.side < 0 ? -1 : 1;
-    const free = (x, z) => {
+    const WG = fwWaterGrid(), wetY = (x, z) => (WG ? WG.surf(x, z) : null), out = [];
+    const free = (x, z, r) => {
       if (!occ) return true;
-      for (let a = -25; a <= 25; a += 5) for (let b = -25; b <= 25; b += 5) { if (a * a + b * b > 625) continue; const k = occCell(x + a, z + b); if (k < 0) return false; const v = occ.g[k]; if (v && v !== 3) return false; }
+      const R = r || 25;
+      for (let a = -R; a <= R; a += 5) for (let b = -R; b <= R; b += 5) { if (a * a + b * b > R * R) continue; const k = occCell(x + a, z + b); if (k < 0) return false; const v = occ.g[k]; if (v && v !== 3) return false; }
       return true;
     };
+    const apart = (x, z, mSame, mOther, g) => out.every(o => Math.hypot(o.p[0] - x, o.p[2] - z) >= (o.g === g ? mSame : mOther));
+    const add = (x, z, g, h) => { const wy = wetY(x, z); out.push({ p: [x, wy != null ? wy + 0.8 : terrH(x, z) + 0.5, z], h, g, water: wy != null }); };
+    // 0: the main stand
     const pickSide = side => {
-      const out = [];
+      const P = [];
       for (const lat of [170, 230, 300, 380, 150]) for (const al of [0, -90, 90, -180, 180, -260, 260]) {
-        if (out.length >= 5) return out;
+        if (P.length >= 5) return P;
         const x = x0 + tx * al + nx * side * lat, z = z0 + tz * al + nz * side * lat, r = Math.hypot(x - x0, z - z0);
-        if (r < 140 || r > 420 || out.some(o => Math.hypot(o[0] - x, o[1] - z) < 70)) continue;
+        if (r < 140 || r > 420 || P.some(o => Math.hypot(o[0] - x, o[1] - z) < 70)) continue;
         if (trackGap(x, z) < 90 || !free(x, z)) continue;
-        out.push([x, z]);
+        P.push([x, z]);
       }
-      return out;
+      return P;
     };
     let P = pickSide(-pitS); if (P.length < 3) { const Q = pickSide(pitS); if (Q.length > P.length) P = Q; }
-    const O = (T.scenery || {}).osm, WY = O && Number.isFinite(+O.waterY) ? +O.waterY : null;
-    return P.map(([x, z]) => { const k = occ ? occCell(x, z) : -1, wet = k >= 0 && occ.g[k] === 3; return { p: [x, (wet && WY != null ? WY + 0.8 : terrH(x, z) + 0.5), z], h: [85, 150] }; });
+    for (const [x, z] of P) add(x, z, 0, [85, 150]);
+    // 1: the end of the start straight - from the line on, the first point where the road has turned 25 deg+ from the straight's
+    // heading (the mean over the line's +-40 m); the sites straight on from there along the straight's last 150 m
+    { const N = T.N, st = T.step, w = Math.max(1, Math.round(40 / st)); let hx = 0, hz = 0;
+      for (let q = -w; q <= w; q++) { const i = (q + N) % N; hx += T.tx[i]; hz += T.tz[i]; }
+      const hl = Math.hypot(hx, hz) || 1; hx /= hl; hz /= hl;
+      let iE = -1; for (let q = 1; q * st < Math.min(2500, T.length * 0.6); q++) { const i = q % N; if (T.tx[i] * hx + T.tz[i] * hz < 0.906) { iE = i; break; } }
+      if (iE > 0) {
+        let dx = 0, dz = 0; for (let q = Math.max(0, iE - Math.round(150 / st)); q < iE; q++) { dx += T.tx[q]; dz += T.tz[q]; }
+        const dl = Math.hypot(dx, dz); if (dl > 1e-6) { dx /= dl; dz /= dl; } else { dx = hx; dz = hz; }
+        const ex = T.px[iE], ez = T.pz[iE], ux = -dz, uz = dx, C = [];
+        for (let a = 80; a <= 860; a += 30) for (const b of [0, -35, 35, -70, 70, -110, 110, -150, 150]) C.push([a + Math.abs(b) * 1.2, ex + dx * a + ux * b, ez + dz * a + uz * b]);
+        C.sort((p, q) => p[0] - q[0]);
+        // (a pass on open ground 60 m+ beyond the barriers first; a city with buildings straight on: then any gap 35 m+ out, 10 m clear)
+        let n = 0;
+        for (const [gap, fr] of [[60, 20], [35, 10]]) for (const [, x, z] of C) {
+          if (n >= 3) break;
+          if (!apart(x, z, 35, 90, 1) || trackGap(x, z) < gap) continue;
+          const wy = wetY(x, z); if (wy != null ? WG.open(x, z) < 15 : !free(x, z, fr)) continue;
+          add(x, z, 1, [90, 140]); n++;
+        }
+      } }
+    // 2: out on the water (the cells 40 m+ from the shore; distance to the track first from the centre line every ~20 m, then
+    // the exact barrier gap for the ones picked)
+    if (WG) {
+      const sk = Math.max(1, Math.round(20 / T.step)), CX = [], CZ = [], cand = [];
+      for (let i = 0; i < T.N; i += sk) { CX.push(T.px[i]); CZ.push(T.pz[i]); }
+      for (let j = 0; j < WG.nz; j += 2) for (let i = 0; i < WG.nx; i += 2) {
+        const k = j * WG.nx + i, o = WG.src[k] ? WG.D[k] : 0; if (o < 40) continue;
+        const x = WG.x0 + i * WG.cs, z = WG.z0 + j * WG.cs; let dm = 1e18;
+        for (let q = 0; q < CX.length; q++) { const ddx = CX[q] - x, ddz = CZ[q] - z, d2 = ddx * ddx + ddz * ddz; if (d2 < dm) dm = d2; }
+        dm = Math.sqrt(dm); if (dm < 70 || dm > 760) continue;
+        cand.push([Math.min(o, 120) - 0.25 * Math.max(0, dm - 160) - 0.03 * Math.hypot(x - x0, z - z0), x, z]);
+      }
+      cand.sort((p, q) => q[0] - p[0]);
+      let n = 0;
+      for (const [, x, z] of cand) {
+        if (n >= 5) break;
+        if (!apart(x, z, 150, 110, 2)) continue;
+        const tg = trackGap(x, z); if (tg < 60 || tg > 700) continue;
+        const k = occCell(x, z); if (occ && k >= 0 && occ.g[k] === 2) continue;   // (a pier / building on the water)
+        add(x, z, 2, [90, 150]); n++;
+      }
+    }
+    return out;
   }
   function fwSites() {
     const F = (T.scenery || {}).fireworks, O = (T.scenery || {}).osm, WY = O && Number.isFinite(+O.waterY) ? +O.waterY : null;
     FWS.auto = !(F && Array.isArray(F.sites) && F.sites.length);
     if (FWS.auto) return fwAuto();
-    return F.sites.map(s => ({ p: [s.x, s.y != null ? +s.y : s.water && WY != null ? WY + 0.8 : terrH(s.x, s.z) + 0.5, s.z], h: s.h || [90, 150] }));
+    return F.sites.map(s => ({ p: [s.x, s.y != null ? +s.y : s.water && WY != null ? WY + 0.8 : terrH(s.x, s.z) + 0.5, s.z], h: s.h || [90, 150], g: s.g | 0, water: !!s.water }));
   }
   // reflections' mask: the osm water rings (with their holes) filled into a 512^2 texture over their bounding box
   function fwMask() {
@@ -101385,8 +101478,9 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     if (FWX || !FWS.sites || !FWS.sites.length) return;
     const O = (T.scenery || {}).osm, F = (T.scenery || {}).fireworks || {};
     if (FWS.mask === null) FWS.mask = fwMask();
+    const ws = FWS.sites.find(s => s.water);   // (osm water without a waterY lies on the ground: the reflections at a water site's level)
     FWX = Fireworks.create({ THREE, scene, pool: Fireworks.poolFor(quality, isTouch()), sites: FWS.sites, colours: F.colours,
-      waterY: O && Number.isFinite(+O.waterY) ? +O.waterY : 0, mask: FWS.mask, sound: fwSound });
+      waterY: O && Number.isFinite(+O.waterY) ? +O.waterY : ws ? ws.p[1] - 0.8 : 0, mask: FWS.mask, sound: fwSound });
   }
   // a burst's boom: delayed by its distance from the camera (343 m/s), panned by its side of the view
   const _fwR = new THREE.Vector3(), _fwC = new THREE.Color();
@@ -101402,6 +101496,19 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193);
     return h >>> 0;
   }
+  // the show's length: the cool-down lap - FW_COOL x the winner's mean race lap (winnerTime / laps), + the player's own way to the
+  // flag then (their next line crossing at that pace), so it lasts until the player's cool-down lap ends (measured, 3 laps, 8 cars:
+  // the winner's cool-down ~1.2 laps, the cars behind ~1.45: they queue; this estimate ends -4..+17 s from the player's real end on
+  // vortex / monaco / singapore). Multiplayer: the same shells on every client, the length is each client's own. 60 .. 300 s
+  const FW_COOL = 1.45;
+  function fwDur(G) {
+    const r = G.race, L = T.length || 5000;
+    const lap = r.winnerTime > 0 && r.laps > 0 ? r.winnerTime / r.laps : L / 55;
+    let d = lap * FW_COOL;
+    const P = G.player;
+    if (P && !P.finished && !P.retired && Number.isFinite(P.s)) d += (L - (((P.s % L) + L) % L)) / (L / lap);
+    return Math.max(Fireworks.SHOW || 60, Math.min(Fireworks.MAXSHOW || 300, d));
+  }
   function fwFrame(G, dt) {
     const r = G && G.race;
     if (!FWS.sites || !FWS.sites.length || !r || G.attract || G.screen === 'menu' || !fwOn(G)) { if (FWX && FWX.active) FWX.stop(); if (r !== FWS.race) { FWS.race = r; FWS.done = false; } return; }
@@ -101411,7 +101518,8 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       FWS.done = true;
       if (r.mode === 'timetrial' || r.phase === 'quali' || ENV.ph < 1.5) return;   // (only when it is dark at the winner's flag)
       if (!FWX) fwBuild();
-      if (FWX) FWX.start(fwSeed(G), r.winnerTime != null && r.t > r.winnerTime ? Math.min(r.t - r.winnerTime, 120) : 0);
+      const dur = fwDur(G);
+      if (FWX) FWX.start(fwSeed(G), r.winnerTime != null && r.t > r.winnerTime ? Math.min(r.t - r.winnerTime, dur) : 0, dur);
     }
     if (!FWX || !FWX.active) return;
     renderer.getDrawingBufferSize(_v2d);
@@ -118886,6 +118994,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-12 10:17 -->
+<!-- Apex GP build 2026-12-12 10:19 -->
 </body>
 </html>
