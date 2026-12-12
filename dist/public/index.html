@@ -66290,7 +66290,7 @@ const RaceControl = (() => {
   const scLineF = T => (T._scLF || (T._scLF = s => scLine(T, s)));
   function vehTrack(G, V, prof, B, follow, slow) {
     const T = G.track, i = T.idxAt(V.s), hw = T.halfW[i], look = 30 + V.v * V.v / (2 * B) + 20;
-    let dT = V.k ? T.raceLine[i] : scLine(T, V.s), vT = (V.k ? prof[i] : profAt(T, prof, V.s)) * (slow || 1);
+    let dT = scLine(T, V.s), vT = (V.k ? prof[i] : profAt(T, prof, V.s)) * (slow || 1);
     const vP = vT;
     const avoid = (s, d, w, l, vp) => {
       const ds = T.deltaS(V.s, s);
@@ -66943,8 +66943,10 @@ const RaceControl = (() => {
       if (V.inL) r = vehIn(G, V, r.v, r.d, MC_BRK);
     }
     if (!r) return;
-    const k = Math.min(1.2 + 0.03 * V.v, 0.25 * V.v + 0.05) * dt;   // (sideways only as it rolls: no slide from a standstill)
-    vehMove(T, V, r.v, V.d + clamp(r.d - V.d, -k, k), MC_ACC, MC_BRK, dt);
+    // (its line: the SC's smooth one, scLine (user 2026-12-12 "round corners like a normal driver"): it moved towards the racing line at
+    // its lateral rate, straight diagonals across the track between kinks, late into every corner; off it (aside, the pit entry, a car
+    // to stop by) at that rate, sideways only as it rolls (vehMove))
+    vehMove(T, V, r.v, r.d, MC_ACC, MC_BRK, dt, scLineF(T));
     solid(G, race, rc, Lo, H, V);
   }
   // the last running car ahead of the medical car within 1.5 km (not stopped / spun a moment: vehTrack's own wait handles those)
@@ -79219,7 +79221,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-11 19:24';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-12 10:17';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -87537,7 +87539,10 @@ diffuseColor.rgb *= vDb.x > 0.5 ? mix(uStone, uGrey, vDb.y) * (1.0 - 0.4 * uWet)
 //     panel: setScreen(state) = 0 off | 1 yellow | 2 double yellow | 3 slippery | 4 white | 5 green | 6 red | 7 blue
 //       (RaceControl.panelState codes) or the same as a string ('off', 'yellow', 'double', 'slippery', ...); tick(t)
 //       flashes yellow and alternates the double-yellow halves.
-//   Wheels do not spin. A model is a plain Group: set matrixAutoUpdate = false after updateMatrix() when it is static.
+//     wheels (safetycar, medicalcar; 2026-12-12): u.wheels = the four wheel Groups (at their centres; the brake callipers stay on
+//       the body), setWheels(dist, steer): rolled through dist m (each wheel by its own radius), the front pair steered by steer rad
+//       (+ = to the left, about y); their matrices are updated there (they may sit in a frozen group). The trucks' wheels do not spin.
+//   A model is a plain Group: set matrixAutoUpdate = false after updateMatrix() when it is static.
 // RCModels.parkSpot(track) -> where the safety car and the medical car wait = RaceControl.parkSpot (racecontrol.js, DOM-free,
 //   the server's too): { layout: 'abreast' | 'tandem', side, back (m before the pit limiter's end line), cars: [{ s, d, x, z,
 //   h }] (safety car first; h = heading, car.h convention) } or null. Inside the speed-limited part of the lane, just before
@@ -88013,7 +88018,10 @@ const RCModels = (() => {
         liner(trim, K, pr, xc, R, Ra, zi, sg);
         const yf = pr[1][1] + .01, yt = yOn(pr, PJ.sh, PJ.last, zi) - .02;
         poly(trim, K, [[xc - Ra, yf, sg * zi], [xc + Ra, yf, sg * zi], [xc + Ra, yt, sg * zi], [xc - Ra, yt, sg * zi]], null, [0, 0, sg]);   // inner wall
-        carWheel(trim, rim, xc, R, W, sg * (wS - .012), sg, rimCol, spokes);
+        const zo = sg * (wS - .012), cz = zo - sg * W / 2, wt = G(), wr = G();   // (the wheel on its own: it spins about its axle, the front ones steer)
+        carWheel(wt, wr, 0, R, W, zo, sg, rimCol, spokes);
+        for (const A of [wt, wr]) for (let k = 0; k < A.p.length; k += 3) { A.p[k + 1] -= R; A.p[k + 2] -= cz; }
+        (S.wheelOut || []).push({ c: [xc, R, cz], R, front: xc > 0, parts: [['wheelT', wt, 'trim'], ['wheelR', wr, 'chrome']] });
         box(trim, C('#b21d1d'), xc + R * .4, R + R * .22, sg * (wS - W * .55), .15, .18, .07);                                           // brake calliper
         archLip(lip.dark ? trim : body, lip.dark ? C('#16181b') : hi, prof, xc, R, R * 1.12, R * 1.12 + lip.w, lip.out, sg);
       }
@@ -88053,7 +88061,7 @@ const RCModels = (() => {
   function defSafetyCar() {
     const body = G(true), glass = G(), trim = G(), rim = G(), tail = G(), lamps = G(), brake = G();
     const K = C(DARK), K2 = C('#0a0b0d'), CF = C('#22252a'), LT = C('#eef4ff'), SAT = C('#b4bac2'), RD = C('#c81e14');
-    const { prof, cp, CX } = carShell({ body, glass, trim, rim, L: SC_LH[0], H: SC_LH[1], tb: SC_T, ctb: SC_C, role: scRole, wheels: SC_WH, rimCol: '#3b3f45', spokes: 10, shadeY: .05, hs: .09, xc: [2.29, -2.2], xs: [2.25, 2.21, 2.13, 2.06], cxc: [-.3, -1.25], lip: SC_LIP });
+    const wheels = [], { prof, cp, CX } = carShell({ wheelOut: wheels, body, glass, trim, rim, L: SC_LH[0], H: SC_LH[1], tb: SC_T, ctb: SC_C, role: scRole, wheels: SC_WH, rimCol: '#3b3f45', spokes: 10, shadeY: .05, hs: .09, xc: [2.29, -2.2], xs: [2.25, 2.21, 2.13, 2.06], cxc: [-.3, -1.25], lip: SC_LIP });
     const top = (x, z) => yOn(prof(x), PJ.sh, PJ.last, Math.abs(z)), S = surf(top), XF = 2.33, XR = -2.33;
     const edge = (p, n) => (n[1] > .5 ? CF : n[1] < -.5 ? K2 : C('#5a6068'));   // carbon parts: lighter edges catch the light
     // nose: hexagonal grille in a satin surround + slats, corner intakes, a dark lower lip, a carbon splitter
@@ -88095,7 +88103,7 @@ const RCModels = (() => {
     prismZ(trim, K, [[-.47, yr + .02], [-.73, yr + .02], [-.71, yr + .047], [-.49, yr + .047]], -.5, .5);
     prismZ(lamps, C('#8c5610'), hx, -.44, .44);
     for (const sd of [1, -1]) prismZ(trim, K, grow(hx, .004), sd * .44, sd * .5);
-    return { parts: [['body', body, 'paintSC'], ['glass', glass, 'glass'], ['trim', trim, 'trim'], ['rim', rim, 'chrome'], ['tail', tail, 'tail'], ['lamp', lamps, null], ['brake', brake, 'brake']] };
+    return { parts: [['body', body, 'paintSC'], ['glass', glass, 'glass'], ['trim', trim, 'trim'], ['rim', rim, 'chrome'], ['tail', tail, 'tail'], ['lamp', lamps, null], ['brake', brake, 'brake']], wheels };
   }
 
   // ------------------------------------------------------------------ the medical car: a red performance SUV (roof rails + light bar)
@@ -88114,7 +88122,7 @@ const RCModels = (() => {
   function defMedicalCar() {
     const body = G(true), glass = G(), trim = G(), rim = G(), tail = G(), lamps = G(), lampB = G(), brake = G();
     const K = C(DARK), K2 = C('#0a0b0d'), GL = C(GLS), WH = C('#f4f4f0'), RD = C('#8e0c13'), LT = C('#eef4ff'), CF = C('#2a2d32'), SAT = C('#a9afb7'), SIL = C('#9a9ea4'), TL = C('#c81e14');
-    const { prof, cp, CX } = carShell({ body, glass, trim, rim, L: MC_LH[0], H: MC_LH[1], tb: MC_T, ctb: MC_C, role: mcRole, wheels: MC_WH, rimCol: '#30343a', spokes: 6, shadeY: .26, cabCaps: [0, 1], hs: .13, xc: [2.45, -2.44], cxc: [.05, -2.05], lip: MC_LIP });
+    const wheels = [], { prof, cp, CX } = carShell({ wheelOut: wheels, body, glass, trim, rim, L: MC_LH[0], H: MC_LH[1], tb: MC_T, ctb: MC_C, role: mcRole, wheels: MC_WH, rimCol: '#30343a', spokes: 6, shadeY: .26, cabCaps: [0, 1], hs: .13, xc: [2.45, -2.44], cxc: [.05, -2.05], lip: MC_LIP });
     const top = (x, z) => yOn(prof(x), PJ.sh, PJ.last, Math.abs(z)), S = surf(top), XF = 2.5, XR = -2.5;
     // the tailgate: the greenhouse's rear cap is paint; its glass an inset
     const rr = cp(-2.45), ring = rr.map(q => [-2.455, q[1], q[0]]).concat(rr.slice(0, -1).reverse().map(q => [-2.455, q[1], -q[0]])), rc = cen3(ring);
@@ -88154,7 +88162,7 @@ const RCModels = (() => {
     prismZ(trim, K, [[-.15, yb - .02], [-.45, yb - .02], [-.43, yb + .022], [-.17, yb + .022]], -.68, .68);
     prismZ(lamps, C('#8c1810'), hx, -.64, -.01); prismZ(lampB, C('#8c5610'), hx, .01, .64);
     for (const sd of [1, -1]) prismZ(trim, C('#dfe3e8'), grow(hx, .004), sd * .64, sd * .7);
-    return { parts: [['body', body, 'paintMC'], ['glass', glass, 'glass'], ['trim', trim, 'trim'], ['rim', rim, 'chrome'], ['tail', tail, 'tail'], ['lamp', lamps, null], ['lampB', lampB, null], ['brake', brake, 'brake']] };
+    return { parts: [['body', body, 'paintMC'], ['glass', glass, 'glass'], ['trim', trim, 'trim'], ['rim', rim, 'chrome'], ['tail', tail, 'tail'], ['lamp', lamps, null], ['lampB', lampB, null], ['brake', brake, 'brake']], wheels };
   }
 
   // ------------------------------------------------------------------ the marshal: orange overall, ~1.78 m, standing; limbs set up for a walk cycle
@@ -88448,6 +88456,7 @@ const RCModels = (() => {
     if (d.tele) { d.tele[1] = toGeo(d.tele[0]); list.push(d.tele[1]); }
     if (d.btele) { d.bteleG = d.btele.map(A => { const q = toGeo(A); list.push(q); return q; }); }
     if (d.cable) { d.cable[1] = toGeo(d.cable[0]); list.push(d.cable[1]); }
+    if (d.wheels) for (const w of d.wheels) for (const P of w.parts) { P[3] = toGeo(P[1]); list.push(P[3]); }
     if (d.slew) for (const P of d.slew.parts) { P[3] = toGeo(P[1]); list.push(P[3]); }
     GEOS[kind] = list; DEFS[kind] = d;
     return d;
@@ -88509,6 +88518,15 @@ const RCModels = (() => {
       for (const [key, , mname, q] of d.slew.parts) { const mesh = new THREE.Mesh(q, mat(mname)); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.name = key; mesh.position.set(-c[0], -c[1], -c[2]); sg.add(mesh); }
       if (u.boom) { u.boom.position.sub(sg.position); sg.add(u.boom); }
       u.slew = sg; u.setSlew = r => { sg.rotation.y = r; };
+    }
+    if (d.wheels) {   // (the cars' wheels: one Group per wheel at its centre (Euler 'YZX': spin about the axle, then the steer about y))
+      const W = d.wheels.map(w => {
+        const wg = new THREE.Group(); wg.name = w.front ? 'wheelF' : 'wheelR'; wg.position.fromArray(w.c); wg.rotation.order = 'YZX';
+        for (const [key, , mname, q] of w.parts) { const m = new THREE.Mesh(q, mat(mname)); m.castShadow = shadow; m.receiveShadow = true; m.name = key; wg.add(m); }
+        g.add(wg); return { g: wg, R: w.R, front: w.front };
+      });
+      u.wheels = W.map(w => w.g);
+      u.setWheels = (dist, steer) => { for (const w of W) { w.g.rotation.z = -((dist / w.R) % TAU); w.g.rotation.y = w.front ? steer || 0 : 0; w.g.updateMatrix(); } };
     }
     if (kind === 'marshal') { u.inst = { geometry: d.geo.body, material: mat('cloth') }; u.limbs = LIMBS; }
     if (kind === 'panel') {
@@ -92566,6 +92584,23 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     if (c > 1e-4) { const lim = 0.85 / c; if (e > lim) e = lim; }
     return e;
   }
+  // a noFill bay's run-off band (one quad from the kerb out to the bay's far wall, up to ~50 m) only reaches as far as this sample
+  // is still the lap's nearest (within MED_W m along it): past that line another part of the lap is nearer, and on the inside of a
+  // bend next to it the neighbouring quads swept across each other and laid grass over the asphalt's edge, seen at a low angle as
+  // a ground-coloured wedge across the track (user 2026-12-12, Dorado T10 / T11, every layout). The other part's own band meets it
+  // there. Bisection on that line (the nearest sample is i's own neighbourhood up to it); levels of a crossing never count.
+  const MED_W = 25;
+  function medE(i, side, e) {
+    const hw = T.halfW[i] + 0.3; if (!(e > hw + 1)) return e;
+    const N = T.N, W = Math.round(MED_W / T.step), nx = T.nx[i], nz = T.nz[i], x0 = T.px[i], z0 = T.pz[i];
+    const ok = t => { const x = x0 + nx * side * t, z = z0 + nz * side * t; let b = -1, bd = Infinity;
+      for (let n = 0; n < N; n++) { const dx = x - T.px[n], dz = z - T.pz[n], d = dx * dx + dz * dz; if (d < bd && !(T.lvApart && T.lvl && T.lvl[i] && T.lvApart(i, n))) { bd = d; b = n; } }
+      const di = Math.abs(b - i); return Math.min(di, N - di) <= W; };
+    if (ok(e)) return e;
+    let lo = hw, hi = e;
+    for (let it = 0; it < 12; it++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+    return lo;
+  }
   // pit roads (track.pit.roads: lane stretches off the track's (s, d) frame, world polylines): sample index on one?
   const onRoadI = i => !!(T.pit && T.pit.onRoad && T.pit.onRoad((i % T.N) * T.step) >= 0);
   const roadList = () => (T.pit && T.pit.roads) || [];
@@ -93957,6 +93992,25 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       for (let m = 0; m < Q.length; m += 2) { const a = ex.get(Q[m]); if (a) { Q[m + 1] = Q[m + 1].concat(a); ex.delete(Q[m]); } }
       for (const [q, a] of ex) Q.push(q, a);
     }
+    // (closed roads, CRS: another layout's road is a constraint too, CRC m under its surface as drawn - its asphalt / kerbs on its own
+    // elevAt, beyond them the field - less the LAP_SINK its vertices take beside the lap (buildSurface's lapSink). The field there is the
+    // lap's (crField fades the other road out towards the lap's edge), so the mesh stood up to ~0.1 m over the sunk strip where the two
+    // roads meet and read as a brown wedge across the junction at a low angle (user 2026-12-12, Dorado T10 / T11 on every layout))
+    if (CRS.length) {
+      const CRC = 0.1, ex = new Map(), _w = {}, _lp = {}, KW = CFG.kerbWidth || 1.4;
+      const add = (x, z, y) => { const fx = (x - F.x0) / (F.cs * S), fz = (z - F.z0) / (F.cs * S), jx = Math.floor(fx), jz = Math.floor(fz);
+        if (jx < 0 || jz < 0 || jx >= gx || jz >= gz) return; const q = jz * W1 + jx; let a = ex.get(q); if (!a) ex.set(q, a = []); a.push(fx - jx, fz - jz, y - CRC); };
+      for (const E of CRS) {
+        const T2 = E.T2, LP = E.lap, M = E.mask; let hint = -1;
+        const sinkAt = (x, z) => { if (!LP) return 0; LP.project(x, z, hint, _lp); hint = _lp.idx >= 0 ? _lp.idx : -1; const n = LP.idxAt(_lp.s);
+          return Math.abs(_lp.d) < LP.halfW[n] + ((_lp.d < 0 ? LP.kerbL : LP.kerbR)[n] ? KW : 0) + 1.5 ? 0.3 : 0; };
+        for (let i = 0; i < T2.N; i++) { if (!M[i] || (E.XC && E.XC.deck[i] >= 0)) continue;
+          for (const h of [0, 0.5]) { const sI = (i + h) * T2.step, wl = Math.min(-T2.wallL[i], 40), wr = Math.min(T2.wallR[i], 40), hw = T2.halfW[i] + KW;
+            for (let d = -wl; d <= wr + 0.01; d += 1) { T2.toWorld(sI, d, _w); add(_w.x, _w.z, (Math.abs(d) <= hw ? T2.elevAt(sI, d) : GH(_w.x, _w.z)) - sinkAt(_w.x, _w.z)); } } }
+      }
+      for (let m = 0; m < Q.length; m += 2) { const a = ex.get(Q[m]); if (a) { Q[m + 1] = Q[m + 1].concat(a); ex.delete(Q[m]); } }
+      for (const [q, a] of ex) Q.push(q, a);
+    }
     let before = 0, after = 0, at = null, nBad = 0;
     for (let pass = 0; pass < 8; pass++) {
       let mx = 0;
@@ -94842,6 +94896,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         if (BAY && (bayAt(i, side) || bayAt(j, side)) && !(BAYNF && BAYNF[side < 0 ? 0 : 1][i] && BAYNF[side < 0 ? 0 : 1][j])) continue;   // (open bay: filled below; a noFill one: its run-off as usual)
         let wI = safeE(i, side, Math.min(wallAt(i, side), 150)), wJ = safeE(j, side, Math.min(wallAt(j, side), 150));
         { const DW = side < 0 ? T.drawL : T.drawR; if (DW && DW[i] > 0 && DW[j] > 0) { wI = Math.min(wI, hwI + DW[i]); wJ = Math.min(wJ, hwJ + DW[j]); } }   // (track.drawL / drawR: drawn only that far - an open island, the other road's own surface beyond)
+        if (BAYNF && (BAYNF[side < 0 ? 0 : 1][i] || BAYNF[side < 0 ? 0 : 1][j])) { wI = medE(i, side, wI); wJ = medE(j, side, wJ); }   // (a noFill bay's run-off: only as far as this part of the lap is the nearest)
         const rType = side < 0 ? T.runoffL[i] : T.runoffR[i];
         let lane = null;
         if (side === pside) {
@@ -97437,15 +97492,31 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         // (in the pit lane on a circuit with pit roads: the lane's surface where it is drawn, as the race cars ride it - carY; rcGnd
         // reads a road's d as beyond the barrier, the terrain mesh under the road: Monaco's garage apron and merge, user 2026-10-24)
         const PR = (v.st === 1 || v.st === 3) && T.pit && T.pit.roads && T.pit.roads.length ? T.project(x, z, T.idxAt(v.s), _rcq, true) : null;   // (projected where it is drawn: a road's open start - Monaco's pit entry - is the track's asphalt; the exit lane's path 0.2 m under the cars' surface with rcGnd)
-        const rd = rcRide(g, k, x, z, sm.h, v.s, !!PR), ke = f.pt == null || !(dS > 0) ? (f.pt == null ? 1 : 0) : 1 - Math.exp(-Math.min(dS, 0.1) / RC_PT);
-        f.pt = f.pt == null ? rd.p : f.pt + (rd.p - f.pt) * ke; f.rl = f.rl == null ? rd.r : f.rl + (rd.r - f.rl) * ke;
-        g.position.set(x, rd.y, z); g.rotation.set(f.rl, -sm.h, f.pt, 'YZX');   // (roll, yaw, pitch: as the parked pose)
+        // (driven like a car, user 2026-12-12 "wheels that spin ... round corners like a normal driver": the line's heading is the
+        // centre's direction of travel, so the body pivoted about its middle; a car's rear axle follows its path and the nose points
+        // out of the turn from there: yaw = the travel's - atan(lr x yaw rate / speed), the front wheels steered atan(wheelbase x
+        // yaw rate / speed), the wheels rolled through the distance moved, the body rolling out of a turn and diving under braking)
+        const A = RC_AX[k], sp = Math.hypot(sm.vx || 0, sm.vz || 0), om = clamp(sm.vh || 0, -3, 3), fv = U.smooth(clamp((sp - 0.5) / 2, 0, 1)), dk = dS > 0 ? Math.min(dS, 0.1) : 0;
+        const yb = sm.h - fv * clamp(Math.atan(-A[1] * om / Math.max(sp, 2)), -0.12, 0.12);   // (<= 0.12 rad: an 11 m radius; a yaw-rate spike never swings the body)
+        if (u.wx == null || (x - u.wx) * (x - u.wx) + (z - u.wz) * (z - u.wz) > 25) { u.wd = u.wd || 0; u.st = 0; u.vs = sp; u.ax = 0; }
+        else u.wd += (x - u.wx) * Math.cos(yb) + (z - u.wz) * Math.sin(yb);
+        u.wx = x; u.wz = z;
+        if (dk > 0) {
+          const ke2 = 1 - Math.exp(-dk / 0.08), stT = sp > 0.5 ? clamp(-Math.atan((A[0] - A[1]) * om / Math.max(sp, 1)), -0.5, 0.5) : u.st;
+          u.st += (stT - u.st) * ke2; u.ax += (clamp((sp - u.vs) / dk, -15, 15) - u.ax) * (1 - Math.exp(-dk / 0.15)); u.vs = sp;
+        }
+        if (u.setWheels) u.setWheels(u.wd, u.st);
+        const kr = k ? 0.006 : 0.0035, kp = k ? 0.005 : 0.003, rlA = clamp(-kr * sp * om * fv, -0.05, 0.05), ptA = clamp(kp * u.ax * fv, -0.035, 0.035);
+        const rd = rcRide(g, k, x, z, yb, v.s, !!PR), ke = f.pt == null || !(dS > 0) ? (f.pt == null ? 1 : 0) : 1 - Math.exp(-Math.min(dS, 0.1) / RC_PT);
+        f.pt = f.pt == null ? rd.p + ptA : f.pt + (rd.p + ptA - f.pt) * ke; f.rl = f.rl == null ? rd.r + rlA : f.rl + (rd.r + rlA - f.rl) * ke;
+        g.position.set(x, rd.y, z); g.rotation.set(f.rl, -yb, f.pt, 'YZX');   // (roll, yaw, pitch: as the parked pose)
         if (u.lit !== v.li && u.setLights) { u.lit = v.li; u.setLights(v.li | 0); }   // (2: green, waving cars past)
         const bl = v.bl ? 1 : 0;
         if (u.brk !== bl && u.setBrake) { u.brk = bl; u.setBrake(bl); }   // (the brake lights: RaceControl's, a client's from the snapshots)
         if (v.li && u.tick) u.tick(RV ? Reel.viewT : t);
       } else if (u.out) {
         u.out = false; g.position.copy(u.park.p); g.rotation.copy(u.park.r); g.updateMatrix(); g.matrixAutoUpdate = false;
+        u.wx = null; if (u.setWheels) u.setWheels(u.wd || 0, 0);   // (parked: wheels straight)
         if (u.setLights) u.setLights(false);
         if (u.setBrake) { u.setBrake(0); u.brk = 0; }
       }
@@ -118815,6 +118886,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-11 19:24 -->
+<!-- Apex GP build 2026-12-12 10:17 -->
 </body>
 </html>

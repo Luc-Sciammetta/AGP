@@ -10997,7 +10997,7 @@ const RaceControl = (() => {
   const scLineF = T => (T._scLF || (T._scLF = s => scLine(T, s)));
   function vehTrack(G, V, prof, B, follow, slow) {
     const T = G.track, i = T.idxAt(V.s), hw = T.halfW[i], look = 30 + V.v * V.v / (2 * B) + 20;
-    let dT = V.k ? T.raceLine[i] : scLine(T, V.s), vT = (V.k ? prof[i] : profAt(T, prof, V.s)) * (slow || 1);
+    let dT = scLine(T, V.s), vT = (V.k ? prof[i] : profAt(T, prof, V.s)) * (slow || 1);
     const vP = vT;
     const avoid = (s, d, w, l, vp) => {
       const ds = T.deltaS(V.s, s);
@@ -11650,8 +11650,10 @@ const RaceControl = (() => {
       if (V.inL) r = vehIn(G, V, r.v, r.d, MC_BRK);
     }
     if (!r) return;
-    const k = Math.min(1.2 + 0.03 * V.v, 0.25 * V.v + 0.05) * dt;   // (sideways only as it rolls: no slide from a standstill)
-    vehMove(T, V, r.v, V.d + clamp(r.d - V.d, -k, k), MC_ACC, MC_BRK, dt);
+    // (its line: the SC's smooth one, scLine (user 2026-12-12 "round corners like a normal driver"): it moved towards the racing line at
+    // its lateral rate, straight diagonals across the track between kinks, late into every corner; off it (aside, the pit entry, a car
+    // to stop by) at that rate, sideways only as it rolls (vehMove))
+    vehMove(T, V, r.v, r.d, MC_ACC, MC_BRK, dt, scLineF(T));
     solid(G, race, rc, Lo, H, V);
   }
   // the last running car ahead of the medical car within 1.5 km (not stopped / spun a moment: vehTrack's own wait handles those)
