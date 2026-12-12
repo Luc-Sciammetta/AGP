@@ -756,6 +756,12 @@ CFG.aiCrash = {
   wetDiff: { extreme: 0.4 },   // (user 2026-10-30: Extreme in the wet went off / hit the wall far too often - 1.6 x 2.5 = 4 x Normal's dry rate; 0.4: 1.6 x 1.4 = 2.25, Hard's 0.9 x 2.5)
   hot: { lap1: 0.25, restart: 0.1, laps: 2 },   // (2026-11-05: was 0.45 / 0.25 - less lap-1 / restart chaos)
   w: { battle: 1.8, cold: 1.6, worn: 1.5, slide: 2 },
+  // a championship (race.js carSpread): an AI car's weight for the race's crashes / spins (ai.js mkPick) and race control's
+  // planned retirements (racecontrol.js forceStep) by its place in the season's order, lerp(seasonW, D / S) - the quickest
+  // car 0.4, the slowest 1.6; the race's incident count unchanged (2026-12-11: the quickest cars crashed out as often as the
+  // backmarkers, a podium for a midfield car most races; tools/champ_spread_sim.mjs)
+  seasonW: [0.4, 1.6], seasonWK: { easy: 0 },   // (seasonWK: its strength per level, default 1; Easy none - a steadier front made
+                                                // the player's title harder there)
   quali: 1,
 };
 
@@ -9389,7 +9395,13 @@ const RaceControl = (() => {
     const L = G.cars.filter(c => live(c) && !c.isPlayer && !c.net && !c.inPitLane && !c._race.pit && !c.kinematic);
     if (!L.length) return;
     rc.fqN = (rc.fqN | 0) + 1;
-    const c = L[Math.floor(rnd(race, 7101, rc.fqN) * L.length) % L.length];
+    // (a championship: weighted by the car's place in the season's order, CFG.aiCrash.seasonW - the quicker cars less often)
+    const AC = typeof CFG !== 'undefined' && CFG.aiCrash, sw = AC && AC.seasonW, cs = race.carSpread;
+    const wk = AC && AC.seasonWK && AC.seasonWK[race.difficulty] != null ? AC.seasonWK[race.difficulty] : 1;
+    const wOf = c => (sw && wk > 0 && cs && !cs.quick && c.seasonK && cs.S > 0 ? 1 + wk * (sw[0] + (sw[1] - sw[0]) * Math.min(1, Math.max(0, c.seasonK.D / cs.S)) - 1) : 1);
+    let tot = 0; for (const x of L) tot += wOf(x);
+    let u = rnd(race, 7101, rc.fqN) * tot, c = L[L.length - 1];
+    for (const x of L) { u -= wOf(x); if (u <= 0) { c = x; break; } }
     H.retire(G, race, c, HZ_WHY[Math.floor(rnd(race, 7102, rc.fqN) * HZ_WHY.length) % HZ_WHY.length]);
     if (c.retired) c.retired.pull = 1;
     (rc.fw || (rc.fw = {}))[c.id] = lv;
@@ -13025,6 +13037,31 @@ const AI = (() => {
     // for a tyre out of its window (P.wetEnvS). Before (2026-12-11: 1 / 1 / 0 / -) none of the learned speeds and the full
     // margins: 1-3 % a lap slower than it can go clean in the wet (wet_probe.mjs, 26 circuits, S 0.12 / I 0.35 / I 0.6 /
     // W 0.85, both conditions, all clean; the full learned share or its braking: offs at Vortex T4 / Montreal T2)
+    defLatch: 1,     // racecraft: a defensive lane hold ends once at its braking point (0: re-armed every frame, as before)
+    consCn: 0.4,     // racecraft: past the braking point a car behind is 'alongside' (room left, the path held) this many s before it overlaps (was 1.2 s everywhere; 0: as before)
+    limHold: 1,      // racecraft: the clean-air envelope (b.lim) held through a corner (1; 0..1: its drop rate cut by that share; 0: as before)
+    defLate: 0.03,   // defending: braking share x (1 + defLate x aggression) into the corner it covers
+    atkSw: 2,        // attacking: my side shut (the car ahead across / the edge cutting in / no room) while still clearly behind
+                     // it: switch to the other side (up to this many times an attack) instead of backing out; 0: off
+    tuckNear: 0,     // (tuckStr: closer than this (m) its lane all the same; 0: off - no fewer rear-endings at 20 / 35)
+    tuckRel: 100,    // (tuckStr: out of its lane this far (m) before the braking point, still on the straight: back on my line at the
+                     // braking point it snapped across mid-corner - Kotori's sweeper, 3.3 m off line, ~115 km/h where the line does
+                     // 190, and the car behind ran into it)
+    folHwB: 0.12,    // follow limit: headway (s) to a car in my path in a braking zone / corner (toBrk < 80); 0.12 = as on straights
+    folLat: 0,       // follow limit: the braking it counts on cut by the grip a curve ahead uses (0: off)
+    atkUnc: 3,       // races, attacking (a capped level - Easy .. Hard, Adaptive): up to the car ahead's speed + this (m/s) on the
+                     // straights, over the level's straight-line cap (the car's own top speed still the limit); 0: the cap + tow lift
+                     // only, as before - a capped AI could not pass an uncapped (human) car on a straight at all (user 2026-12-12)
+    emBrk: 0.8,      // follow limit: under this many s to the tail of a car in my path (closing > 2 m/s): full braking, no coast (0: off).
+                     // Extreme / Adaptive only (their close tow-following, tuckStr); emBrkAll 1: every level - Hard lost ~15 % of its passes, no fewer contacts
+    emBrkAll: 0,
+    clrK: 0.15,      // follow limit: + this x (closing - 5 m/s) m of lane width for a car within 30 m ahead (0: off)
+    tuckStr: 1,      // races, attack phase 1: tucked into the tow only on a straight within the tow's range (1: Extreme / Adaptive, 2: all, 0: everywhere as before)
+    pkFol: -1,       // Extreme: the pack pace (X_PACE_T) from following a car within this many m (no car alongside, past lap 1); -1: PK_DS
+    atkEarly: 1,     // races: the 'early' pull-out's time gap x this (0: none - out of the tow only once close)
+    rcAtkEnd: 1,     // VSC / SC / red flag: every attack ends, a car level with its target dropping back in behind (0: only one still behind)
+    atkHold: 2, atkHoldK: 1,      // (off: fewer corner passes, 2026-12-11) attacking: the car ahead drifting my way (its line) is no reason to back out while my lane has room to
+                     // the edge and the gap holds; only a real cover move before I am alongside, or a door shut on me
     lockHold: 20, xlWet: 0.5, xlWetB: 0, xWetK: 0, xWetEnv: 0, xWetE0: 0.15, xWetE1: 0.3, xWetKs: 0.5, xlWetSl: 0, xlTr: 0, xlUp: 0.5, xlTrOff: 0,   // (xlTr / xlUp: off - 3-seed pack races (pack.mjs) showed no clear gain and more offs / touches; see PLAN.md)     // learned mode: m/s of target cut per unit of steering saturation past full lock (drive)
     paceK: 0.62,      // corner speed multiplier = 1 - (1 - difficulty.pace) * paceK
     powK: 0.03,       // throttle cap = 1 - (1 - difficulty.pace) * powK (slower drivers are less committed on exits)
@@ -14191,6 +14228,13 @@ const AI = (() => {
       b.kc = b.fixedK || (diff.fixedE != null ? kOfE(diff.fixedE, cal) : warmK(G));
       if (diff.fixedE != null) b.fixedK = b.kc;
       dialSet(b, diff.fixedE != null ? diff.fixedE : eOfK(b.kc, cal));
+      // (a championship, 2026-12-11: Q1-Q3's lap model reads the car's band - the season's order, newAdapt - as its race does:
+      // qPace = the dial's pace without it, qLap = its lap factor 1 / (1 + offset); quali.js paceOf / expLap. Before, every
+      // adaptive car had one pace there - the grid by luck)
+      if (!b.fixedK && G && G.race && G.race.carSpread && !G.race.carSpread.quick && G.player && car !== G.player && !G.attract) {
+        const S = G.race._aiAdapt && G.race._aiAdapt.pl === G.player ? G.race._aiAdapt : (G.race._aiAdapt = newAdapt(G)), e = S.bandOf.get(car);
+        if (e) { b.qPace = b.pace; b.qLap = 1 / (1 + e.off); }
+      }
     }
     if (G && G.track) { sfSet(G); lmSet(b, G.track); const A = prep(G.track); if (P.sbs || P.cover || P.mv) sbsOf(A, G.track); b.off = b.offT = car.d - lineAt(A, car.s, b.kw); const nc = A.corners.length; b.myMn = new Float32Array(nc); b.myMx = new Float32Array(nc); b.myRw = new Float32Array(nc); }
     b.antP = ANT_P[diff.id] ?? 0.02;   // (the chance it anticipates a start; a red flag's standing restart draws again: anticipate)
@@ -14375,7 +14419,7 @@ const AI = (() => {
     // Extreme in a pack (lap 1 of a race, a car alongside, a car within PK_DS m setting the follow limit): the pack pace
     // (X_PACE_T), blended in within ~0.3 s and out over ~1.5 s once clear
     if (b.xo && b.paceT < b.pace) {
-      const pk = (!!race && race.laps > 0 && (car.lap || 0) <= 1 && !finished) || b.nCons > 0 || b.vLimDs < PK_DS;
+      const pk = (!!race && race.laps > 0 && (car.lap || 0) <= 1 && !finished) || b.nCons > 0 || b.vLimDs < (P.pkFol >= 0 ? P.pkFol : PK_DS);
       b.xT = approach(b.xT, pk ? 1 : 0, dt * (pk ? 3 : 0.7));
       pace *= 1 + (b.paceT / b.pace - 1) * b.xT;
     }
@@ -14403,7 +14447,13 @@ const AI = (() => {
     // 2 s ramp and the line offsets were most of its non-clean time in races: tools/learn/pack.mjs --why)
     if (b.xl && b.xlW > 0 && !clean && !wetE && gRel > 0.9 && !startPh && !finished && !(b.defOn && !b.defCov) && !b.yieldOn && !b.pitIn && !b.pitOut && (b.nCons === 0 || b.sbsFree) && !car.offTrack && (P.xlTrOff || Math.abs(b.off) < 0.6 && (b.w < 0.2 || b.defCov) && !(b.atk && b.atkPh >= 2))) limT = P.xlTr * b.xlW;
     const xUp = b.xl && b.xlW > 0 ? lerp(0.5, P.xlUp, b.xlW) : 0.5;
-    b.lim = approach(b.lim, limT, dt * (clean ? xUp : limT > b.lim ? xUp : 5));   // (xlTr / xlUp 0 / 0.5: as before)
+    // (P.limHold: not dropped mid-corner - from the braking point to the corner's end a car coming alongside (a late dive)
+    // cut the planned speed at once: a brake spike while turning, the fronts slid / locked and the car ran on (user
+    // 2026-12-11: "when they defend they often lock up and go straight at the corner"); it goes once back on a straight. Only
+    // with no car ahead setting my speed and not out of the tow attacking: held in a pack too it let Extreme cars carry clean-air
+    // pace into the car ahead mid-corner - big contacts x8 at Singapore / Mexico)
+    const inCn = P.limHold && !car.offTrack && !(b.atk && b.atkPh >= 2) && b.vLim >= b.vTop && (Math.min(A.toBrk[idx], b.planBrk) < 25 || car.brake > 0.2 || Math.abs(A.lk[idx]) > 1 / 300);   // (the plan's own braking point too: a cover move ended there)
+    b.lim = approach(b.lim, limT, dt * (clean ? xUp : limT > b.lim ? xUp : inCn ? P.limHold < 1 ? 5 * (1 - P.limHold) : 0 : 5));   // (xlTr / xlUp 0 / 0.5: as before)
     b.fcK = lerp(P.fcK, b.fcKd, b.lim);
     // adaptive: the dial sets the braking share directly (clean air / slightly earlier in traffic)
     // (all out, Extreme: the plan brakes at brkP of CFG.perf.brakeDecel itself, no pace / brakeEarly scaling, and the
@@ -14470,7 +14520,7 @@ const AI = (() => {
     if (b.atkBoost > 0 && b.atk && !trafficLim && aFF <= 0 && !car.offTrack) {
       const capS = b.capS, aB = 0.8 * CFG.perf.brakeDecel(v, car.grip) * brkMul;
       const towL = (capS + 0.5 + (b.ersCap || 0)) * (1 + atkCraft(b).tl * b.towM);
-      let vA = Math.min(b.vTop, b.atk.speed + b.atkBoost, b.vLim, Math.max(towL, b.atkPh >= 2 ? v : 0));
+      let vA = Math.min(b.vTop, b.atk.speed + b.atkBoost, b.vLim, Math.max(towL, b.atkPh >= 2 ? v : 0, P.atkUnc > 0 && !inQ(race) && !(b.rcF & 1) ? b.atk.speed + P.atkUnc : 0));   // (P.atkUnc: attacking, the level's straight-line cap gives way to the car ahead's speed + this)
       for (let q = 0; q < K; q++) if (kV[q] < capS) { const va = Math.sqrt(kV[q] * kV[q] + 2 * aB * Math.max(0, kX[q])); if (va < vA) vA = va; }
       if (vA > vT) vT = vA;
     }
@@ -14496,11 +14546,11 @@ const AI = (() => {
     const ev = v - vT;
     // held up by a car ahead that is not braking (e.g. the pack off the grid): lift and coast, don't touch the brakes
     // (on a straight before the braking zone, a car in the next lane that is merely lifting: lift, never brake)
-    const coastOnly = trafficLim && followFF <= 0 && aFF <= 0 && !car.offTrack && (ev < 4 || (b.strOpen && b.vLimAdd > 1.6 && ev < 10));
+    const coastOnly = !b.emBrk && trafficLim && followFF <= 0 && aFF <= 0 && !car.offTrack && (ev < 4 || (b.strOpen && b.vLimAdd > 1.6 && ev < 10));
     // back down to the straight-line cap after a tow / an attack's lift / the ERS lift, far from the next braking point: eased
     // (ev > 1: well above it - the ERS lift's own slow fall back, 1.5 m/s^2, is followed as before: the calibrated pace unchanged)
     if (!trafficLim && aFF <= 0 && ev > 1 && !finished && !startPh && b.strOpen && vT >= b.capS - 0.6 && Math.min(A.toBrk[idx], b.planBrkC) > 2.5 * v) { b.easeA = Math.max(b.easeA, EASE.cap); b.easeV = Infinity; }
-    const easing = b.easeA > 0 && ev > 0.3 && aFF <= 0 && followFF <= 0 && !car.offTrack && (!trafficLim || b.vLim >= b.easeV - 1e-6);
+    const easing = !b.emBrk && b.easeA > 0 && ev > 0.3 && aFF <= 0 && followFF <= 0 && !car.offTrack && (!trafficLim || b.vLim >= b.easeV - 1e-6);
     if (!easing) b.easeI = 0;
     if (easing) {
       // (EASE: at most easeA m/s^2 - part throttle against the drag, no full lift, no brakes; easeI: the measured deceleration's
@@ -14512,8 +14562,8 @@ const AI = (() => {
       inp.brake = 0;
     }
     else if (coastOnly && ev > 0.3) { inp.throttle = 0; inp.brake = 0; b.easeI = 0; }
-    else if ((aFF > 0 && ev > -1) || (followFF > 0 && ev > -0.5) || ev > 0.3) {
-      let aCmd = Math.max(aFF, followFF) + (followFF > 0 ? 3 : P.kB) * ev;
+    else if ((aFF > 0 && ev > -1) || (followFF > 0 && ev > -0.5) || ev > 0.3 || b.emBrk) {
+      let aCmd = b.emBrk ? 99 : Math.max(aFF, followFF) + (followFF > 0 ? 3 : P.kB) * ev;
       // friction circle: never stamp on the brakes while loaded up in a corner (spins the car)
       const lu = Math.min(1, Math.abs(car.aLat) / CFG.perf.latAccel(Math.max(v, 5), car.grip * wxG * wLat, sCl(car)));
       const aMax = bDec(car, v, car.grip * wxG * brkW(v)) * Math.max(0.22, 1 - P.ctlFC * lu * lu) * b.ctlK;
@@ -14771,7 +14821,7 @@ const AI = (() => {
 
   // ---------- racecraft ----------
   function racecraft(b, car, G, A, track, v, idx, startPh, finished, dt) {
-    b.nCons = 0; b.vLim = b.vTop; b.vLimA = 0; b.vLimDs = 1e9; b.free = false; b.lateBrk = 1; b.lateCap = 0; b.atkBoost = 0; b.qPass = null; car.qLane = 0; car.qYieldTo = -1;
+    b.nCons = 0; b.vLim = b.vTop; b.vLimA = 0; b.vLimDs = 1e9; b.emBrk = 0; b.free = false; b.lateBrk = 1; b.lateCap = 0; b.atkBoost = 0; b.qPass = null; car.qLane = 0; car.qYieldTo = -1;
     b.easeA = 0; b.easeV = Infinity;   // (EASE: a slow-down with no hurry, the limit it applies to)
     if (b.rcF >= 2) b.vLim = Math.min(b.vLim, RaceControl.AI_SLOW * track.raceSpeed[idx], (RaceControl.DY_V || 55.6) * 0.95);   // (double yellow: a clear lift on the straights too, under the 200 km/h limit)
     if (b.rcV > 0) b.vLim = Math.min(b.vLim, b.rcV * RaceControl.vscV(G, idx));   // (the VSC)
@@ -14811,7 +14861,11 @@ const AI = (() => {
       // (a car coming up beside on a straight: committed to a pass from behind, out of my lane and closing to overlap
       // within ~2.5 s. Not in corners: holding a lane there for a car still behind made more contacts in the hairpins)
       const comm = onStr && toBrk > 60 && ds < 0 && ds > -45 && add > 1.2 && closing < -0.5 && (ads - LEN) / -closing < 2.5;
-      if (b.nCons < 5 && add > 1.2 && add < 6 && (ads < LEN + 1.5 || (ds < 0 && ds > -30 && -closing * 1.2 > ads - LEN) || comm)) {
+      // (P.consCn: from the braking point on, a car still behind counts only once it is about to overlap - consCn s: the
+      // 1.2 s forecast there held a defender off its own line mid-turn-in for a lunge from 13 m back, the path's kink a
+      // brake spike while turning - the fronts slid, it ran on (user 2026-12-11: "they often lock up and go straight"))
+      const tH = P.consCn && toBrk < 0 ? P.consCn : 1.2;
+      if (b.nCons < 5 && add > 1.2 && add < 6 && (ads < LEN + 1.5 || (ds < 0 && ds > -30 && -closing * tH > ads - LEN) || comm)) {
         const k = b.cons[b.nCons++];
         k.oA = lineOf(o, A);   // (side by side: a car committed to its own line is predicted along that line)
         k.rel = o.d - lineAt(k.oA || A, o.s, b.kw); k.relMe = car.d - lineAt(A, car.s, b.kw); k.dd = dd;
@@ -14874,19 +14928,31 @@ const AI = (() => {
         // (a car turned round / sideways - spun, recovering: > 0.9 rad off the track direction, never a car on its line -
         // reaches further across: its half length x sin, user 2026-10-20: cars clipped a stopped car's tail passing it)
         const oRel = Math.abs(wrapA(o.h - A.th[o.idx >= 0 ? o.idx : 0])), ext = oRel > 0.9 ? Math.abs(Math.sin(oRel)) * (LEN - C.width) / 2 : 0;
-        if (clr < 2.35 + ext) {
+        // (P.clrK: closing fast on a car close ahead, a wider lane counts as mine - in a chicane its line and mine swing together:
+        // a car crawling 3 m off its line on a chicane's exit (a side-by-side fight) was out of my 2.35 m and hit at 60 km/h
+        // more, Montreal's last chicane)
+        if (clr < 2.35 + ext + (P.clrK > 0 && gap < 30 && gap > 1 && !startPh && (car.lap || 0) > 1 && !b.rcS && !(b.rcV > 0) ? P.clrK * Math.max(0, v - o.speed - 5) : 0)) {
           const buf = (startPh ? 2.5 : 1.6) + (1 - b.aggr) * 1.2;
-          const aMe = 0.75 * bDec(car, Math.max(v, 20), car.grip * brkW(v)) * P.brk;
+          let aMe = 0.75 * bDec(car, Math.max(v, 20), car.grip * brkW(v)) * P.brk;
+          // (P.folLat: in a curve, only the grip the curve leaves - the tightest one over the gap to it: a car mid-corner at the
+          // limit can't brake as on a straight. Before (2026-12-11) followers rear-ended a car slow in Kotori's sweeper at
+          // 190 km/h vs 110: the limit had them 30 m back, braking at 0.3-0.5 into the curve)
+          if (P.folLat) { let kM = 0; for (let x = 0; x <= Math.min(gap, 80); x += 10) { const j = ((Math.round((car.s + x) / A.step) % A.N) + A.N) % A.N, kk = A.lk[j] < 0 ? -A.lk[j] : A.lk[j]; if (kk > kM) kM = kk; }
+            const u = Math.min(0.92, v * v * kM / CFG.perf.latAccel(Math.max(v, 20), car.grip || 1)); aMe *= Math.max(0.35, Math.sqrt(1 - u * u)) * P.folLat + (1 - P.folLat); }
           const ao = o.aLong < -1 ? Math.max(aMe, -o.aLong) : aMe;
           // (the SC restart: the field single file in each other's tow at a few m apart reached the first braking zone with
           // no room and ran into each other (6-10 contacts at T1 in some runs): RS_HW s of headway on the same line instead
           // of 0.12, and a car ahead braking at all hands its deceleration on)
-          const gapE = gap - buf - v * (b.rsPh && clr < 1.6 ? RS_HW : 0.12);
+          const gapE = gap - buf - v * (b.rsPh && clr < 1.6 ? RS_HW : P.folHwB > 0.12 && toBrk < 80 && !startPh ? P.folHwB : 0.12);   // (P.folHwB: braking zones / corners)
           const vo = Math.max(0, o.speed + (o.aLong > 0 ? Math.min(o.aLong, 12) * 0.6 : 0));
           let lim = Math.sqrt(Math.max(0, aMe * (vo * vo / ao + 2 * gapE)));
           if (blue && onStr && toBrk >= 150) lim = Math.max(lim, o.speed - 3);
           // only a car that is really braking hands its deceleration on (one merely lifting = follow by coasting)
           if (lim < b.vLim) { b.vLim = lim; b.vLimA = o.aLong < (b.rsPh ? -2.5 : -6) || (o.brake || 0) >= 0.15 ? -o.aLong : 0; b.vLimCar = o; b.vLimAdd = add; b.vLimDs = ds; }
+          // (P.emBrk: about to run into it - in my path, closing, under emBrk s to its tail: full braking (the friction circle's),
+          // no coasting. Following close, a car lifting into a hairpin / braking zone was followed by a coast and a soft brake
+          // and run into at 40-90 km/h more: Montreal's hairpin, Silverstone)
+          if (P.emBrk > 0 && (b.xo || b.adaptive || P.emBrkAll) && !b.rcS && !(b.rcV > 0) && clr < 1.9 + ext && v - o.speed > 2 && (o.aLong < -2 || toBrk < 40 || !onStr) && Math.max(0, gap - 0.5) / (v - o.speed) < P.emBrk) b.emBrk = 1;   // (not closing up in the tow on a straight: the pull-out's business)
         }
       }
     }
@@ -15051,8 +15117,11 @@ const AI = (() => {
       if (b.atk && b.atk !== ah) { b.atk = null; b.atkEnd = 5; }
       // race control (racecontrol.js): no overtaking under yellow flags (a car with a problem may be passed); an attack not
       // yet alongside is called off
-      const rcNo = (b.rcF & 1) && !RaceControl.passOK(G, ah, null, car);   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
-      if (rcNo && b.atk === ah && ahDs > LEN * 0.5) { b.atk = null; b.atkCool = 1; b.atkEnd = 18; }
+      const rcNo = (b.rcF & 1) && (!RaceControl.passOK(G, ah, null, car) || (P.rcAtkEnd && !(ah.offTrack || ah.speed < 8)));   // (P.rcAtkEnd: under the VSC / SC / red flag only a car really in trouble - stopped / spinning / off / crawling - is attacked: race control's 'slow' (a car braking hard for the SC queue) let one be attacked from 60 m at +90 km/h, rc_test)   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
+      // (P.rcAtkEnd: any attack, level or not - back in behind (no passing under the VSC / SC / red flag); before (to 2026-12-12)
+      // only one still a half-length behind ended: an attack level with its car ran on and passed under the SC - more of them
+      // with the closer following / the attack rules of 2026-12-12, rc_test)
+      if (rcNo && b.atk === ah && (ahDs > LEN * 0.5 || P.rcAtkEnd)) { if (ahDs <= LEN * 0.5) b.vLim = Math.min(b.vLim, Math.max(6, ah.speed - 2)); b.atk = null; b.atkCool = 1; b.atkEnd = 18; }
       const lappedAhead = !qm && ah.raceDist != null && myRD > ah.raceDist + L * 0.5;
       // (it owes me the place, Race: car.giveBack - it is letting me by: go for it wherever, no backing out)
       const owed = !!(ah.giveBack && ah.giveBack.kind === 'place' && ah.giveBack.to === car);
@@ -15095,6 +15164,11 @@ const AI = (() => {
         // (a tow lane off my line that the edge cuts ahead - the car ahead is wide in the esses: my own line instead)
         let tuck = qSlow && Math.abs(oRel) >= QY.tuck ? 0 : oRel;
         if (lnChk && Math.abs(tuck) > 1 && laneRoom(A, car.s, tuck, Math.min(lnX, v * 1.5), b.kw) < -P.laneTol) tuck = 0;
+        // (P.tuckStr, races: tucked in only where the tow works - a straight, within its range; elsewhere my own line. Before
+        // (2026-12-11) a car waiting to attack copied the car ahead's offset 40-70 m back through every corner: 1-2 m off its
+        // line, which also turned Extreme's limit envelope off (b.off > 0.6): ~1.3 s a lap lost in a train behind a slower
+        // car at Vortex, and it never got close enough to pull out)
+        if (P.tuckStr && (P.tuckStr > 1 || b.xo || b.adaptive) && rcOn && !qSlow && !(onStr && gap < CFG.slipstream.range && toBrk > P.tuckRel && (Math.abs(tuck) < 0.6 || rampOK(A, car, v, -2 * tuck, 1.5))) && gap > P.tuckNear) tuck = 0;   // (and only while the way back across - twice the move - holds: a flat-out curve before the braking point (Kotori's sweeper) refused the move back, held 3.3 m off into the corner)   // (1: Extreme / Adaptive - the envelope; Hard and below no clear gain)
         if (rcOn && Math.abs(tuck - b.off) > 0.5 && !rampOK(A, car, v, tuck - b.off, 1.5)) tuck = b.off;   // (and no move across a curve at the limit to get there: hold this lane)
         if (b.atkPh === 1) {
           offT = tuck;                                          // tuck into the tow
@@ -15105,7 +15179,7 @@ const AI = (() => {
           // attack's whole dv: before (to 2026-10-11) 'early' pulled out 30-70 m back - often on an exit, slower than the
           // car ahead - with the straight 'long enough' at closing + 9 m/s (Hard): noGain3s / room, 7 % passes)
           const needE = rcOn ? (gap + LEN) * Math.max(v, 20) / Math.max(1, Math.max(0, closing) + lbA.dvR) : need;
-          const early = onStr && toBrk > 60 && gapT < 0.45 + 0.4 * hg && toBrk > needE * (1.35 - 0.45 * hg) && (!rcOn || closing > -0.5);
+          const early = onStr && toBrk > 60 && gapT < (0.45 + 0.4 * hg) * (rcOn ? P.atkEarly : 1) && toBrk > needE * (1.35 - 0.45 * hg) && (!rcOn || closing > -0.5);
           let pull = early || gap < 5 + Math.max(0, closing) * 1.3 || (toBrk < 90 && gap < 30 && (!rcOn || (toBrk > -5 && closing > 2.5 && gap - closing * Math.max(0, toBrk) / Math.max(v, 10) < 2 * LEN))) || (!onStr && gap < 4) || (owed && gap < 12);
           // (races: 'late' - into the braking zone - only short of the braking point, closing, and within two car lengths of
           // it there at that closing: before (to 2026-10-11) it fired on corner exits too (toBrk -120..0 until the next
@@ -15131,7 +15205,7 @@ const AI = (() => {
               if (side && !rampOK(A, car, v, oRel + side * W - b.off, 3.2 + 1.5 * hg)) side = 0;   // (the move out across a curve at the limit)
             }
             if (side && P.mv && !b.mv && rcOn && onStr && toBrk > 120) { mvBegin(b, car, MV.tow, ah, -1, null); b.mvDum = 0; }   // (a tow pass)
-            if (side) { b.atkSide = side; b.atkPh = 2; b.atkMin = ahDs; b.atkT = 0; b.atkPull = early ? 1 : gap < 5 + Math.max(0, closing) * 1.3 ? 2 : toBrk < 90 && gap < 30 ? 3 : !onStr && gap < 4 ? 4 : owed ? 5 : 6; }
+            if (side) { b.atkSide = side; b.atkPh = 2; b.atkMin = ahDs; b.atkT = 0; b.atkSw = 0; b.atkPull = early ? 1 : gap < 5 + Math.max(0, closing) * 1.3 ? 2 : toBrk < 90 && gap < 30 ? 3 : !onStr && gap < 4 ? 4 : owed ? 5 : 6; }
           }
           if (gapT > b.atkGap * 1.6 && !owed) { b.atk = null; b.atkEnd = 8; }
         }
@@ -15161,11 +15235,44 @@ const AI = (() => {
           const across = b.atkSide * ah.speed * Math.sin(wrapA(ah.h - A.th[ah.idx >= 0 ? ah.idx : 0]));
           // (also squeezed: no room left between it and the edge / wall while not yet ahead)
           const sbsP = b.sl && b.sl !== SL.C && b.slP.includes(ah);   // (side by side on committed lines: the lines keep the room - no backing out)
-          if (!owed && !sbsP && ahDs > LEN * 0.3 && ahDs < LEN * 2.2 && ((across > (ah.aiDefending ? 0.5 : 1.5) && Math.abs(ah.d - car.d) < SEP + 0.8) || (room < -0.6 && Math.abs(ah.d - car.d) < SEP + 0.2))) { b.atk = null; b.atkCool = 2 + b.rnd() * 2; offT = tuck; b.atkBoost = 0; b.vLim = Math.min(b.vLim, Math.max(6, ah.speed - 2)); b.atkEnd = across > (ah.aiDefending ? 0.5 : 1.5) && Math.abs(ah.d - car.d) < SEP + 0.8 ? 10 : 11; }
+          // (P.atkHold: before (to 2026-12-11) any drift my way over 1.5 m/s with under SEP + 0.8 m between us - the car ahead
+          // just running its line out to the edge before a corner - backed out and lifted, even alongside: 13 of 40 failed
+          // attacks on a slower player-like car, Hard. Now only a cover move before I am alongside, or a gap that shuts
+          // within ~0.6 s with no room left on my side to move over; my lane (offT) already follows the car ahead)
+          let acr = across > (ah.aiDefending ? 0.5 : 1.5) && Math.abs(ah.d - car.d) < SEP + 0.8;
+          if (acr && P.atkHold === 1) {
+            const fut = Math.abs(ah.d - car.d) - across * 0.6, edgeR = b.atkSide > 0 ? (hw - EDGE) - car.d : car.d + (hw - EDGE);
+            acr = (ah.aiDefending && ahDs > LEN * 0.9) || (fut < SEP - 0.3 && edgeR < SEP - fut + 0.3);
+          } else if (acr && P.atkHold === 2 && closing > 1 && toBrk > 0 && !(b.rcF & 1)) {   // (not under the VSC / SC / red flag)
+            // (2: a race of the two: level with its middle (ahDs LEN x 0.3) at this closing before its drift shuts the gap to a
+            // car's width (SEP - 0.4) -> it is the one to leave room now; keep going. Kotori: nose alongside at +35 km/h 150 m
+            // before the braking point, backed out and braked to tuck in behind as it ran out to its turn-in point)
+            const tL = (ahDs - LEN * 0.3) / closing, tS = Math.max(0, Math.abs(ah.d - car.d) - (SEP - 0.4)) / Math.max(0.1, across);
+            if (tL < tS * P.atkHoldK) acr = false;
+          }
+          // (P.atkSw: still a clear gap behind it - room to cross behind - and the other side open along the lane to the braking
+          // point / ~2.5 s: the other side instead of backing out. Before (to 2026-12-11) 30 of 40 attacks on a slower
+          // player-like car ended this way, Hard: the car ahead only ran its line out to the edge I was on before a corner,
+          // which opened the inside; the attacker lifted, tucked in and waited 2-4 s, and the straight was gone)
+          const W0 = SEP + 0.5 + 0.4 * hg, swTo = () => {
+            if (!P.atkSw || (b.rcF & 1) || owed || qSlow || lapsMe || b.atkPh !== 2 || (b.atkSw || 0) >= P.atkSw || toBrk < 25) return null;
+            if (ahDs < LEN + 2 + Math.max(0, closing) * 1.0) return null;
+            const o2 = -b.atkSide, hwI = hw - EDGE, r2 = o2 > 0 ? hwI - (odp + SEP + 0.3) : (odp - SEP - 0.3) + hwI;
+            if (r2 < 0.3) return null;
+            const off2 = oRel + o2 * W0;
+            if (lnChk && laneRoom(A, car.s, off2, lnX, b.kw) < -P.laneTol) return null;
+            if (!rampOK(A, car, v, off2 - b.off, 3.2 + 1.5 * hg)) return null;
+            b.atkSide = o2; b.atkSw = (b.atkSw || 0) + 1; b.atkMin = ahDs; b.atkT = 0; b.stat.atkSw = (b.stat.atkSw || 0) + 1;
+            return off2;
+          };
+          let sw = null;
+          if (!owed && !sbsP && ahDs > LEN * 0.3 && ahDs < LEN * 2.2 && (acr || (room < -0.6 && Math.abs(ah.d - car.d) < SEP + 0.2)) && (sw = swTo()) != null) offT = sw;
+          else if (!owed && !sbsP && ahDs > LEN * 0.3 && ahDs < LEN * 2.2 && (acr || (room < -0.6 && Math.abs(ah.d - car.d) < SEP + 0.2))) { b.atk = null; b.atkCool = 2 + b.rnd() * 2; offT = tuck; b.atkBoost = 0; b.vLim = Math.min(b.vLim, Math.max(6, ah.speed - 2)); b.atkEnd = acr ? 10 : 11; }
           if (ahDs < (cn.vMin < 28 ? LEN * 0.6 : LEN + 0.8) && Math.abs(ah.d - car.d) > 2.1) b.atkPh = 3;                    // alongside: committed
           // (races, not yet alongside: the edge cuts my lane within ~0.8 s before the braking point - laneRoom - back in)
           const dA = Math.min(toBrk0, v * 0.8), cutAhead = lnChk && !qSlow && dA > 15 && laneRoom(A, car.s, offT, dA, b.kw) < -P.laneTol - 0.4;
-          if (b.atkPh === 2 && !owed && !sbsP && ((toBrk < 0 && ahDs > LEN * Math.max(0.8, b.lateCap ? lbA.reach - 2 : 0) && closing < 3) || room < -0.8 || cutAhead || gapT > b.atkGap * 1.5)) {
+          if (b.atk === ah && b.atkPh === 2 && sw == null && !owed && !sbsP && (room < -0.8 || cutAhead) && !(toBrk < 0) && (sw = swTo()) != null) offT = sw;
+          else if (b.atk === ah && b.atkPh === 2 && !owed && !sbsP && ((toBrk < 0 && ahDs > LEN * Math.max(0.8, b.lateCap ? lbA.reach - 2 : 0) && closing < 3) || room < -0.8 || cutAhead || gapT > b.atkGap * 1.5)) {
             b.atk = null; b.atkCool = 2 + b.rnd() * 2; offT = tuck; b.atkEnd = toBrk < 0 && ahDs > LEN * Math.max(0.8, b.lateCap ? lbA.reach - 2 : 0) && closing < 3 ? 12 : room < -0.8 ? 13 : cutAhead ? 14 : 15;
           }
         }
@@ -15214,17 +15321,25 @@ const AI = (() => {
     // (that approach only: never cleared, the hold pulled the car back to that line before the same corner on every later
     // lap - on the cool-down lap too: Dorado T8 weaved in at the edge and went off)
     if (b.defHold != null && (b.defHold !== ci || finished || (b.rcF & 1))) { b.defHold = null; b.defCovH = false; }
+    // (P.defLatch: the hold ends once, at its braking point - the plan's braking distance flickers 0 / 3 / 6 m under braking,
+    // the path toggled between the held lane and the racing line every few frames: full lock each way, the fronts slid)
+    // From there the car keeps the lane it is in as an offset (P.holdOff keeps it to the apex): swinging back to the racing
+    // line under braking ran Extreme off at Singapore T14
+    if (P.defLatch && b.defHold === ci && !b.defOn && !(toBrk > (b.defCovH ? 0 : 30))) {
+      b.defHold = -1;
+      if (b.w > 0 && !b.sl) { b.off = b.offT = car.d - lineAt(A, car.s, b.kw); b.w = b.wT = 0; offT = b.off; }
+    }
     if (b.defHold === ci && !b.defOn && !b.atk && wT === 0 && (onStr || b.defCovH) && toBrk > (b.defCovH ? 0 : 30)) { b.absSide = 0; b.absD = b.absDT = b.defHoldD; wT = 1; b.wRate = Math.max(b.wRate, 2); if (b.w < 0.95) b.w = 1; }
     if (b.defOn && b.defCov && !b.atk && wT === 0) {
       // (P.cover) to the cover lane, held to the braking point (sbsStep then puts the car on the cover line: its own speed
       // profile - it brakes where that line needs, not earlier); a corner without one: released at the braking point
       if (b.sl === SL.C) offT = 0;
-      else if (toBrk > 0) { b.absSide = 0; b.absDT = b.defD; b.absRate = DEF_RATE; wT = 1; b.wRate = 4; offT = 0; if (toBrk < 120) b.lateBrk = 1 + 0.03 * b.aggr; }
+      else if (toBrk > 0) { b.absSide = 0; b.absDT = b.defD; b.absRate = DEF_RATE; wT = 1; b.wRate = 4; offT = 0; if (toBrk < 120) b.lateBrk = 1 + P.defLate * b.aggr; }
       else { b.defOn = false; b.defCov = false; b.wRate = 1.2 / Math.max(1, Math.abs(b.defD - lineAt(A, car.s, b.kw))); }   // (no cover line here: back to the line gently)
     } else if (b.defOn && !b.atk && wT === 0) {
       // hold the inside through the corner (to the apex): swinging back out under braking overshoots the turn
       // (not in hairpins: a full-lock inside line there just parks the car in front of the pack)
-      if (toBrk > -15 || (P.defApex && cn.vMin > 18 && wrapDS(A, cn.apex - car.s) > 0)) { b.absSide = cn.dir; b.absM = 2.3; wT = 1; b.wRate = 2.4 / Math.max(1, hw); if (toBrk < 120 && toBrk > -15) b.lateBrk = 1 + 0.03 * b.aggr; }
+      if (toBrk > -15 || (P.defApex && cn.vMin > 18 && wrapDS(A, cn.apex - car.s) > 0)) { b.absSide = cn.dir; b.absM = 2.3; wT = 1; b.wRate = 2.4 / Math.max(1, hw); if (toBrk < 120 && toBrk > -15) b.lateBrk = 1 + P.defLate * b.aggr; }
       else b.defOn = false;
     }
 
@@ -15768,7 +15883,7 @@ const AI = (() => {
   // layers - the side line in the core, the brain's own kerb blend outside it - curvatures and flatTable cache), so the
   // whole planner (pathD, speedPlan's curvature + flatTable, steering feed-forward, racecraft's offsets) runs on it as
   // on the racing line: its own speed profile.
-  const SBS = { v: 40, pre: 25, post: 30, link: 60, bl: 100, cz: 100, fol: 30, conv: 0.7, mrg: 0.98, env: 1, band: 0, czN: 80, sep: SEP + 0.6, apx: 3.2, apxR: 40, pin: 0.5, cov: SEP - 0.9, ovS: LEN * 0.9, ovD0: 1.3, ovD1: 7, rel: 0.25, rate: 2.5, tr: 0, cv: 1, cvH: 1, lg: 1 };
+  const SBS = { v: 40, pre: 25, post: 30, link: 60, bl: 100, cz: 100, fol: 30, conv: 0.7, mrg: 0.98, env: 1, band: 0, czN: 80, sep: SEP + 0.6, apx: 3.2, apxR: 40, pin: 0.5, cov: SEP - 0.9, ovS: LEN * 0.9, ovD0: 1.3, ovD1: 7, rel: 0.25, rate: 2.5, tr: 0, cv: 1, cvH: 1, lg: 1, czA: 0.5 };
   const SL = { L2: 1, R2: 2, L3: 3, M3: 4, R3: 5, C: 6 };
   function sbsBuild(A, track) {
     const N = A.N, st = A.step, L = A.L, cs = A.csK;
@@ -15796,7 +15911,7 @@ const AI = (() => {
     const W = [];
     ws.forEach((w, k) => {
       const main = w.cs.reduce((m, c) => (c.vMin < m.vMin ? c : m), w.cs[0]), f = w.cs[0];
-      const len = w.e - w.a, tIn = SBS.pre + 0.5 * fw(f.sB, f.apex);
+      const len = w.e - w.a, tIn = SBS.pre + SBS.czA * fw(f.sB, f.apex);   // (czA: how far towards the apex a pair can still commit)
       // (blend zones end half way to the next complex: the lines are the racing line there, so the left / right
       // assignment - by each complex's direction - never switches between two different lines)
       const p = ws[(k + ws.length - 1) % ws.length], n = ws[(k + 1) % ws.length];
@@ -17050,6 +17165,18 @@ const AI = (() => {
     const O = observe(G);
     if (O) { S.ratio = O.raw || null; S.cover = O.cover; S.tref = O.ref.lap; }
     if (race.phase !== 'racing' || pl.finished) return S;
+    // (a championship, 2026-12-11: one pull for all the cars ahead of the player and one for all behind, from the nearest car's
+    // gap on that side - the pack still closes on the player, the AI keep the season's order among themselves; a pull from
+    // each car's own gap hauled the leaders back hardest and reshuffled the field every race; tools/champ_spread_sim.mjs)
+    if (race.carSpread && !race.carSpread.quick && pl.gapLeader != null) {
+      let ga = Infinity, gb = Infinity;
+      for (const c of G.cars) {
+        if (c === pl || c.finished || c.pitState || c.kinematic || c.gapLeader == null) continue;
+        const g = c.gapLeader - pl.gapLeader;
+        if (g < 0) ga = Math.min(ga, -g); else gb = Math.min(gb, g);
+      }
+      S.side = [ga, gb];
+    } else S.side = null;
     S.target = clamp((O ? playerRatio(O, S.prior) : S.prior) * TYPICAL, S.kFloor, S.kMax);
     S.conf = Math.max(S.conf0, clamp(S.cover / 0.7, 0, 1));
     const tau = (S.tref || 80) / S.k * lerp(0.15, 1, S.conf);
@@ -17074,7 +17201,7 @@ const AI = (() => {
     let rbT = b.rb;
     if (pl.finished || car.finished) rbT = 0;
     else if (race.phase === 'racing' && race.t > 20 && !pl.pitState && !car.pitState && !pl.kinematic && !car.kinematic && pl.gapLeader != null && car.gapLeader != null) {
-      const gap = car.gapLeader - pl.gapLeader, a = gap < 0 ? -gap : gap;         // + = I am behind the player
+      const gap = car.gapLeader - pl.gapLeader, a = S.side ? S.side[gap > 0 ? 1 : 0] : gap < 0 ? -gap : gap;   // + = I am behind the player (S.side: a championship's pull per side)
       rbT = a > RB_G0 ? (gap > 0 ? 1 : -1) * Math.min(RB_MAX, (a - RB_G0) * RB_K) : 0;
     }
     b.rb = approach(b.rb, rbT, RB_RATE * dt);
@@ -17225,6 +17352,8 @@ const AI = (() => {
         const cp = c.tyre && COMPOUNDS[c.tyre.compound];
         if (cp && cp.cliff) x *= 1 + T.w.worn * clamp((c.tyre.wear / cp.cliff - 0.75) / 0.3, 0, 1);
         x *= 1 + T.w.slide * (c.wetSlide || 0);
+        const cs = race.carSpread, wk = T.seasonWK && T.seasonWK[race.difficulty] != null ? T.seasonWK[race.difficulty] : 1;
+        if (T.seasonW && wk > 0 && cs && !cs.quick && c.seasonK && cs.S > 0) x *= lerp(1, lerp(T.seasonW[0], T.seasonW[1], clamp(c.seasonK.D / cs.S, 0, 1)), wk);   // (a championship: the quicker cars less often)
       }
       w[i] = x; sum += x;
     }
@@ -18561,7 +18690,8 @@ const Race = (() => {
     dev: [0.0003, 0.0015],      // development by the last round: per car U(-1, 1) x the season's amount
     aff: [0.0003, 0.0006],      // per round: per car U(-1, 1) x the season's amount (a track that suits the car; at Extreme 0.04 %
                                 // - pole, then lap 1 - decides a race between equal cars)
-    qUp: 0.012, qUpK: [0.5, 0.9],   // a great qualifying day: per car per round qUp, its quali laps x (1 - D x U(qUpK)) - seasonK.q
+    qUp: 0.004, qUpK: [0.5, 0.9],   // a great qualifying day: per car per round qUp, its quali laps x (1 - D x U(qUpK)) - seasonK.q
+                                    // (2026-12-11: 0.012 -> 0.004, ~2 a season: the grid follows the season's order; tools/champ_spread_sim.mjs)
     // per level: x the deficits, the same season shape (the quickest AI car stays at the level's top pace); user 2026-11-05: Q1
     // pole -> last ~1.5-1.9 s Extreme, 1.8-2.3 Hard, 2.2-2.8 Medium, 2.7-3.4 Easy (with each level's own quali noise and mistakes;
     // tools/champ_grid.mjs --qonly)
@@ -18739,7 +18869,7 @@ const Race = (() => {
     // (≈0.3 s of CPU); fall back to the lap estimate if the AI/physics aren't available
     let ref = simQualiLap(G, diff);
     if (!(ref > 20)) ref = race.lapTimeEst * QUALI_K;
-    const times = G.cars.filter(c => c !== P).map(car => ({ car, time: (race.carSpread ? ref * (car.seasonK ? car.seasonK.lap * (car.seasonK.q || 1) : 1) : ref / car.team.perf) * (1 + (rnd() + rnd() - 1) * 0.006) }));   // (carSpread: the car's own pace, its quali day)
+    const times = G.cars.filter(c => c !== P).map(car => ({ car, time: (race.carSpread ? ref * (car.seasonK ? car.seasonK.lap * (car.seasonK.q || 1) : 1) : ref / car.team.perf) * (1 + (rnd() + rnd() - 1) * (race.carSpread ? 0.003 : 0.006)) }));   // (carSpread: the car's own pace, its quali day; half the lap scatter, 2026-12-11)
     // track limits, judged as the player's lap (the level's rules): each AI lap is a solo flying lap, deleted as often as
     // the AI's real solo push laps are at this difficulty and level (OS_DEL) -> NO TIME, the back of the grid (own stream)
     const dr = U.rng((race.seed ^ 0x3c6ef372) >>> 0), pd = race.pen && OS_DEL[race.difficulty] ? OS_DEL[race.difficulty][race.penaltyLevel] || 0 : 0;
@@ -22256,6 +22386,10 @@ const Quali = (() => {
   const LANE_PAD = 12;                                    // s: a pit-lane queue (cars released together): a car with no time waits no longer for spacing that late
   const PREP = 500;                                       // m (at least) before the line: an out / cool lap is at full pace from the last corner
   const H = 1 / 30, BLEND = 150;                          // lap model step (s); m to blend onto the racing line
+  // (NOISE_S: a car in the season's pecking order, race.js carSpread - a championship / a quick race in order - laps with half
+  // the scatter, so the grid follows the order rather than the day's luck; its best lap of a run came out ~0.05 % slower, NOISE_SK
+  // puts that back - the AI's quali pace vs the player unchanged; tools/champ_spread_sim.mjs --fitq --qtimes, 2026-12-11)
+  const NOISE_S = 0.5, NOISE_SK = 0.9995;
   const NOISE = 0.0025, DEL = { easy: 0.04, medium: 0.025, adaptive: 0.025, hard: 0.015, extreme: 0.005 };   // model: lap spread, deleted laps
   // lap model calibration against physical AI laps (tools/quali_cal.mjs): push lap x k per difficulty, (ref pace / pace)^e;
   // out / cool / in laps: x out, cool of the push lap
@@ -22426,8 +22560,9 @@ const Quali = (() => {
   }
   function paceOf(G, car) {
     const b = G.brains && G.brains.get ? G.brains.get(car) : null;
-    return b && b.pace > 0 ? b.pace : brainPace(DIFFICULTY[G.race.difficulty] || DIFFICULTY.medium, car);
+    return b && b.qLap > 0 ? b.qPace : b && b.pace > 0 ? b.pace : brainPace(DIFFICULTY[G.race.difficulty] || DIFFICULTY.medium, car);   // (qPace: an adaptive car's band-free pace, ai.js)
   }
+  const qLapOf = (G, car) => { const b = G.brains && G.brains.get ? G.brains.get(car) : null; return b && b.qLap > 0 ? b.qLap : 1; };   // (an adaptive car's band in a championship, ai.js create)
   // expected push lap (s, no noise) of `car` on compound c at track wetness w
   function expLap(G, qs, car, c, w) {
     // (a car in the pecking order at Easy / Medium / Hard, race.js carSpread: its brain's pace without the season's factor, x the
@@ -22435,7 +22570,8 @@ const Quali = (() => {
     const d = DIFFICULTY[G.race.difficulty] || {}, sk = car && car.seasonK && car.seasonK.pace > 0 && car.seasonK.lap > 0 && !d.allOut && !d.adaptive ? car.seasonK : null;
     return qs.ref.lap * Math.pow(qs.ref.pace / (sk ? paceOf(G, car) / sk.pace : paceOf(G, car)), CAL.e) * (sk ? sk.lap : 1) * (CAL.k[G.race.difficulty] || 1) * (CAL.s[G.race.difficulty] || 1) * lapF(c || 'S', w) / lapF('S', 0) * (1 + CAL.wet * Math.min(1, (w || 0) / 0.5))
       * (car && car.carK ? car.carK.lap : 1)   // (a championship at Extreme: the car's own pace, race.js carSpread; the other levels: in the brain's pace)
-      * (car && car.seasonK && car.seasonK.q > 0 ? car.seasonK.q : 1);   // (race.js carSpread: a rare great qualifying day, lap-model laps)
+      * (car && car.seasonK && car.seasonK.q > 0 ? car.seasonK.q : 1)   // (race.js carSpread: a rare great qualifying day, lap-model laps)
+      * qLapOf(G, car);   // (Adaptive in a championship: the car's band, as in its race)
   }
   const qWear = (G, race) => (race.wearScale > 0 ? race.wearScale / (Math.max(race.laps || 0, Q_REF) * G.track.length) : 0);
   // lap-time factor of the tyre's wear over the coming lap (grip^-0.45 as Weather's lap factors; nominal usage)
@@ -22450,7 +22586,7 @@ const Quali = (() => {
   function sampleLap(G, qs, car) {
     const q = car.q, race = G.race, diff = DIFFICULTY[race.difficulty] || DIFFICULTY.medium;
     const a = rnd(qs, q), b = rnd(qs, q), m = rnd(qs, q), mc = rnd(qs, q), tr = rnd(qs, q), tc = rnd(qs, q), dl = rnd(qs, q), da = rnd(qs, q);
-    let T = expLap(G, qs, car, car.tyre.compound, wetNow(qs)) * wearF(G, car) * (1 + NOISE * Math.sqrt(-2 * Math.log(Math.max(1e-9, a))) * Math.cos(6.2831853 * b));
+    let T = expLap(G, qs, car, car.tyre.compound, wetNow(qs)) * wearF(G, car) * (car.seasonK ? NOISE_SK : 1) * (1 + NOISE * (car.seasonK ? NOISE_S : 1) * Math.sqrt(-2 * Math.log(Math.max(1e-9, a))) * Math.cos(6.2831853 * b));
     // (a car in the pecking order, race.js carSpread: its own mistake rate car.drvK.mist, as live - Extreme's 0 read as 0.008, a 12 %
     // chance a push lap, made Q1-Q3 at Extreme a lottery, 2026-11-05; otherwise the level's as before)
     const mk = car.drvK && car.drvK.mist != null ? car.drvK.mist : diff.mistake || 0.008;
