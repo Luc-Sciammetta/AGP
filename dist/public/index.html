@@ -1271,7 +1271,7 @@ html.agp-touch .agp-hud.is-qs .agp-wx { top: 15.2em; }
 
 .agp-rs-row.agp-pre { grid-template-columns: 3em .32em minmax(10em, 1.6fr) minmax(8em, 1.2fr) 8em 6em; }
 .agp-rs-row.agp-pre .agp-ring { font-size: .85em; }
-/* pre-race entry list / grid, 11+ cars: two columns (menu.js preRace, placed by grid-row / grid-column), fitted to the box (fitBox) */
+/* pre-race entry list / grid, 11+ cars: two columns (menu.js preRace, placed by grid-row / grid-column); it scrolls under the pinned tabs */
 .agp-rs-table.is-2col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.4em; align-content: start; }
 .agp-rs-table.is-2col > .agp-pre-tabs { grid-column: 1 / -1; grid-row: 1; }
 .agp-rs-table.is-2col > .agp-rs-row.agp-pre { grid-template-columns: 2.4em .32em minmax(7em, 1.5fr) minmax(5em, 1fr) 3em 2.6em; column-gap: .7em; padding-right: .7em; }
@@ -2143,6 +2143,8 @@ html.agp-touch .agp-stp-cards { grid-template-columns: repeat(auto-fill, minmax(
    plans as results-style rows (stint bar over the race laps, stops, pit laps, time, gap); the selected plan's editor below in
    the car-setup panel's style */
 .agp-pre-tabs { display: flex; align-items: center; gap: 1em; margin-bottom: .55em; }
+/* pinned: the ENTRY LIST / STRATEGY tabs stay at the top while the list / strategy scrolls under them (user 2026-12-11) */
+.agp-rs-table > .agp-pre-tabs { position: sticky; top: 0; z-index: 2; margin-bottom: 0; padding-bottom: .55em; background: rgb(7, 8, 12); }
 .agp-pre-tabs .agp-ps-tabs i { font-size: .78em; padding: .6em 1em .55em; }
 .agp-pre-plan { font: 700 .72em/1 var(--agp-fd); font-style: normal; letter-spacing: .14em; color: #cfd5df; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .agp-pre-tabs > span { margin-left: auto; display: flex; align-items: center; gap: .4em; font: 700 .66em/1 var(--agp-fd); letter-spacing: .16em; color: var(--agp-dim); white-space: nowrap; }
@@ -79217,7 +79219,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-11 19:02';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-11 19:24';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -108379,24 +108381,11 @@ const Menu = (() => {
   // big fields (11+ rows): the table's text a little larger than the 10-car layout, and the list scrolls instead of
   // shrinking (CSS .is-big: thin visible scrollbar; .has-more: bottom fade while there is more below)
   function dense(el, n) {
-    el.classList.remove('is-2col'); el.style.fontSize = '';   // (the pre-race screen's two columns / fitted size: fitBox)
+    el.classList.remove('is-2col');   // (the pre-race screen's two columns)
     el.classList.toggle('is-big', n > 10);
     watchMore(el);
     el.scrollTop = 0;
     requestAnimationFrame(() => el._more && el._more());
-  }
-  // the pre-race lists (entry list / grid, STRATEGY) fit their box without scrolling (user 2026-12-11): the text a step
-  // smaller at a time, down to MIN of its size, until nothing is hidden below (a list that can't fit even then: its full
-  // size, it scrolls as before)
-  function fitBox(el, min = 0.6) {
-    if (!el) return;
-    el.style.fontSize = '';
-    if (!el.clientHeight) return;
-    const base = parseFloat(getComputedStyle(el).fontSize) || 16;
-    for (let f = 1; el.scrollHeight > el.clientHeight + 1 && f > min + 1e-6;) { f = Math.max(min, f - 0.03); el.style.fontSize = (base * f).toFixed(2) + 'px'; }
-    if (el.scrollHeight > el.clientHeight + 1) el.style.fontSize = '';   // (no room even at MIN - a phone: full size, it scrolls)
-    el.scrollTop = 0;
-    if (el._more) el._more();
   }
   // scroll affordance: .has-more on a scroll box while content is hidden below (and on `panel`, e.g. a title hint)
   function watchMore(el, panel) {
@@ -111111,8 +111100,8 @@ const Menu = (() => {
       E.rsSub.textContent = bits.concat(['YOU RUN ' + (myIdx + 1) + ' OF ' + rows.length]).filter(Boolean).join('  ·  ');
       E.rsMe.innerHTML = ran.length ? `<span>TIME TO BEAT</span><b>${fmtT(ran[0].time)}</b>` : '<span>FIRST ON TRACK</span><b>\u2014</b>';
     }
-    // a field of 11+ cars: the list in two columns (1..half | half+1..n, each with its column heads), so it fits without
-    // scrolling (fitBox); the rows keep their order in the page, the grid places them (--r0: the first row, below the tabs)
+    // a field of 11+ cars: the list in two columns (1..half | half+1..n, each with its column heads); the content scrolls
+    // under the pinned ENTRY LIST / STRATEGY tabs (CSS position: sticky, user 2026-12-11); the rows keep their order in the page, the grid places them (--r0: the first row, below the tabs)
     const twoCol = !qpre && !(kind === 'grid' && qt && race.qs) && rows.length > 10, half = Math.ceil(rows.length / 2);
     const at = (i, hdr) => !twoCol ? '' : hdr ? `grid-column:${i + 1};grid-row:var(--r0);` : `grid-column:${i < half ? 1 : 2};grid-row:calc(var(--r0) + ${(i < half ? i : i - half) + 1});`;
     const entryHTML = qpre ? qualiPreHTML(rows, qt, me) : kind === 'grid' && qt && race.qs ? qGridHTML(race, qt, me) : `<div class="agp-rs-row agp-rs-hd agp-pre" style="${at(0, true)}">${hd}</div>` + (twoCol ? `<div class="agp-rs-row agp-rs-hd agp-pre" style="${at(1, true)}">${hd}</div>` : '') + rows.map((r, i) => {
@@ -111183,8 +111172,8 @@ const Menu = (() => {
       E.rsTable.classList.toggle('is-strat', v === 'strat');
       E.rsTable.classList.toggle('is-2col', v === 'entry' && twoCol);
       E.rsTable.style.setProperty('--r0', tabs ? 2 : 1);
-      fitBox(E.rsTable);
-      if (v === 'strat' && !first && E.rsTable.scrollHeight > E.rsTable.clientHeight + 1) E.rsTable.scrollTop = sc;
+      E.rsTable.scrollTop = v === 'strat' && !first ? sc : 0;   // (a switched view opens at its top; the entry list then centres your row)
+      if (E.rsTable._more) E.rsTable._more();
     };
     const setView = v => { if (!SP || STR.view === v) return; STR.view = v; renderTable(true); paint(); sfx('change'); if (v === 'entry') centreRow(E.rsTable, E.rsTable.querySelector(':scope > .agp-rs-row.is-me')); };
     preStrat = SP ? { toggle: () => setView(STR.view === 'strat' ? 'entry' : 'strat') } : null;
@@ -111243,7 +111232,6 @@ const Menu = (() => {
     items.forEach((it, i) => { if (it.type === 'tyre') { it.el.addEventListener('pointerenter', () => { if (screen === 'pre') setFocus('pre', i, false); }); } else wire('pre', it, i); });
     paint();
     show('pre', 'results');
-    fitBox(E.rsTable);   // (now it has its size)
     if (backOn) E.rsBack.classList.add('on');
     setFocus('pre', f0, false);
     // (now shown) the list opens on your row: the entry list / running order / qualifying result (see centreRow)
@@ -111251,7 +111239,6 @@ const Menu = (() => {
     atMe(); requestAnimationFrame(atMe);
   }
   let preBackFn = null;   // pre-race BACK (Esc): the open entry list / grid screen's way out, null once left
-  addEventListener('resize', () => { if (screen === 'pre' && E && E.rsTable) fitBox(E.rsTable); });   // (the pre-race lists stay fitted)
   let preStrat = null;    // the pre-race screen's ENTRY LIST / STRATEGY switch (the tower key), null without the STRATEGY view
 
   // ---------- time trial garage (car parked in its box): session laps by run + next tyres / wings ----------
@@ -118828,6 +118815,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-11 19:02 -->
+<!-- Apex GP build 2026-12-11 19:24 -->
 </body>
 </html>
