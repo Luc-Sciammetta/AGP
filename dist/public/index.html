@@ -79502,7 +79502,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-13 10:31';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-13 10:50';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -112691,6 +112691,13 @@ const Menu = (() => {
   function stSet(v) { ST.view = v; sfx('move'); stPaint(true); }
   // (dev tools, Tab+C + a circuit card, user 2026-10-28) forget circuit id's best lap, best sectors and top speed: the profile
   // the STATS page shows, else the current driver -> { ok, who, track } (null: no stats)
+  // the stats screen's circuit name: a layout of a circuit listed here reads '<short> \u2013 <layout>' (user 2026-12-13: "Gulf
+  // Mirage \u2013 GT" for the Mirage layouts); every other track (and the GP layout) its full name
+  const ST_SHORT = { mirage: 'Gulf Mirage' };
+  function stName(id) {
+    const d = (typeof TRACK_DATA !== 'undefined' && TRACK_DATA[id]) || {};
+    return d.layoutOf && ST_SHORT[d.layoutOf] && d.layoutName ? ST_SHORT[d.layoutOf] + ' \u2013 ' + d.layoutName : trackInfo(id).name;
+  }
   function statsClear(id) {
     const T = STS();
     if (!T || !T.clearTrack) return null;
@@ -112762,7 +112769,7 @@ const Menu = (() => {
       ['RACECRAFT', [['Overtakes made', stN(c.passes)], ['Times overtaken', stN(c.passed)], ['Avg positions gained', gain == null ? '\u2014' : (gain > 0 ? '+' : '') + gain.toFixed(1)],
         ['Biggest comeback', c.bestGain > 0 ? '+' + c.bestGain + ' PLACES' : '\u2014'], ['Laps led', stN(c.lapsLed)], ['Hat-tricks', stN(c.hat), 'Pole, win and fastest lap'], ['Grand chelems', stN(c.chelem), 'Hat-trick, leading every lap'],
         ['Clean races', stN(c.clean), 'No penalty, warning or contact']]],
-      ['MILEAGE', [['Laps driven', stN(c.laps)], ['Distance', stKm(c.dist) + ' KM'], ['Time on track', stDur(c.time)], ['Top speed', stKmh(c.top), c.topTrack ? trackInfo(c.topTrack).name : ''],
+      ['MILEAGE', [['Laps driven', stN(c.laps)], ['Distance', stKm(c.dist) + ' KM'], ['Time on track', stDur(c.time)], ['Top speed', stKmh(c.top), c.topTrack ? stName(c.topTrack) : ''],
         ['Time-trial laps', stN(c.ttLaps)], ['Personal bests set', stN(c.pbs), 'A circuit\u2019s best lap beaten']]],
       ['PIT LANE & RULES', [['Pit stops', stN(c.pits)], ['Fastest pit stop', stSec(c.bestStop), 'Standing in the box'], ['Fastest pit lane', stSec(c.bestLane), 'Entry to exit'],
         ['Penalties', stN(c.pens), c.penSec ? '+' + Math.round(c.penSec) + ' S IN TOTAL' : ''], ['Track-limit warnings', stN(c.tl)], ['Laps deleted', stN(c.del)], ['Contacts', stN(c.contacts)]]],
@@ -112786,12 +112793,12 @@ const Menu = (() => {
         `<span>${esc(ST_MODE[b.mode] || String(b.mode || '').toUpperCase())} · ${esc(stDate(b.date))}</span>` +
         `<span>${esc((ST_COND[b.cond] || String(b.cond || '').toUpperCase()) + ' · ' + String(b.tod || '').toUpperCase())}${b.cmp && TYRES[b.cmp] ? ` · <i class="agp-stp-tyre" style="--tc:${compColor(b.cmp)}">${b.cmp}</i>` : ''}</span></div></div>`
         : '<div class="agp-stp-best is-none"><em>BEST LAP</em><b>NO VALID LAP YET</b></div>';
-      return `<article class="agp-stp-card" data-id="${esc(id)}"><header><b>${esc(ti.name.toUpperCase())}</b><span>${esc(U.trackCountry(ti.country).toUpperCase())}</span></header>${bl}` +
+      return `<article class="agp-stp-card" data-id="${esc(id)}"><header><b>${esc(stName(id).toUpperCase())}</b><span>${esc(U.trackCountry(ti.country).toUpperCase())}</span></header>${bl}` +
         `<div class="agp-stp-secs">${sec}<div class="is-theo"><em>THEORETICAL</em><b>${isNum(th) ? fmtT(th, 3) : '\u2014'}</b></div><div class="is-top"><em>TOP SPEED</em><b>${t.top > 0 ? Math.round(U.spd(t.top)) : '\u2014'}<small>${t.top > 0 ? ' ' + U.spdUnit() : ''}</small></b></div></div>` +
         `<footer>${[[t.laps, 'LAP'], [t.races, 'RACE'], [t.wins, 'WIN'], [t.poles, 'POLE']].map(([n, w], i) => `<span><b>${stN(n)}</b> ${w}${n === 1 ? '' : 'S'}</span>` + (i ? '' : `<span><b>${stKm(t.dist)}</b> KM</span>`)).join('')}<span>BEST <b>${stP(t.bestFin)}</b></span></footer></article>`;
     };
     return (done.length ? `<div class="agp-stp-cards">${done.map(card).join('')}</div>` : '<div class="agp-stp-hint">NO CIRCUIT RECORDS YET: A LAP ON ANY CIRCUIT STARTS ITS CARD.</div>') +
-      (todo.length ? `<div class="agp-stp-todo"><div class="agp-mn-ptitle">NOT DRIVEN YET <span>${todo.length}</span></div><div>${todo.map(id => `<span>${esc(trackInfo(id).name.toUpperCase())}</span>`).join('')}</div></div>` : '');
+      (todo.length ? `<div class="agp-stp-todo"><div class="agp-mn-ptitle">NOT DRIVEN YET <span>${todo.length}</span></div><div>${todo.map(id => `<span>${esc(stName(id).toUpperCase())}</span>`).join('')}</div></div>` : '');
   }
   // ==================== end STATS page ====================
   // ==================== HONK page (home > HONK; honk.js paints the body and handles its keys) ====================
@@ -119311,6 +119318,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-13 10:31 -->
+<!-- Apex GP build 2026-12-13 10:50 -->
 </body>
 </html>
