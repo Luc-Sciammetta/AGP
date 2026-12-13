@@ -22574,10 +22574,10 @@ const Quali = (() => {
   const LAP_COMP = 0.02;
   const OFF_FLY = 5;                                      // s off the car's pace, projected over the lap: no flying lap for impeding (a cool-down: nobody impedes it)
   // held up (the flying lap's loss counts only then, held()): right behind (<= IMP_HM m or IMP_HT s), the car ahead not pulling
-  // away (> IMP_PULL m/s), that car with more than IMP_ROOM m left between it and the edge / wall on the side away from the
+  // away (> IMP_PULL m/s, unless within IMP_PULL_M m), that car with more than IMP_ROOM m left between it and the edge / wall on the side away from the
   // flying car, and slow: below IMP_SLOW of the reference speed (raceSpeed) there - IMP_CV in a corner (|curvature| > IMP_CK:
   // no passing there; a car taking it at a real pace is no block, crawling is). A car at racing speed in front is traffic
-  const IMP_HM = 30, IMP_HT = 0.6, IMP_PULL = 2, IMP_ROOM = 0.6, IMP_CK = 1 / 250, IMP_CV = 0.8, IMP_SLOW = 0.9, IMP_LANE = 2.3;
+  const IMP_HM = 30, IMP_HT = 0.6, IMP_PULL = 2, IMP_ROOM = 0.6, IMP_CK = 1 / 250, IMP_CV = 0.8, IMP_SLOW = 0.9, IMP_LANE = 2.3, IMP_PULL_M = 12;
 
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
   const emit = (G, ev) => { (G.events || (G.events = [])).push(ev); return ev; };
@@ -23559,16 +23559,26 @@ const Quali = (() => {
   const FLY = [];   // (impeding: per car, on a flying lap - qPush and on its pace)
   const exempt = (T, Y, fy) => !!(fy || Y.ghosted || Y.inPitLane || Y.kinematic || (Y._race && Y._race.pit) || Y.offTrack || Y.dnf || !away(Y) || (T.inPitArea && T.inPitArea(Y.s, Y.d)) || lostCtl(T, Y));
   // qs.see[Y * n + X]: s that X, on a flying lap, has been within IMP_SEE s behind Y. Encounter (X.q.enc): Y ahead within
-  // IMP_NEAR m on X's line (offsets from the racing line within IMP_DD); X loses dt (1 - v / vExp) while slower than 0.97 vExp (vExp = X's own pace
+  // IMP_NEAR m in X's way (inPath: offsets from the racing line within IMP_DD, or Y on the racing line); X loses dt (1 - v / vExp) while slower than 0.97 vExp (vExp = X's own pace
   // x raceSpeed); over on a pass, a gap > IMP_FAR m or after IMP_T s. Incident: lost >= the level's, X's lap still valid,
   // Y had X in sight >= IMP_SEE_T s; the same Y again on X's lap only >= half a lap after (q.imps). A flying lap: qPush and
-  // within OFF_FLY s of the car's pace (offPace: a cool-down / a lap already ruined can't be impeded)
+  // within OFF_FLY s of the car's pace (offPace: a cool-down / a lap already ruined can't be impeded) when the encounter began
+  // (e.fly: the loss behind Y doesn't end it; user 2026-12-13: big hold-ups went unpunished)
   const offL = (T, c) => (c.d || 0) - T.raceLine[c.idx >= 0 ? c.idx : T.idxAt(c.s)];   // (lateral offset from the racing line)
+  // Y in X's way: on X's line, or on the racing line X has had to leave to get round it (a car swerving behind a slow car
+  // is still held up by it: its own offset is no reason to stop counting)
+  const inPath = (T, X, Y) => { const oy = offL(T, Y); return Math.abs(oy - offL(T, X)) < IMP_DD || Math.abs(oy) < IMP_DD; };
   function impeding(G, race, qs, dt) {
     const T = G.track, cars = G.cars, n = cars.length, see = qs.see, lvl = race.penalties ? IMP[race.penaltyLevel] : null;
     if (!see || see.length !== n * n) return;
     FLY.length = n;
-    for (let x = 0; x < n; x++) cars[x].qFly = FLY[x] = !!(cars[x].qPush && cars[x].q && offPace(G, qs, cars[x]) <= OFF_FLY);   // (qFly: ai.js yields to these)
+    for (let x = 0; x < n; x++) {
+      const X = cars[x], q = X.q;
+      X.qFly = FLY[x] = !!(X.qPush && q && offPace(G, qs, X) <= OFF_FLY);   // (qFly: ai.js yields to these)
+      // a lap the hold-up itself is ruining stays a flying lap for this encounter (it was one when the encounter began:
+      // e.fly) - else the time lost behind the car ahead would end the judgment before it reached the level's loss
+      if (!FLY[x] && q && q.enc && q.enc.fly && q.valid && q.st === 'push') FLY[x] = true;
+    }
     for (let y = 0; y < n; y++) {
       const Y = cars[y];
       for (let x = 0; x < n; x++) {
@@ -23586,12 +23596,12 @@ const Quali = (() => {
       if (e) { const Y = cars[e.y], ds = T.deltaS(X.s, Y.s); if (ds <= 0 || ds > IMP_FAR || qs.clock - e.t0 > IMP_T) e = q.enc = null; }
       if (!e) {
         let by = -1, bd = IMP_NEAR;
-        for (let y = 0; y < n; y++) { const Y = cars[y]; if (y === x || exempt(T, Y, FLY[y])) continue; const ds = T.deltaS(X.s, Y.s); if (ds > 0 && ds < bd && Math.abs(offL(T, Y) - offL(T, X)) < IMP_DD) { bd = ds; by = y; } }
+        for (let y = 0; y < n; y++) { const Y = cars[y]; if (y === x || exempt(T, Y, FLY[y])) continue; const ds = T.deltaS(X.s, Y.s); if (ds > 0 && ds < bd && inPath(T, X, Y)) { bd = ds; by = y; } }
         if (by < 0) continue;
-        e = q.enc = { y: by, lost: 0, t0: qs.clock, done: false };
+        e = q.enc = { y: by, lost: 0, t0: qs.clock, done: false, fly: X.qFly };
       }
       const Y = cars[e.y];
-      if (e.done || exempt(T, Y, FLY[e.y]) || Math.abs(offL(T, Y) - offL(T, X)) >= IMP_DD || !held(T, X, Y)) continue;
+      if (e.done || exempt(T, Y, FLY[e.y]) || !inPath(T, X, Y) || !held(T, X, Y)) continue;
       const vExp = q.kE * vAt(T, X.s), v = X.speed || 0;
       if (vExp > 5 && v < 0.97 * vExp) e.lost += dt * (1 - v / vExp);
       if (lvl && e.lost >= lvl.lost && q.valid && see[e.y * n + x] >= IMP_SEE_T) {
@@ -23604,16 +23614,16 @@ const Quali = (() => {
   }
   // X held up by Y right now (see IMP_HM ..): not when X hangs back or Y pulls away, X is off the circuit (a pit exit road), Y
   // is as far off X's line as the edge / walls let it go (narrow street circuits) or holds the side lane it took to yield
-  // (car.qLane, within IMP_LANE m of the edge), or Y is at a real pace there
+  // (car.qLane, within IMP_LANE m of the edge, and clear of X sideways), or Y is at a real pace there
   function held(T, X, Y) {
     const vx = X.speed || 0, vy = Y.speed || 0, ds = T.deltaS(X.s, Y.s);
-    if (ds > Math.max(IMP_HM, IMP_HT * vx) || vy > vx + IMP_PULL) return false;
+    if (ds > Math.max(IMP_HM, IMP_HT * vx) || (vy > vx + IMP_PULL && ds > IMP_PULL_M)) return false;   // (right on its gearbox: held, whatever the two speeds this instant)
     const ix = X.idx >= 0 ? X.idx : T.idxAt(X.s), iy = Y.idx >= 0 ? Y.idx : T.idxAt(Y.s);
     if (Math.abs(X.d || 0) > T.halfW[ix] + 1.5 || (T.inPitArea && T.inPitArea(X.s, X.d))) return false;
     const sd = (Y.d || 0) >= (X.d || 0) ? 1 : -1, wall = sd > 0 ? T.wallR[iy] : -T.wallL[iy];
     const edge = Math.min(T.halfW[iy] + 0.5, wall > 0 ? wall - 0.3 : 99);
     if (edge - sd * (Y.d || 0) - CFG.car.width / 2 < IMP_ROOM) return false;
-    if (Y.qLane && (Y.d || 0) * Y.qLane > T.halfW[iy] - IMP_LANE) return false;   // (an AI car in the side lane it took for a car on a flying lap, ai.js qYield: what it was asked to do)
+    if (Y.qLane && (Y.d || 0) * Y.qLane > T.halfW[iy] - IMP_LANE && Math.abs((Y.d || 0) - (X.d || 0)) > CFG.car.width + 0.3) return false;   // (an AI car in the side lane it took for a car on a flying lap, ai.js qYield: what it was asked to do)
     return vy < (Math.abs(T.curv[iy]) > IMP_CK ? IMP_CV : IMP_SLOW) * T.raceSpeed[iy];
   }
   function incident(G, qs, Y, X, lost, lvl) {
