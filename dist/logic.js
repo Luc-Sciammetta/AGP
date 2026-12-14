@@ -14261,6 +14261,10 @@ const AI = (() => {
     T._xlwVer = XL_VER; T._xlw = tab;
     return tab;
   }
+  // hand fixes on top of a baked table (survive a re-bake): { trackId: { corner index: { e | x | b } } }
+  // jeddah T4 (apex 775 m): the baked exit 1.079 ran every Extreme car 1.2-1.6 m past the white line - a deleted lap in
+  // qualifying for 5-7 of 20 in Q1 (user 2026-12-14). 1.03 still did; 1.0: none, and no slower (running wide cost time)
+  const XL_FIX = { jeddah: { 2: { x: 1 } } };
   // the model's table for a track (cached on it; null without a model or on any failure)
   function xlAuto(T) {
     if (!T) return null;
@@ -14274,7 +14278,7 @@ const AI = (() => {
       if (cs.length) {
         const cl = (v, a, b) => Math.min(b, Math.max(a, v));
         let P = null;
-        if (kt && kt.a.length === cs.length && cs.every((C, i) => Math.abs(C.apex - kt.a[i]) < 3)) P = cs.map((C, i) => ({ e: kt.f[3 * i], x: kt.f[3 * i + 1], b: kt.f[3 * i + 2] }));
+        if (kt && kt.a.length === cs.length && cs.every((C, i) => Math.abs(C.apex - kt.a[i]) < 3)) P = cs.map((C, i) => Object.assign({ e: kt.f[3 * i], x: kt.f[3 * i + 1], b: kt.f[3 * i + 2] }, (XL_FIX[T.id] || {})[i]));
         else if (XL_NET) P = xlFeats(T, A, cs, XL_NET.feats).map(x => { const p = xlNet(XL_NET.net, x); return { e: cl(p[0], 0.85, 1.25), x: cl(p[1], 0.85, 1.25), b: cl(p[2], 0.8, 1.35) }; });
         if (P && P.every(p => Number.isFinite(p.e) && Number.isFinite(p.x) && Number.isFinite(p.b))) tab = xlTable(T, cs, P);
       }
