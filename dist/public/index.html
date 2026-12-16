@@ -79516,7 +79516,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-15 09:43';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-15 20:02';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -115262,11 +115262,14 @@ const Input = (() => {
       const dz = 0.08;
       ax = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.4);
       const rt = b(7), lt = b(6);
-      if (Math.abs(ax) > 0.01 || rt > 0.02 || lt > 0.02) out.usingPad = true;
+      // a pad takes over only on a real input: a resting stick's drift (or a trigger's) flipped the steering between the keys
+      // and the drift every few frames - keyboard steering jittered and seemed dead with a controller connected (user 2026-12-15)
+      const PAD_ON = 0.05;   // (after the dead zone + curve: ~0.19 of the stick's travel)
+      if (Math.abs(ax) > PAD_ON || rt > 0.1 || lt > 0.1) out.usingPad = true;
       if (out.usingPad) {
         if (rt > 0.02 || !kUp) thr = Math.max(rt, kUp ? kbThr : 0);
         if (lt > 0.02 || !kDown) brk = Math.max(lt, kDown ? kbBrk : 0);
-        if (Math.abs(ax) > 0.01) steer = ax; else if (target === 0) steer = 0;
+        if (Math.abs(ax) > 0.01 && (target === 0 || Math.abs(ax) > PAD_ON)) steer = ax; else if (target === 0) steer = 0;   // (a held steer key beats a small stick reading)
       }
       if (b(2) > 0.5 || b(5) > 0.5) boost = true;
       const rOpen = typeof EngineerUI !== 'undefined' && EngineerUI.radioOpen && EngineerUI.radioOpen();   // (the RADIO list takes A + the D-pad while open)
@@ -119332,6 +119335,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-15 09:43 -->
+<!-- Apex GP build 2026-12-15 20:02 -->
 </body>
 </html>
