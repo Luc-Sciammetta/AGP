@@ -7080,7 +7080,7 @@ const Physics = (() => {
   const clamp = U.clamp, smooth = U.smooth;
   const _p = { s: 0, d: 0, idx: 0 }, _p2 = { s: 0, d: 0, idx: 0 }, _cor = { min: 0, max: 0, pit: false };
   // keyboard assist (world.assists.kb = 'off' | 'normal' | 'strong'; only for keyboard-driven input, input.kb = true;
-  // AI / gamepad input never sets it). slip = front slip target (× peak) while a steer key is held; unwind = less front
+  // AI input never sets it). slip = front slip target (× peak) while a steer key is held; unwind = less front
   // slip while the rear is past its peak; brkLat = share of each axle's lateral demand ABS keeps free while braking +
   // turning; thrLat = TC ramps a floored throttle in while the tyres are loaded sideways (lap-time neutral, calmer exits)
   const KB_ASSIST = {

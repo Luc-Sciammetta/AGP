@@ -62373,7 +62373,7 @@ const Physics = (() => {
   const clamp = U.clamp, smooth = U.smooth;
   const _p = { s: 0, d: 0, idx: 0 }, _p2 = { s: 0, d: 0, idx: 0 }, _cor = { min: 0, max: 0, pit: false };
   // keyboard assist (world.assists.kb = 'off' | 'normal' | 'strong'; only for keyboard-driven input, input.kb = true;
-  // AI / gamepad input never sets it). slip = front slip target (× peak) while a steer key is held; unwind = less front
+  // AI input never sets it). slip = front slip target (× peak) while a steer key is held; unwind = less front
   // slip while the rear is past its peak; brkLat = share of each axle's lateral demand ABS keeps free while braking +
   // turning; thrLat = TC ramps a floored throttle in while the tyres are loaded sideways (lap-time neutral, calmer exits)
   const KB_ASSIST = {
@@ -79516,7 +79516,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-15 20:02';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-15 20:10';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -109190,7 +109190,7 @@ const Menu = (() => {
     if (r.type === 'button') return `<div class="agp-row" data-k="${r.k}">${lbl}<span class="agp-row-val"><b class="agp-row-btn">${esc(typeof r.text === 'function' ? r.text() : r.text)}</b></span></div>`;
     if (r.type === 'action') return `<div class="agp-row agp-row-act${r.danger ? ' is-danger' : ''}" data-k="${r.k}"><span class="agp-row-lbl">${esc(r.label)}</span>${CH('r')}</div>`;
     if (r.type === 'wing') return `<div class="agp-row agp-row-cyc agp-setup-row" data-k="${r.k}">${lbl}<span class="agp-row-val">${CH('l')}<span class="agp-row-v">${pipsHTML()}<b></b></span>${CH('r')}</span></div>`;
-    // controls: a rebindable action (two key cells) / a group head / a fixed (gamepad) line
+    // controls: a rebindable action (two key cells) / a group head
     if (r.type === 'bind') return `<div class="agp-row agp-row-bind" data-k="${r.k}">${lbl}<span class="agp-row-val"><b class="agp-kc" data-s="0"></b><b class="agp-kc" data-s="1"></b></span></div>`;
     if (r.type === 'head') return `<div class="agp-row agp-row-head" data-k="${r.k}"><span>${esc(r.label)}</span></div>`;
     // settings: "NEXT SECTION: RULES \u203a" at the end of every section but the last (click / Enter / \u2192 / E)
@@ -109454,13 +109454,13 @@ const Menu = (() => {
     if (T && T.clear) T.clear().then(ok => done(ok ? 'CLEARED' : 'FAILED'), () => done('FAILED')); else done('NOT AVAILABLE');
   }
   // ---------- controls: rebindable keys (Input bindings, saved as settings.keys) ----------
-  // Settings > CONTROLS: one row per Input action (two key cells) under its group head, the fixed gamepad map, DEFAULTS.
+  // Settings > CONTROLS: one row per Input action (two key cells) under its group head, DEFAULTS.
   // Click a key cell (or \u2190/\u2192 + Enter), press the new key; Esc cancels, Del clears. A key used elsewhere moves here (the
   // note says from where; an action left without a key is marked red).
   let bindCap = null, bindNote = '';   // capturing {it, slot} / last change note
   const HAS_INPUT = () => typeof Input !== 'undefined' && !!Input.setBindings;
   // Two fixed columns (row.col, see buildList), so a group never breaks across them: left = driving, ERS, camera, menus
-  // + DEFAULTS; right = the pit stop keys + the gamepad map. \u2191 / \u2193 run down the left column, then the right one.
+  // + DEFAULTS; right = the pit stop keys. \u2191 / \u2193 run down the left column, then the right one.
   const KEY_COL2 = ['pit'];
   function controlRows() {
     if (!HAS_INPUT()) return [];
@@ -109472,8 +109472,6 @@ const Menu = (() => {
     for (const [g, title] of Input.GROUPS) if (!KEY_COL2.includes(g)) group(g, title, 1);
     rows.push({ k: 'bindReset', type: 'button', label: 'Reset all keys', text: 'DEFAULTS', tab: 'controls', act: () => resetKeys(), col: 1 });
     for (const [g, title] of Input.GROUPS) if (KEY_COL2.includes(g)) group(g, title, 2);
-    rows.push({ k: 'head:pad', type: 'head', label: 'GAMEPAD · FIXED', tab: 'controls', skip: true, col: 2 });
-    for (const [key, what] of PAD) rows.push({ k: 'pad:' + key, type: 'info', label: what, text: key, tab: 'controls', skip: true, col: 2 });
     return rows;
   }
   function applyKeys() { if (HAS_INPUT()) S.keys = Input.setBindings(S.keys); }
@@ -109593,8 +109591,6 @@ const Menu = (() => {
   }
   const KB = [['W / \u2191', 'Throttle'], ['S / \u2193', 'Brake'], ['A D / \u2190 \u2192', 'Steer'], ['SPACE', 'Straight mode (in zones)'], ['SHIFT', 'Boost (battery)'],
     ['C', 'Camera'], ['ESC / P', 'Pause'], ['1 · 2 · 3 · 4 · 5', 'Pit tyres: S · M · H · inter · wet'], ['6', 'New front wing at the stop: auto / change / keep'], ['7 · 8  /  9 · 0', 'Pit stop wings: front \u2212 / +, rear \u2212 / +'], ['R', 'Reset car to track'], ['T', 'Timing board: gap / interval / pit stops / battery'], ['M', 'Rear-view mirror on / off'], ['F', 'Fullscreen on / off']];
-  const PAD = [['RT', 'Throttle'], ['LT', 'Brake'], ['L-STICK', 'Steer'], ['A', 'Straight mode'], ['X / RB', 'Boost'], ['Y', 'Camera'], ['START', 'Pause'],
-    ['D-PAD \u2190 \u2191 \u2192', 'Pit tyres S · M · H'], ['D-PAD \u2193', 'New front wing: auto / change / keep'], ['BACK', 'Reset car']];
   const TIPS = [
     ['STRAIGHT MODE', 'Inside the green zones press Space to open the wings: less drag, more top speed. Braking closes them.'],
     ['BOOST & RECHARGE', 'Hold Shift to deploy battery energy. Braking and lifting recharge it.'],
@@ -109693,7 +109689,6 @@ const Menu = (() => {
       <div class="agp-help-title"><b>CONTROLS</b><span><kbd>ESC</kbd> CLOSE</span></div>
       <div class="agp-help-cols">
         <div><div class="agp-mn-ptitle">KEYBOARD <span>· SETTINGS \u203a CONTROLS TO CHANGE</span></div><div data-r="helpKb"></div></div>
-        <div><div class="agp-mn-ptitle">GAMEPAD</div>${PAD.map(([k, v]) => `<div class="agp-help-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</div>
         <div><div class="agp-mn-ptitle">RACE CRAFT</div><div data-r="helpTips"></div></div>
       </div>
     </div>
@@ -115130,20 +115125,19 @@ const Music = (() => {
 
 
 // ===== src/input.js =====
-// Apex GP \u2014 keyboard + gamepad input. Produces the player's car input plus one-shot UI presses.
+// Apex GP \u2014 keyboard input. Produces the player's car input plus one-shot UI presses.
 const Input = (() => {
   const down = new Set();
   const pressed = new Set();          // key codes pressed since last poll
-  let padPrev = [];
   const out = {
     throttle: 0, brake: 0, steer: 0, boost: false, aeroPress: false,
-    cameraPress: false, pausePress: false, escPress: false, resetPress: false, compound: null, fwCallPress: false, anyPress: false, usingPad: false, kb: true,
+    cameraPress: false, pausePress: false, escPress: false, resetPress: false, compound: null, fwCallPress: false, anyPress: false, kb: true,
   };
   let kbThr = 0, kbBrk = 0, kbSteer = 0;
 
   // ---------- rebindable keyboard controls (settings.keys = { action: [code, code] }, two keys per action) ----------
   // Menu > Settings > Controls edits them (Input.setBindings); HUD / Render3D / main ask Input.is(action, code).
-  // Esc always pauses / goes back (not rebindable). The gamepad mapping is fixed.
+  // Esc always pauses / goes back (not rebindable).
   const GROUPS = [['drive', 'DRIVING'], ['ers', 'RACE · ERS'], ['view', 'CAMERA & VIEW'], ['pit', 'PIT STOP'], ['menu', 'MENUS']];
   const ACTIONS = [
     { id: 'throttle', group: 'drive', label: 'Throttle', keys: ['KeyW', 'ArrowUp'] },
@@ -115244,47 +115238,15 @@ const Input = (() => {
     kbSteer = U.approach(kbSteer, target * U.lerp(1, 0.85, hi), dt * rate);
     if (car && car.kbDir && target === car.kbDir && kbSteer * car.kbDir > car.kbCap + 0.1) kbSteer = car.kbDir * (car.kbCap + 0.1);
 
-    let thr = kbThr, brk = kbBrk, steer = kbSteer;
-    let boost = anyA('boost');
-    let aero = hitA('aero');   // Straight mode (default Space, E as an alternate)
-    let cam = hitA('camera'), pause = pressed.has('Escape') || hitA('pause'), reset = hitA('reset');
-    let fwc = hitA('fwCall');
-    let comp = hitA('tyreS') ? 'S' : hitA('tyreM') ? 'M' : hitA('tyreH') ? 'H' : hitA('tyreI') ? 'I' : hitA('tyreW') ? 'W' : null;
+    const thr = kbThr, brk = kbBrk, steer = kbSteer;
+    const boost = anyA('boost');
+    const aero = hitA('aero');   // Straight mode (default Space, E as an alternate)
+    const cam = hitA('camera'), pause = pressed.has('Escape') || hitA('pause'), reset = hitA('reset');
+    const fwc = hitA('fwCall');
+    const comp = hitA('tyreS') ? 'S' : hitA('tyreM') ? 'M' : hitA('tyreH') ? 'H' : hitA('tyreI') ? 'I' : hitA('tyreW') ? 'W' : null;
     out.anyPress = pressed.size > 0;
 
-    // --- gamepad (standard mapping)
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = pads && Array.from(pads).find(p => p && p.connected);
-    if (pad) {
-      const b = i => (pad.buttons[i] ? pad.buttons[i].value : 0);
-      const bp = i => b(i) > 0.5 && !(padPrev[i] > 0.5);
-      let ax = pad.axes[0] || 0;
-      const dz = 0.08;
-      ax = Math.abs(ax) < dz ? 0 : Math.sign(ax) * Math.pow((Math.abs(ax) - dz) / (1 - dz), 1.4);
-      const rt = b(7), lt = b(6);
-      // a pad takes over only on a real input: a resting stick's drift (or a trigger's) flipped the steering between the keys
-      // and the drift every few frames - keyboard steering jittered and seemed dead with a controller connected (user 2026-12-15)
-      const PAD_ON = 0.05;   // (after the dead zone + curve: ~0.19 of the stick's travel)
-      if (Math.abs(ax) > PAD_ON || rt > 0.1 || lt > 0.1) out.usingPad = true;
-      if (out.usingPad) {
-        if (rt > 0.02 || !kUp) thr = Math.max(rt, kUp ? kbThr : 0);
-        if (lt > 0.02 || !kDown) brk = Math.max(lt, kDown ? kbBrk : 0);
-        if (Math.abs(ax) > 0.01 && (target === 0 || Math.abs(ax) > PAD_ON)) steer = ax; else if (target === 0) steer = 0;   // (a held steer key beats a small stick reading)
-      }
-      if (b(2) > 0.5 || b(5) > 0.5) boost = true;
-      const rOpen = typeof EngineerUI !== 'undefined' && EngineerUI.radioOpen && EngineerUI.radioOpen();   // (the RADIO list takes A + the D-pad while open)
-      if (bp(0) && !rOpen) aero = true;
-      if (bp(3)) cam = true;
-      if (bp(9)) pause = true;
-      if (bp(8)) reset = true;
-      if (!rOpen) { if (bp(14)) comp = 'S'; if (bp(12)) comp = 'M'; if (bp(15)) comp = 'H'; }
-      if (bp(13) && !rOpen) fwc = true;   // (d-pad down: the front wing call)
-      if (pad.buttons.some((x, i) => x.value > 0.5 && !(padPrev[i] > 0.5))) out.anyPress = true;
-      padPrev = pad.buttons.map(x => x.value);
-      if (kUp || kDown || kL || kR) out.usingPad = false;
-    }
-
-    out.kb = !(pad && out.usingPad);   // keys drive the car (physics applies the keyboard assist only then)
+    out.kb = true;   // keys drive the car (physics applies the keyboard assist)
     out.throttle = thr; out.brake = brk; out.steer = U.clamp(steer, -1, 1);
     out.boost = boost; out.aeroPress = aero;
     out.cameraPress = cam; out.pausePress = pause; out.resetPress = reset; out.compound = comp; out.fwCallPress = fwc;
@@ -115321,8 +115283,8 @@ const Input = (() => {
 //   Pause screen: logHTML(G) = the scrollable radio log (menu timing board, RADIO tab).
 //   Radio key (Input action 'radio', Q by default): a tap asks for the gaps; held RADIO_HOLD s it opens the RADIO list (user
 //     2026-11-29: "see basically everything the engineer can say, on command"): Engineer.topics(G), 1-8 ask one (the number keys
-//     are taken from the pit panel only while the list is open), Q / Esc / RADIO_OPEN s close it; the race keeps running. Gamepad:
-//     LB (button 4) the same, D-pad up / down + LB / A pick. Phones: the RADIO button (mobile.js: tap = gaps, long-press = list,
+//     are taken from the pit panel only while the list is open), Q / Esc / RADIO_OPEN s close it; the race keeps running.
+//     Phones: the RADIO button (mobile.js: tap = gaps, long-press = list,
 //     tap a topic). An answer (m.card) shows as the callout + its answer card rows, CARD_DUR s.
 const EngineerUI = (() => {
   const COL = { box: '#e10600', pit: '#ffd12e', gap: '#f3f5f8', pos: '#f3f5f8', drive: '#27d7f5', wx: '#4aa8ff', tyre: '#ff8a1f',
@@ -115546,7 +115508,7 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
   const cardOf = m => (Array.isArray(m.card) ? m.card.filter(r => Array.isArray(r) && r[0]) : []);
   const dispDur = m => (cardOf(m).length ? CARD_DUR : m.pri === 0 ? 4 : Math.max(2.5, Math.min(4, 1.7 + ((m.short || '').length + (m.sub || '').length * 0.4) * 0.07)));
   // ---------- the RADIO list ----------
-  const R = { open: false, t: 0, sel: 0, list: [], hold: null, padPrev: [] };
+  const R = { open: false, t: 0, sel: 0, list: [], hold: null };
   const gameG = () => (typeof window !== 'undefined' ? window.G : null);
   const canAsk = () => { const G = gameG(); return !!(G && G.screen === 'race' && !G.paused && !G.attract && G.race && G.player && set(G, 'engineer', true) !== false && typeof Engineer !== 'undefined'); };
   function ask(id) { const G = gameG(); if (canAsk()) Engineer.request(G, id); }
@@ -115556,29 +115518,17 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     R.list = Engineer.topics(G); R.open = true; R.t = 0; R.sel = Math.max(0, R.list.findIndex(x => !x.off));
     const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('agp-touch');
     E.radio.innerHTML = '<h4>RADIO<small>' + (touch ? 'TAP A TOPIC' : '1-' + R.list.length + ' · ' + esc(keyLabel()) + ' CLOSE') + '</small></h4>' +
-      R.list.map((x, i) => `<button data-i="${i}" class="${x.off ? 'off' : ''}${i === R.sel && R.pad ? ' sel' : ''}"><kbd>${i + 1}</kbd>${esc(x.label)}</button>`).join('');
+      R.list.map((x, i) => `<button data-i="${i}" class="${x.off ? 'off' : ''}"><kbd>${i + 1}</kbd>${esc(x.label)}</button>`).join('');
     E.radio.classList.add('on');
   }
-  function closeRadio() { R.open = false; R.pad = false; if (E.radio) E.radio.classList.remove('on'); }
+  function closeRadio() { R.open = false; if (E.radio) E.radio.classList.remove('on'); }
   function pick(i) { const x = R.list[i]; if (!x) return; closeRadio(); ask(x.id); }   // (an 'off' topic still answers: nothing to report in this mode)
   const keyLabel = () => { try { return (typeof Input !== 'undefined' && Input.label && Input.label('radio', ' / ')) || 'Q'; } catch (e) { return 'Q'; } };
-  // tap / hold (src: 'key' | 'pad' | 'touch'): a release before RADIO_HOLD s = the gaps; held = the list (stays open)
+  // tap / hold (src: 'key' | 'touch'): a release before RADIO_HOLD s = the gaps; held = the list (stays open)
   function holdStart(src) { if (!canAsk()) return; R.hold = { src, t: now(), opened: false }; }
   function holdEnd(src) { const h = R.hold; if (!h || h.src !== src) return; R.hold = null; if (!h.opened) ask('gaps'); }
   function radioStep(dt) {
-    if (R.hold && !R.hold.opened && now() - R.hold.t >= RADIO_HOLD) { R.hold.opened = true; R.pad = R.hold.src === 'pad'; openRadio(); }
-    // gamepad: LB = the radio button; with the list open, D-pad up / down move, LB / A ask
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : null, pad = pads ? Array.from(pads).find(p => p && p.connected) : null;
-    if (pad) {
-      const v = i => (pad.buttons[i] ? pad.buttons[i].value : 0), was = i => (R.padPrev[i] || 0) > 0.5, prs = i => v(i) > 0.5 && !was(i), rel = i => v(i) <= 0.5 && was(i);
-      if (R.open && R.pad) {
-        const mv = prs(12) ? -1 : prs(13) ? 1 : 0;
-        if (mv) { R.sel = (R.sel + mv + R.list.length) % R.list.length; E.radio.querySelectorAll('button').forEach((b, i) => b.classList.toggle('sel', i === R.sel)); }
-        if (prs(0) || (prs(4) && !R.hold)) pick(R.sel);
-      } else if (prs(4)) holdStart('pad');
-      if (rel(4)) holdEnd('pad');
-      R.padPrev = pad.buttons.map(b => b.value);
-    }
+    if (R.hold && !R.hold.opened && now() - R.hold.t >= RADIO_HOLD) { R.hold.opened = true; openRadio(); }
     if (R.open) { R.t += dt; if (R.t > RADIO_OPEN || !canAsk()) closeRadio(); }
   }
   function show(m, voiced) {
@@ -119335,6 +119285,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-15 20:02 -->
+<!-- Apex GP build 2026-12-15 20:10 -->
 </body>
 </html>
