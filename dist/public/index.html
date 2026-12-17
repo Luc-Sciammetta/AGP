@@ -79917,7 +79917,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-17 15:11';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-17 15:18';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -117732,7 +117732,7 @@ const Net = (() => {
     const id = st.trackId, d = TRACK_DATA[id] || {}, svg = trackSVG(id), L = trackLen[id] || 0, n = trkSvg['n:' + id] | 0, race = st.mode !== 'timetrial';
     const lapsTxt = race ? optLabel(ROWS.find(r => r.k === 'laps'), st).replace(/ \(\d+\)$/, '') + (st.lapPct ? ' · ' + st.laps + ' LAPS' : ' LAPS') : 'TIME TRIAL';
     const rnd = hostTab && isHost() && C.room.phase === 'lobby' ? '<b class="agp-net-btn is-small" data-a="trkrnd" role="button" title="Picks a random circuit now: the room (everyone) gets the same one">RANDOM</b>' : '';
-    return `<h4>TRACK${rnd} <span>${race ? 'RACE' : 'TIME TRIAL · GHOSTS'}</span></h4><div class="agp-net-trk"><b>${esc(trName(id))}</b>` +
+    return `<h4>TRACK <span>${race ? 'RACE' : 'TIME TRIAL · GHOSTS'}</span>${rnd}</h4><div class="agp-net-trk"><b>${esc(trName(id))}</b>` +
       `<span>${esc(U.trackCountry(d.country).toUpperCase())}${L ? ` · ${(L / 1000).toFixed(2)} KM` : ''}${n ? ` · ${n} TURNS` : ''} · ${esc(lapsTxt)}</span>${layArrows(st)}${svg}</div>`;
   }
   // the TRACK tab's circuit cards (the menu's .agp-tg / .agp-card look; the map an SVG, trackSVG): the room's circuits
@@ -118163,9 +118163,9 @@ const Net = (() => {
 .agp-net-tabsep{margin:0 .3em 0 1.4em;font:700 .66em/1 var(--agp-fd);letter-spacing:.2em;color:var(--agp-red)}
 .agp-net-page{flex:1;min-height:0;display:flex;flex-direction:column}
 .agp-net-panel{min-width:0;min-height:0;display:flex;flex-direction:column;padding:1em 1.2em;border-radius:.35em;background:rgba(18,21,29,.86);overflow:auto;scrollbar-width:thin}
-.agp-net-panel>h4,.agp-net-rules>h4{flex:none;display:flex;align-items:baseline;gap:.7em;margin:0 0 .75em;font:700 .78em/1 var(--agp-fd);letter-spacing:.24em;color:var(--agp-dim)}
-.agp-net-panel>h4>span,.agp-net-rules>h4>span{color:#fff;letter-spacing:.12em;font-size:.9em}
-.agp-net-panel>h4 .agp-net-btn{margin-left:auto}
+.agp-net-panel>h4,.agp-net-rules>h4,.agp-net-trkside>h4{flex:none;display:flex;align-items:baseline;gap:.7em;margin:0 0 .75em;font:700 .78em/1 var(--agp-fd);letter-spacing:.24em;color:var(--agp-dim)}
+.agp-net-panel>h4>span,.agp-net-rules>h4>span,.agp-net-trkside>h4>span{color:#fff;letter-spacing:.12em;font-size:.9em}
+.agp-net-panel>h4 .agp-net-btn,.agp-net-trkside>h4 .agp-net-btn{margin-left:auto;align-self:center}
 .agp-net-ov{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:1em 1.4em}
 .agp-net-ov .agp-net-pl{grid-template-columns:.34em 2.3em minmax(0,1fr) minmax(0,7em) 2.4em 5.6em 3.2em}
 .agp-net-panel.is-car .agp-net-setslot{min-height:0}
@@ -120354,6 +120354,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-17 15:11 -->
+<!-- Apex GP build 2026-12-17 15:18 -->
 </body>
 </html>
