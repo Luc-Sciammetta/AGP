@@ -2139,6 +2139,14 @@ html.agp-touch .agp-stp-cards { grid-template-columns: repeat(auto-fill, minmax(
 .agp-sdlg-btns { display: flex; gap: .8em; }
 .agp-sdlg-btns .agp-row-btn { cursor: pointer; }
 .agp-sdlg-btns [data-a="save"] { color: #fff; background: var(--agp-red); border-color: var(--agp-red); }
+.agp-xdlg .agp-sdlg-box { width: min(40em, 88vw); }
+.agp-xdlg .agp-sdlg-box small { text-align: center; line-height: 1.45; }
+.agp-xdlg textarea { width: 100%; height: 11em; box-sizing: border-box; padding: .5em .6em; resize: vertical; border: .1em solid rgba(255, 255, 255, .2); border-radius: .2em;
+  background: rgba(0, 0, 0, .4); color: #dfe3ea; font: .72em/1.35 ui-monospace, Menlo, Consolas, monospace; }
+.agp-xdlg textarea:focus { outline: none; border-color: var(--agp-red); }
+.agp-xdlg em { text-align: center; line-height: 1.4; }
+.agp-xdlg em.is-ok { color: #7fe0a0; }
+.agp-xdlg [data-a="load"], .agp-xdlg [data-a="copy"] { color: #fff; background: var(--agp-red); border-color: var(--agp-red); }
 /* pre-race STRATEGY view (menu.js stratPlanner / stratHTML, user 2026-12-10): ENTRY LIST | STRATEGY tabs over the table; the
    plans as results-style rows (stint bar over the race laps, stops, pit laps, time, gap); the selected plan's editor below in
    the car-setup panel's style */
@@ -79656,7 +79664,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-16 16:34';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-16 21:03';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -80333,6 +80341,103 @@ const Stats = (() => {
     KEY, init, step, event, view, profiles, theo, clear, clearTrack, pid: pidOf,
     get _db() { return db; }, get _live() { return S && S.w ? S.w : null; },   // (tests: the saved stats / the running session's own copy)
   };
+})();
+
+
+// ===== src/transfer.js =====
+// Save transfer (Settings > Data > "Transfer data"): every 'apexgp.*' key this game keeps in localStorage (settings + keys,
+// championship, ghosts / time-trial bests, liveries, stats + driver profile, adaptive AI, multiplayer name, flags) packed
+// into one JSON text, so a player can move their data from one copy of the game to another (the local file, the share link,
+// another browser or device: each has its own storage). Not included: the telemetry laps (IndexedDB, export them from
+// Settings > Data) and sessionStorage (the multiplayer session token). DOM-free: the store is injected (localStorage or any
+// object with length / key(i) / getItem / setItem / removeItem), so it runs in Node. Declares only `Transfer`.
+//   pack(store)            -> { app, v, at, data: { key: string } }   (text: JSON.stringify(pack, null, 1))
+//   text(store)            -> the pack as text (the file / the copy box)
+//   parse(text)            -> { ok: true, pack } | { ok: false, err }  (tolerates text around the JSON: a pasted message)
+//   summary(pack)          -> short upper-case lines of what the pack holds (the import confirmation)
+//   apply(store, pack)     -> { ok, n, err }   replaces every 'apexgp.*' key with the pack's; on a write error (storage
+//                             full) the device's old data is put back
+const Transfer = (() => {
+  const APP = 'apex-gp-save', V = 1, MAX_TEXT = 20e6;
+  const OWN = k => typeof k === 'string' && /^apexgp\./.test(k);
+  const SKIP = k => k === 'apexgp.net.token';   // (a session token: never moves between devices)
+
+  function keys(store) {
+    const out = [];
+    try { for (let i = 0; i < store.length; i++) { const k = store.key(i); if (OWN(k) && !SKIP(k)) out.push(k); } } catch (e) { /* private mode */ }
+    return out.sort();
+  }
+  function pack(store) {
+    const data = {};
+    for (const k of keys(store)) { try { const v = store.getItem(k); if (v != null) data[k] = v; } catch (e) { /* skip */ } }
+    return { app: APP, v: V, at: new Date().toISOString(), data };
+  }
+  const text = store => JSON.stringify(pack(store), null, 1);
+
+  function parse(t) {
+    if (typeof t !== 'string' || !t.trim()) return { ok: false, err: 'NOTHING TO LOAD' };
+    if (t.length > MAX_TEXT) return { ok: false, err: 'THAT FILE IS TOO BIG' };
+    let p = null;
+    try { p = JSON.parse(t); } catch (e) {
+      const a = t.indexOf('{'), b = t.lastIndexOf('}');   // (copied with text around it)
+      if (a >= 0 && b > a) { try { p = JSON.parse(t.slice(a, b + 1)); } catch (e2) { p = null; } }
+    }
+    if (!p || typeof p !== 'object' || p.app !== APP) return { ok: false, err: 'NOT AN APEX GP SAVE' };
+    if (!(p.v >= 1) || p.v > V) return { ok: false, err: 'SAVED BY A NEWER VERSION OF THE GAME' };
+    const d = p.data;
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, err: 'THE SAVE IS DAMAGED' };
+    const data = {};
+    for (const k of Object.keys(d)) {
+      if (!OWN(k) || SKIP(k)) continue;   // (only this game's keys, whatever the text says)
+      if (typeof d[k] !== 'string') return { ok: false, err: 'THE SAVE IS DAMAGED' };
+      data[k] = d[k];
+    }
+    if (!Object.keys(data).length) return { ok: false, err: 'THE SAVE IS EMPTY' };
+    return { ok: true, pack: { app: APP, v: p.v, at: typeof p.at === 'string' ? p.at : '', data } };
+  }
+
+  const json = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  const count = v => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0);
+  const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  function summary(p) {
+    const d = (p && p.data) || {}, ks = Object.keys(d), L = [];
+    if (d['apexgp.settings']) {
+      const s = json(d['apexgp.settings']);
+      L.push('SETTINGS & KEYS' + (s && s.playerName ? ' · DRIVER ' + String(s.playerName).slice(0, 24).toUpperCase() : ''));
+    }
+    const c = json(d['apexgp.champ'] || 'null');
+    if (c && typeof c === 'object') {
+      const n = Array.isArray(c.rounds) ? c.rounds.length : 0, r = (c.round | 0) + 1;
+      L.push(n && r > n ? 'CHAMPIONSHIP · SEASON COMPLETE' : 'CHAMPIONSHIP IN PROGRESS' + (n ? ' · ROUND ' + r + ' OF ' + n : ''));
+    }
+    const g = ks.filter(k => k.indexOf('apexgp.ghost.') === 0).length;
+    if (g) L.push('TIME-TRIAL BESTS · ' + plural(g, 'GHOST', 'GHOSTS'));
+    const lv = count(json(d['apexgp.liveries'] || 'null'));
+    if (lv) L.push(plural(lv, 'CUSTOM LIVERY', 'CUSTOM LIVERIES'));
+    if (d['apexgp.stats']) L.push('STATS & CAREER RECORDS');
+    if (d['apexgp.skill']) L.push('ADAPTIVE AI LEARNED PACE');
+    const known = k => /^apexgp\.(settings|champ|liveries|stats|skill)$/.test(k) || k.indexOf('apexgp.ghost.') === 0;
+    const other = ks.filter(k => !known(k)).length;
+    if (other) L.push(plural(other, 'OTHER SAVED ITEM', 'OTHER SAVED ITEMS'));
+    return L;
+  }
+
+  function apply(store, p) {
+    if (!p || !p.data) return { ok: false, n: 0, err: 'NOTHING TO LOAD' };
+    const old = pack(store).data, ks = Object.keys(p.data);
+    const clear = () => { for (const k of keys(store)) { try { store.removeItem(k); } catch (e) { /* ignore */ } } };
+    try {
+      clear();
+      for (const k of ks) store.setItem(k, p.data[k]);
+      return { ok: true, n: ks.length };
+    } catch (e) {
+      clear();   // (storage full or blocked: put the device's own data back)
+      for (const k of Object.keys(old)) { try { store.setItem(k, old[k]); } catch (e2) { /* ignore */ } }
+      return { ok: false, n: 0, err: 'NOT ENOUGH STORAGE ON THIS DEVICE · NOTHING CHANGED' };
+    }
+  }
+
+  return { APP, V, keys, pack, text, parse, summary, apply };
 })();
 
 
@@ -109740,6 +109845,10 @@ const Menu = (() => {
     { k: 'ttClear', label: 'Clear time-trial bests', type: 'button', text: 'ALL CIRCUITS', tab: 'data', act: () => ttClearPress() },
     { k: 'resetSkill', label: 'Adaptive AI: learned pace', type: 'button', text: 'RESET', tab: 'data', act: () => resetSkillPress() },
     // a complete fresh start: every setting and record this game keeps (two presses, then the page reloads)
+    // Transfer data (transfer.js): every save as one file / text, to move it to another copy of the game (another browser,
+    // device, the share link) and load it there
+    { k: 'xferOut', label: 'Transfer data: export', type: 'button', text: 'SAVE / COPY', tab: 'data', act: () => openXferDlg('export') },
+    { k: 'xferIn', label: 'Transfer data: import', type: 'button', text: 'LOAD\u2026', tab: 'data', act: () => openXferDlg('import') },
     { k: 'clearAll', label: 'Clear all data', type: 'button', text: 'FRESH START', tab: 'data', act: () => clearAllPress() },
     { k: 'clearAllHelp', label: '', type: 'head', tab: 'data', skip: true, text: () => clearAllText() },
     // CONTROLS: rebindable keys, one row per Input action under its group head (built in init: controlRows)
@@ -109795,6 +109904,110 @@ const Menu = (() => {
     const err = saveSetupAs(saveDlg.id, saveDlg.inp.value);
     if (err) { saveDlg.el.querySelector('em').textContent = err; sfx('move'); return; }
     saveDlg.el.remove(); saveDlg = null; sfx('select'); commit();
+  }
+  // Settings > Data > "Transfer data" (transfer.js; main onExport / onImport): move every save to another copy of the game.
+  // EXPORT: what the save holds, its text (select + copy works everywhere), SAVE FILE (blocked in a framed page, e.g. the
+  // share link) and COPY. IMPORT: CHOOSE FILE or paste the text, LOAD shows what it holds and arms (until the text changes or the
+  // popup closes: the player reads the list), a second LOAD replaces this device's saves and the game restarts. Esc / CLOSE / a click outside closes; keys go to the text box.
+  let xferDlg = null;
+  const XF = () => (typeof Transfer !== 'undefined' ? Transfer : null);
+  const framedPage = () => { try { return window.self !== window.top; } catch (e) { return true; } };
+  function openXferDlg(mode) {
+    if (!root || xferDlg || saveDlg) return;
+    const T = XF(), imp = mode === 'import', d = document.createElement('div');
+    let txt = '', lines = [];
+    if (!imp) {
+      txt = (H.onExport && H.onExport()) || (T ? T.text(localStorage) : '');
+      const pr = T && txt ? T.parse(txt) : null;
+      lines = pr && pr.ok ? T.summary(pr.pack) : [];
+    }
+    d.className = 'agp-sdlg agp-xdlg';
+    d.innerHTML = `<div class="agp-sdlg-box"><b>${imp ? 'IMPORT DATA' : 'EXPORT DATA'}</b>` +
+      (imp ? `<small>LOAD A SAVE FILE, OR PASTE THE TEXT FROM EXPORT DATA IN THE OTHER COPY OF THE GAME. IT REPLACES EVERYTHING SAVED HERE.</small>`
+        : `<small>${lines.length ? esc(lines.join(' · ')) : 'NOTHING SAVED YET'}</small><small>SAVE THE FILE OR COPY THE TEXT, THEN USE IMPORT DATA IN THE OTHER COPY OF THE GAME.</small>`) +
+      `<textarea spellcheck="false" autocomplete="off"${imp ? ' placeholder="PASTE THE SAVE TEXT HERE"' : ' readonly'}></textarea><em></em>` +
+      `<input type="file" accept=".json,application/json,text/plain" style="display:none">` +
+      `<div class="agp-sdlg-btns">` + (imp ? `<span class="agp-row-btn" data-a="file">CHOOSE FILE</span><span class="agp-row-btn" data-a="load">LOAD</span>`
+        : `<span class="agp-row-btn" data-a="save">SAVE FILE</span><span class="agp-row-btn" data-a="copy">COPY</span>`) +
+      `<span class="agp-row-btn" data-a="cancel">CLOSE</span></div></div>`;
+    root.appendChild(d);
+    const ta = d.querySelector('textarea'), note = d.querySelector('em'), fin = d.querySelector('input[type=file]');
+    ta.value = txt;
+    xferDlg = { el: d, imp, ta, note, pack: null, done: false };
+    if (!T) note.textContent = 'NOT AVAILABLE IN THIS BUILD';
+    d.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]');
+      if (!a) { if (e.target === d) closeXferDlg(); return; }
+      const k = a.dataset.a;
+      if (k === 'cancel') closeXferDlg();
+      else if (k === 'save') xferSave();
+      else if (k === 'copy') xferCopy();
+      else if (k === 'file') { sfx('select'); fin.value = ''; fin.click(); }
+      else if (k === 'load') xferLoad();
+    });
+    ta.addEventListener('input', () => { if (xferDlg) { xferDlg.pack = null; xferPaint(''); } });
+    fin.addEventListener('change', () => {
+      const f = fin.files && fin.files[0];
+      if (!f || !xferDlg) return;
+      const rd = new FileReader();
+      rd.onload = () => { if (!xferDlg) return; ta.value = String(rd.result || ''); xferDlg.pack = null; xferLoad(); };
+      rd.onerror = () => xferPaint('COULD NOT READ THAT FILE', true);
+      rd.readAsText(f);
+    });
+    setTimeout(() => { ta.focus(); if (!imp) ta.select(); }, 0);
+    sfx('select');
+  }
+  function closeXferDlg() { if (!xferDlg || xferDlg.done) return; xferDlg.el.remove(); xferDlg = null; sfx('back'); }
+  function xferPaint(msg, bad) {
+    const x = xferDlg;
+    if (!x) return;
+    x.note.textContent = msg || '';
+    x.note.classList.toggle('is-ok', !!msg && !bad);
+    const b = x.el.querySelector('[data-a="load"]');
+    if (b) b.textContent = x.done ? 'LOADED' : x.pack ? 'PRESS AGAIN TO REPLACE MY DATA' : 'LOAD';
+  }
+  function xferSave() {
+    const x = xferDlg;
+    if (!x || !x.ta.value) return;
+    if (framedPage()) { sfx('move'); xferPaint('DOWNLOADS ARE BLOCKED HERE · USE COPY, OR SELECT THE TEXT AND COPY IT', true); return; }
+    try {
+      const dt = new Date(), p2 = n => String(n).padStart(2, '0');
+      const name = `apexgp-save-${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}.json`;
+      const url = URL.createObjectURL(new Blob([x.ta.value], { type: 'application/json' })), a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      sfx('select'); xferPaint('SAVED · ' + name);
+    } catch (e) { sfx('move'); xferPaint('COULD NOT SAVE · USE COPY INSTEAD', true); }
+  }
+  function xferCopy() {
+    const x = xferDlg;
+    if (!x || !x.ta.value) return;
+    const ok = () => { sfx('select'); xferPaint('COPIED · PASTE IT INTO IMPORT DATA IN THE OTHER COPY OF THE GAME'); };
+    const old = () => {   // (no async clipboard: the selection + execCommand, else the player copies it)
+      let done = false;
+      try { x.ta.focus(); x.ta.select(); done = document.execCommand('copy'); } catch (e) { done = false; }
+      if (done) ok(); else { sfx('move'); xferPaint('THE TEXT IS SELECTED · PRESS CTRL+C (\u2318C) TO COPY IT', true); }
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(x.ta.value).then(ok, old); return; } } catch (e) { /* fall back */ }
+    old();
+  }
+  function xferLoad() {
+    const x = xferDlg, T = XF();
+    if (!x || x.done || !T) return;
+    if (x.pack) {
+      const r = H.onImport ? H.onImport(x.pack) : T.apply(localStorage, x.pack);
+      if (!r || !r.ok) { sfx('move'); x.pack = null; xferPaint((r && r.err) || 'COULD NOT LOAD', true); return; }
+      wiped = true; x.done = true; sfx('select');   // (menu saves stop: main reloads the page)
+      xferPaint('LOADED ' + r.n + (r.n === 1 ? ' ITEM' : ' ITEMS') + ' · THE GAME RESTARTS\u2026');
+      if (!H.onImport) setTimeout(() => location.reload(), 900);
+      return;
+    }
+    const pr = T.parse(x.ta.value);
+    if (!pr.ok) { sfx('move'); x.pack = null; xferPaint(pr.err, true); return; }
+    x.pack = pr.pack; sfx('change');
+    const when = pr.pack.at ? new Date(pr.pack.at) : null, ws = when && !isNaN(when) ? ' · SAVED ' + when.toLocaleDateString() : '';
+    xferPaint('THIS SAVE HAS: ' + T.summary(pr.pack).join(' · ') + ws + '. LOADING IT REPLACES EVERYTHING SAVED HERE.');
   }
   let telArmT = -1e9;   // CLEAR: first press arms, a second press within 3 s deletes every recorded lap
   // "Clear time-trial bests" > ALL CIRCUITS: first press arms, a second within 3 s forgets every saved best lap (ghost +
@@ -111226,6 +111439,11 @@ const Menu = (() => {
     const scr = screen, code = e.code;
     // Settings > Controls waiting for a key: this key is the new binding (nothing else sees it; Esc cancels)
     if (bindCap) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) endCapture(code); return; }
+    if (xferDlg) {   // the Transfer data popup: keys go to its text box (paste, select, copy); Esc closes
+      e.stopPropagation();
+      if (code === 'Escape') { e.preventDefault(); closeXferDlg(); }
+      return;
+    }
     if (saveDlg) {   // the SAVE AS\u2026 popup: typing goes to its name box; Enter saves, Esc closes
       e.stopPropagation();
       if (code === 'Enter' || code === 'NumpadEnter') { e.preventDefault(); if (!e.repeat) saveDlgGo(); }
@@ -118658,6 +118876,22 @@ const Game = (() => {
     setTimeout(reload, 2500);   // (never waits on a blocked database)
   }
 
+  // Settings > Data > "Transfer data" (transfer.js): EXPORT = every 'apexgp.*' save as one JSON text; IMPORT = replace this
+  // device's saves with a parsed pack, then reload (like Clear all data: `wiping` stops every save, and the pack is written
+  // again on pagehide, after any module's own last save, e.g. stats settling a finished race)
+  function onExport() { try { return M.transfer ? M.transfer.text(localStorage) : null; } catch (e) { return null; } }
+  function onImport(p) {
+    if (wiping) return { ok: false, err: 'BUSY' };
+    if (!M.transfer) return { ok: false, err: 'NOT AVAILABLE' };
+    let r;
+    try { r = M.transfer.apply(localStorage, p); } catch (e) { r = { ok: false, err: 'STORAGE IS BLOCKED HERE' }; }
+    if (!r.ok) return r;
+    wiping = true;
+    window.addEventListener('pagehide', () => { try { M.transfer.apply(localStorage, p); } catch (e) { /* ignore */ } });
+    setTimeout(() => { try { M.transfer.apply(localStorage, p); } catch (e) { /* ignore */ } location.reload(); }, 900);
+    return r;
+  }
+
   // MEMORY: the last 3 circuits only (a built circuit and its lazy lookup tables are 2-8 MB of JS; the menu showcase visits
   // every circuit), built fresh here (buildTrack's own memo keeps every circuit it ever built): 40-280 ms to build one again.
   // The menu's setup screen asks here too (Menu trackInfo .track), so the race and the menu share one copy.
@@ -118696,6 +118930,7 @@ const Game = (() => {
     M.rewind = typeof Rewind !== 'undefined' ? Rewind : null;  // pause menu REWIND (rewind.js; see the rewind section)
     M.stats = typeof Stats !== 'undefined' ? Stats : null;     // player stats for the menu STATS page (stats.js, localStorage 'apexgp.stats')
     if (M.stats) { try { M.stats.init(localStorage); } catch (e) { M.stats = null; } }
+    M.transfer = typeof Transfer !== 'undefined' ? Transfer : null;   // Settings > Data > Transfer data (transfer.js)
     M.dev = typeof DevInfo !== 'undefined' ? DevInfo : null; if (M.dev) M.dev.init(G, M, params);   // (developer-info overlay, \ key)
     M.awards = typeof Awards !== 'undefined' ? Awards : null;   // Driver of the Day + championship title maths (awards.js)
     M.honk = typeof Honk !== 'undefined' ? Honk : null;   // honk (H key): points / levels / sounds (honk.js, localStorage 'apexgp.honk')
@@ -118718,7 +118953,7 @@ const Game = (() => {
     if (M.r2d) M.r2d.init(el('view2d'));
     if (M.hud) M.hud.init(el('hud'));
     if (M.engUI) M.engUI.init(el('hud'));
-    if (M.menu) M.menu.init(el('menu'), { onStart: uiStart, onResume, onRestart: uiRestart, onQuit: uiQuit, onBack: uiBack, onSettings, onNextRound: uiNextRound, onResetSkill, onClearTTBests, onClearAll, onChampChange: saveChamp,   // (onChampChange: the menu edited G.champ.conds; the session builds run behind the loading screen)
+    if (M.menu) M.menu.init(el('menu'), { onStart: uiStart, onResume, onRestart: uiRestart, onQuit: uiQuit, onBack: uiBack, onSettings, onNextRound: uiNextRound, onResetSkill, onClearTTBests, onClearAll, onExport, onImport, onChampChange: saveChamp,   // (onChampChange: the menu edited G.champ.conds; the session builds run behind the loading screen)
       onQualiPause, onQualiReturn, onQualiGo, onRewind, onRetire, reelInfo, onHighlights });   // (qualifying garage / session result: see the qualifying section)
     Input.init();
     if (M.mobile) { try { M.mobile.init({ G, Game, M }); } catch (e) { console.error('touch controls init failed', e); M.mobile = null; } }
@@ -119685,6 +119920,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-16 16:34 -->
+<!-- Apex GP build 2026-12-16 21:03 -->
 </body>
 </html>
