@@ -2233,6 +2233,22 @@ html.agp-touch .agp-stp-cards { grid-template-columns: repeat(auto-fill, minmax(
 .agp-sp-notes .is-bad { font-style: normal; color: #ff8078; }
 .agp-sp-notes .is-warn { font-style: normal; color: var(--agp-yellow); }
 
+/* ---------- Free roam (main.js roamUI, html.agp-roam): no race widgets; a tag top left (where the car is, R = back to the track) ---------- */
+html.agp-roam .agp-hud .agp-tower, html.agp-roam .agp-hud .agp-timing, html.agp-roam .agp-hud .agp-rc, html.agp-roam .agp-hud .agp-bcue,
+html.agp-roam .agp-hud .agp-lights, html.agp-roam .agp-hud .agp-rcrow { display: none !important; }
+.agp-roamtag { position: absolute; left: 1.6em; top: 1.6em; display: flex; flex-direction: column; gap: .3em; padding: .65em .9em .7em; min-width: 13em;
+  background: rgba(9, 11, 16, .78); border-left: .3em solid #8fd3ff; font-family: var(--agp-ft); font-stretch: condensed; color: var(--agp-txt);
+  filter: drop-shadow(0 .35em .9em rgba(0, 0, 0, .35)); pointer-events: none; }
+.agp-roamtag b { font: italic 900 1.1em/1 var(--agp-ft); letter-spacing: .06em; }
+.agp-roamtag span { font-weight: 700; font-size: .95em; letter-spacing: .1em; color: #19e06a; }
+.agp-roamtag.is-out { border-left-color: #ffd54a; }
+.agp-roamtag.is-out span { color: #ffd54a; }
+.agp-roamtag em { font-style: normal; font-size: .78em; letter-spacing: .12em; color: var(--agp-dim); }
+.agp-roamtag kbd { display: inline-block; min-width: 1.45em; margin-right: .45em; padding: .15em .35em .12em; border-radius: .22em; background: var(--agp-txt); color: #111; font-weight: 700; text-align: center; }
+html:not(.agp-roam) .agp-roamtag { display: none; }
+html.agp-roam .agp-hud .agp-st-off { display: none !important; }
+html.agp-roam-out .agp-hud .agp-turn { display: none !important; }
+
 </style>
 </head>
 <body>
@@ -62596,8 +62612,10 @@ const Physics = (() => {
   let WD = null;   // the world being stepped when it has contact damage (world.damage, damage.js), else null
   const sfTable = w => (w && w.grassSlip != null && CFG.grass ? CFG.grass.table(w.grassSlip) : CFG.surface);
   const axle = { grip: 1, drag: 0, kerb: false, off: 0, lat: 1, stab: 1, wob: 0 };
-  function axleSurface(track, s, dAxle) {
-    const s1 = track.surface(s, dAxle - HALF_TRACK), s2 = track.surface(s, dAxle + HALF_TRACK);
+  function axleSurface(track, s, dAxle) { return fillAxle(track.surface(s, dAxle - HALF_TRACK), track.surface(s, dAxle + HALF_TRACK)); }
+  // free roam (roam.js, car.roam): the axle at world (x, z) heading (ch, sh), its wheels on Roam's surface grid
+  function roamAxle(R, x, z, ch, sh) { return fillAxle(Roam.surfAt(R, x + sh * HALF_TRACK, z - ch * HALF_TRACK), Roam.surfAt(R, x - sh * HALF_TRACK, z + ch * HALF_TRACK)); }
+  function fillAxle(s1, s2) {
     const p1 = SFT[s1] || SFT[0], p2 = SFT[s2] || SFT[0];
     axle.grip = (p1.grip + p2.grip) * 0.5;
     axle.drag = (p1.drag + p2.drag) * 0.5;
@@ -62610,7 +62628,7 @@ const Physics = (() => {
     axle.wob = ((p1.wobble || 0) + (p2.wobble || 0)) * 0.5;
     return axle;
   }
-  const isOff = sf => sf === SURF.GRASS || sf === SURF.GRAVEL || sf === SURF.RUNOFF || sf === SURF.WALL;
+  const isOff = sf => sf === SURF.GRASS || sf === SURF.GRAVEL || sf === SURF.RUNOFF || sf === SURF.WALL || sf === 7;   // (7: free roam's water, roam.js)
 
   // ---------- driving assists (human player only) ----------
   // assists.steer / assists.brake = 'off' | 'light' | 'strong' act on a human's input (input.kb present: main / net pins and
@@ -63047,7 +63065,7 @@ const Physics = (() => {
     if (car.isPlayer && input && input.kb != null) input = pitAssist(car, input, dt, world);
     else if (car._pitAs) car._pitAs = car.pitAssist = car.pitBend = 0;
     const h = dt / SUB;
-    SFT = sfTable(world);
+    SFT = world.free && world.free.sft ? world.free.sft : sfTable(world);   // (free roam: its own table, roam.js - grass 30 %, softer gravel)
     WD = world.damage ? world : null;   // (contact damage: the rounded-box wall contacts, Damage.hit)
     for (let i = 0; i < SUB; i++) substep(car, input, h, world, i === 0);
     if (WD && (car.dmg || car.dmgSpin > 0 || car.dmgAir > 0 || car.dmgSpark > 0)) Damage.carStep(car, dt, world);
@@ -63060,8 +63078,11 @@ const Physics = (() => {
     const E = CFG.energy;
 
     // --- track relation
-    const p = track.project(car.x, car.z, car.idx, _p, true, car.d > 2500 || car.d < -2500);   // (pit roads: road coordinates + frame, p.road >= 0; onRd: a tunnel road under the lap stays the car's while it is on it)
-    car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;   // (lv: a crossing's level, see lvX)
+    // free roam (world.free = Roam's world, roam.js): a car beyond the barriers (car.roam) drives on the world - its ground,
+    // surfaces and obstacles - not the track's corridor; it still keeps its nearest track point (s, d, idx) for the maps
+    const RM = world.free || null, RO = !!(RM && car.roam);
+    const p = RO ? track.project(car.x, car.z, car.idx, _p, false) : track.project(car.x, car.z, car.idx, _p, true, car.d > 2500 || car.d < -2500);   // (pit roads: road coordinates + frame, p.road >= 0; onRd: a tunnel road under the lap stays the car's while it is on it)
+    car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = !RO && track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;   // (lv: a crossing's level, see lvX)
     const ti = p.idx, ttx = p.road >= 0 ? p.tx : track.tx[ti], ttz = p.road >= 0 ? p.tz : track.tz[ti];
 
     const ch = Math.cos(car.h), sh = Math.sin(car.h);
@@ -63113,7 +63134,7 @@ const Physics = (() => {
     } else if (car.reverse) { car.reverse = false; car._revT = 0; car.gear = 1; }
 
     // --- active aero (edge-triggered request only on the first substep)
-    car.inStraightZone = !car.inPitLane && !car.aeroLock && track.zoneAt(car.s) >= 0;
+    car.inStraightZone = !RM && !car.inPitLane && !car.aeroLock && track.zoneAt(car.s) >= 0;
     if (first && inp.aeroPress) {
       if (car.aero === 'corner' && car.inStraightZone) car.aero = 'straight';
       else if (car.aero === 'straight') car.aero = 'corner';
@@ -63146,13 +63167,13 @@ const Physics = (() => {
     const sF = car.s + A * cosRel, dF = car.d + A * sinRel;
     const sR = car.s - B * cosRel, dR = car.d - B * sinRel;
     const sFw = track.wrapS(sF), sRw = track.wrapS(sR);
-    const af = axleSurface(track, sFw, dF);
+    const af = RO ? roamAxle(RM, car.x + A * ch, car.z + A * sh, ch, sh) : axleSurface(track, sFw, dF);
     const gF = af.grip, dragF = af.drag, kerbF = af.kerb, offF = af.off, stabF = af.stab, wobF = af.wob;
     const latFm = af.latF + (af.latFhi - af.latF) * smooth((speed - 17) / 16);   // 60 -> 120 km/h
-    const ar = axleSurface(track, sRw, dR);
+    const ar = RO ? roamAxle(RM, car.x - B * ch, car.z - B * sh, ch, sh) : axleSurface(track, sRw, dR);
     const gR = ar.grip, dragR = ar.drag, kerbR = ar.kerb, offR = ar.off, latRm = ar.latR, stabR = ar.stab, wobR = ar.wob;
     car.onKerb = kerbF || kerbR;
-    car.surface = track.surface(car.s, car.d);
+    car.surface = RO ? Roam.surfAt(RM, car.x, car.z) : track.surface(car.s, car.d);
     car.offTrack = offF + offR >= 1.5;
     let kerbJolt = 0;
     if (car.onKerb && speed > 5) { car._kerbPhase += speed * dt / 1.2; kerbJolt = Math.sin(car._kerbPhase * Math.PI) * 0.06; }
@@ -63165,7 +63186,7 @@ const Physics = (() => {
     // only the tyre forces below use the water under each axle)
     const Wx = world.weather, wetL = Wx ? Wx.wet || 0 : 0;
     let wet = wetL, wetF = wetL, wetR = wetL;
-    if (Wx && Wx.field && Wx.dynamic && typeof Weather !== 'undefined' && Weather.wetAxle) {
+    if (!RO && Wx && Wx.field && Wx.dynamic && typeof Weather !== 'undefined' && Weather.wetAxle) {
       wetF = Weather.wetAxle(Wx, sFw, dF); wetR = Weather.wetAxle(Wx, sRw, dR); wet = (wetF + wetR) * 0.5;
     }
     const wear = wearGrip(car.tyre.wear, comp.cliff) * (car.rcG > 0 ? car.rcG : 1);   // (race control: cold tyres after an SC restart, car.rcG)
@@ -63300,14 +63321,19 @@ const Physics = (() => {
     let FxL = FxFc + FxR - (Fdrag + resist) * vLong * invSp;
     // elevation: gravity along the slope (grade = dElev/ds in the racing direction; flat tracks have none; a pit road: its
     // own slope along it, track.pit.roadGrade, as drawn)
-    if (track.grade) {
+    if (track.grade && !RO) {
       const gr = (p.road >= 0 && track.pit.roadGrade ? track.pit.roadGrade(car.s) : track.grade[ti]) || 0;
       if (gr) FxL -= C.mass * CFG.g * gr * cosRel;
     }
     let FyL = FyFc + FyR - (Fdrag + resist) * vLat * invSp;
     // road crown (track.crown, e.g. a 2 % street camber): gravity along the surface towards the nearer edge, smooth across
     // the centreline (track.crownGrad = dHeight/dd, 0 off the asphalt and on uncrowned tracks)
-    if (track.crown) {
+    if (RO && RM.ground) {   // free roam: gravity along the drawn ground's slope (roam.js groundAt; flat circuits: none)
+      Roam.groundAt(RM, car.x, car.z, _gnd);
+      const gx = clamp(_gnd.gx, -0.7, 0.7), gz = clamp(_gnd.gz, -0.7, 0.7);
+      FxL -= C.mass * CFG.g * (gx * ch + gz * sh); FyL -= C.mass * CFG.g * (-gx * sh + gz * ch);
+    }
+    if (track.crown && !RO) {
       const cg = track.crownGrad(car.s, car.d);
       if (cg) { const Fc = -C.mass * CFG.g * cg; FxL += Fc * sinRel; FyL += Fc * cosRel; }
     }
@@ -63353,7 +63379,9 @@ const Physics = (() => {
     car.x += car.vx * dt;
     car.z += car.vz * dt;
 
-    // --- walls
+    // --- walls (free roam beyond the barriers: the world's obstacles + its edge instead, roamWalls)
+    if (RO) roamWalls(car, RM, track, dt);
+    else {
     const p2 = track.project(car.x, car.z, car.idx, _p2, true, car.d > 2500 || car.d < -2500);
     const cor = track.corridor(p2.s, p2.d, _cor);
     const t2 = p2.idx, rd2 = p2.road >= 0;   // (on a pit road: its own frame for the walls)
@@ -63365,7 +63393,10 @@ const Physics = (() => {
     const BR = !rd2 && !cor.pit && world.race && world.race.rc && world.race.rc.on && world.race.rc.bar && typeof RaceControl !== 'undefined' ? world.race : null;
     let cMax = cor.max, cMin = cor.min;
     if (BR && BR.rc.bar.length) { cMax += RaceControl.barW(track, BR, p2.s, 1); cMin -= RaceControl.barW(track, BR, p2.s, -1); }
-    if (p2.d > cMax - half) { let pen = p2.d - (cMax - half); if (BR) pen = softWall(car, pen, n2x, n2z, 1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, 1, track, t2, w2x, w2z, dt); }
+    // free roam: a marshal post's gap in the barrier (Roam.gapAt) lets the car through; once its centre is past the barrier it is out (car.roam)
+    const gOut = RM && !rd2 && !cor.pit ? (p2.d > cMax - half ? (Math.abs(cMax - wallS(track, p2.s, 1)) < 0.6 && Roam.gapAt(RM, p2.s, 1) ? 1 : 0) : p2.d < cMin + half ? (Math.abs(cMin - wallS(track, p2.s, -1)) < 0.6 && Roam.gapAt(RM, p2.s, -1) ? -1 : 0) : 0) : 0;
+    if (gOut) { if (gOut > 0 ? p2.d > cMax + 0.25 : p2.d < cMin - 0.25) { car.roam = true; car.roamS = p2.s; car.roamSide = gOut; } }
+    else if (p2.d > cMax - half) { let pen = p2.d - (cMax - half); if (BR) pen = softWall(car, pen, n2x, n2z, 1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, 1, track, t2, w2x, w2z, dt); }
     else if (p2.d < cMin + half) { let pen = (cMin + half) - p2.d; if (BR) pen = softWall(car, pen, n2x, n2z, -1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, -1, track, t2, w2x, w2z, dt); }
     // open areas (track.openAreas: paved bays with no barrier along the track there): the wall (the chord, or o.wall's
     // pieces when the bay's wall is rounded) is a wall segment
@@ -63399,6 +63430,7 @@ const Physics = (() => {
       const hc = WD ? BOX.ex * ss + BOX.ez * cc + BOX.rr : Math.min(C.width * 0.5 * cc + C.length * 0.5 * ss, C.length * 0.5);
       if (Math.abs(dist) < hc) hitWall(car, hc - Math.abs(dist), sg * nX, sg * nZ, -1, track, t2, ex * il, ez * il, dt);
     }
+    }   // (not free roam)
 
     // --- derived outputs
     const nch = Math.cos(car.h), nsh = Math.sin(car.h);
@@ -63458,6 +63490,52 @@ const Physics = (() => {
   // way: it is pushed back to where the car is (RaceControl.barSet) while the car decelerates at BP.A along the normal; one
   // Damage hit at x BP.ab of the speed (the first step of the push); returns the penetration left for the rigid wall (> 0
   // once it bottoms out at its dmax; the whole of it when the barrier is rigid there or the hit is light)
+  // the barrier's offset at s on a side (as corridor(): interpolated between samples; left negative)
+  function wallS(track, s, side) { const f = track.wrapS(s) / track.step, i = Math.floor(f) % track.N, j = (i + 1) % track.N, u = f - Math.floor(f), W = side > 0 ? track.wallR : track.wallL; return W[i] + (W[j] - W[i]) * u; }
+  // free roam, a car beyond the barriers (car.roam): the scene's solid faces (segments) and tree trunks (circles) push the car out
+  // (the car as three circles along its length), the soft world edge turns it back, and a marshal gap (or a stretch with no
+  // barrier drawn) back inside the barriers hands it back to the track (car.roam = false) - at its own level on a crossing
+  const RC_R = 0.95, RC_OFF = 1.85, _gnd = { h: 0, gx: 0, gz: 0 };
+  function roamWalls(car, R, track, dt) {
+    const n = Roam.near(R, car.x, car.z, RC_OFF + RC_R + 0.6), S = R.S, Cc = R.C, H = R.hit;
+    if (n) for (let c = -1; c <= 1; c++) {
+      for (let k = 0; k < n; k++) {
+        const ch = Math.cos(car.h), sh = Math.sin(car.h), cx = car.x + ch * RC_OFF * c, cz = car.z + sh * RC_OFF * c, id = H[k];
+        if (id >= 0) {
+          const ax = S[id * 4], az = S[id * 4 + 1], ex = S[id * 4 + 2] - ax, ez = S[id * 4 + 3] - az, l2 = ex * ex + ez * ez;
+          if (l2 < 1e-6) continue;
+          const t = clamp(((cx - ax) * ex + (cz - az) * ez) / l2, 0, 1), dx = ax + ex * t - cx, dz = az + ez * t - cz, d2 = dx * dx + dz * dz;
+          if (d2 >= RC_R * RC_R) continue;
+          const il = 1 / Math.sqrt(l2), d = Math.sqrt(d2);
+          let nx, nz;
+          if (d > 1e-4) { nx = dx / d; nz = dz / d; }
+          else { nx = -ez * il; nz = ex * il; if (nx * car.vx + nz * car.vz < 0) { nx = -nx; nz = -nz; } }
+          hitWall(car, RC_R - d, nx, nz, 1, track, 0, ex * il, ez * il, dt);
+        } else {
+          const q = -1 - id, tx = Cc[q * 3], tz = Cc[q * 3 + 1], rr = RC_R + Cc[q * 3 + 2], dx = tx - cx, dz = tz - cz, d2 = dx * dx + dz * dz;
+          if (d2 >= rr * rr || d2 < 1e-8) continue;
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          hitWall(car, rr - d, nx, nz, 1, track, 0, -nz, nx, dt);
+        }
+      }
+    }
+    // the soft world edge (Roam.edge: bounds + MARGIN): beyond it the car is slowed and pushed back in, held 30 m out at most
+    const e = Roam.edge(R, car.x, car.z);
+    if (e > 0) {
+      const ux = car.x > R.ex1 ? 1 : car.x < R.ex0 ? -1 : 0, uz = car.z > R.ez1 ? 1 : car.z < R.ez0 ? -1 : 0, ul = Math.hypot(ux, uz) || 1, nx = ux / ul, nz = uz / ul;
+      const vn = car.vx * nx + car.vz * nz;
+      if (vn > 0) { const dv = Math.min(vn, (6 + 1.2 * e) * dt); car.vx -= nx * dv; car.vz -= nz * dv; }
+      const k = Math.min(3, 0.15 * e) * dt; car.vx -= nx * k; car.vz -= nz * k;
+      if (e > 30) hitWall(car, e - 30, nx, nz, 1, track, 0, -nz, nx, dt);
+    }
+    car.roamEdge = e;
+    // back inside the barriers?
+    const p2 = track.project(car.x, car.z, car.idx, _p2, false), i = p2.idx;
+    if (p2.d < track.wallR[i] - 0.3 && p2.d > track.wallL[i] + 0.3) {
+      const lvOk = !track.elevRange || !R.ground || Math.abs(R.ground(car.x, car.z) - track.elevAt(p2.s, p2.d)) < 2.5;
+      if (lvOk) car.roam = false;
+    }
+  }
   function softWall(car, pen, nx, nz, side, track, wtx, wtz, dt, race, s) {
     const B = RaceControl.barSoft(track, race, s, side);
     if (!B) return pen;
@@ -63792,6 +63870,7 @@ const Physics = (() => {
     car.steer = car.steerAngle = 0; car.throttle = car.brake = 0;
     car.gear = 1; car.rpm = C.rpmIdle; car.reverse = false; car._revT = 0;
     car.aero = 'corner'; car.aeroT = 0; car.slide = car.lockup = car.wheelspin = 0;
+    car.roam = false; car.roamEdge = -1e9;   // (free roam: back on the track)
     const p = track.project(car.x, car.z, track.idxAt ? track.idxAt(s) : -1);   // (the hint keeps the level at a crossing)
     car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;
   }
@@ -63846,6 +63925,180 @@ const Physics = (() => {
     // driving assists: plan(track, car) -> { v, grip, rev }, info(plan) adds pa / mask, action(v, vp, vHere, pa) line colour
     assist: { plan: assistPlan, info: planInfo, action: lineAction, lineK, LINE, STEER: AST, BRAKE: ABR,
       cue: brakeCue, CUE } };   // cue(track, car, out?) -> the HUD braking cue (P.vb: latest-braking envelope, planInfo)
+})();
+
+
+// ===== src/roam.js =====
+// Apex GP \u2014 free roam world (docs/FREE_ROAM_PLAN.md): the world beyond the barriers for a car that has left the track
+// through a marshal post's gap. Logic only (no THREE / DOM: runs in Node). One world at a time (Roam.cur).
+//
+// Main makes it for a FREE ROAM session (Roam.create(track) -> world.free) before Render3D builds the circuit; while it is
+// being built (Roam.collecting()) Render3D feeds it what the scene really holds:
+//   addSeg(x0, z0, x1, z1)   a solid vertical face (a building's wall, a stand, a barrier, a fence, a pole ...) as its line on the ground
+//   addCircle(x, z, r)       a tree trunk
+//   setGround(fn)            fn(x, z) -> the drawn ground's height (flat circuits: none = 0)
+//   paint(x, z, code)        the surface of a SC m cell (ROAD / GRAVEL / SAND / WATER; unpainted = grass)
+// then finish() packs everything into a spatial hash. Physics (physics.js, car.roam) asks:
+//   gapAt(s, side)           a marshal post's gap in the barrier at s on that side (-1 left / +1 right): the way out / back in
+//   groundAt(x, z, out)      {h, gx, gz}: height + slope (rise per metre along x / z)
+//   surfAt(x, z)             a SURF-like code into Roam's surface table (R.sft: SURF 0..6 + WATER 7)
+//   near(x, z, r)            ids of the obstacles within r (segments >= 0, trees < 0: -1 - k) in R.hit (count returned)
+//   clip(x0, x1, z0, z1)     keep the soft edge inside that box (Render3D: the drawn terrain's extent)
+//   edge(x, z)               m beyond the soft world edge (> 0 = outside; < 0 = inside by that much)
+// Rules (the user, 2026-12-17): grass slipperiness 30 % in free roam, and gravel less sticky than on track (R.sft).
+const Roam = (() => {
+  const CS = 8;          // spatial hash cell (m)
+  const SC = 4;          // surface grid cell (m)
+  const MARGIN = 400;    // soft world edge: track bounds + MARGIN m (plan: bounds + 400 m)
+  const SEG_MAX = 8;     // segments are split into pieces of at most SEG_MAX m (each sits in <= 2 x 2 hash cells)
+  const MAX_SEGS = 1500000;
+  const WATER = 7;
+  const CODE = { ROAD: 0, GRASS: 3, GRAVEL: 4, SAND: 4, PAVED: 2, WATER };
+  let cur = null;
+
+  // the free-roam surface table: the grass at 30 % slipperiness, a gentler gravel, + water (the car wades: big drag)
+  function table() {
+    const base = CFG.grass && CFG.grass.table ? CFG.grass.table(0.3) : CFG.surface, t = base.slice();
+    const gv = CFG.surface[SURF.GRAVEL];
+    t[SURF.GRAVEL] = Object.assign({}, gv, { grip: 0.74, drag: 0.16, latF: 0.95, latFhi: 1.0, wobble: 0.2 });
+    t[WATER] = { name: 'water', grip: 0.45, drag: 2.2, bump: 0.6, latF: 0.8, latR: 0.7, stab: 0.6, wobble: 0.5 };
+    t.g = 0.3;
+    return t;
+  }
+
+  function create(track, opts = {}) {
+    const b = track.bounds, M = opts.margin != null ? +opts.margin : MARGIN;
+    const R = {
+      track, M, x0: b.minX - M, x1: b.maxX + M, z0: b.minZ - M, z1: b.maxZ + M,
+      ex0: b.minX - M, ex1: b.maxX + M, ez0: b.minZ - M, ez1: b.maxZ + M,   // (the soft edge: the box, clipped to the drawn terrain, clip)
+      segs: [], circ: [], seen: new Set(), ground: null, built: false,
+      sft: table(), gaps: [[], []], hit: new Int32Array(512), stamp: null, stampN: 0,
+      surf: null, sNx: 0, sNz: 0, nSeg: 0, nCirc: 0,
+    };
+    // the posts' gaps (RaceControl.layout: a GAP_W m gap in the wall at every post that has one, as Render3D draws it)
+    if (typeof RaceControl !== 'undefined' && track.corners && RaceControl.layout) {
+      try { for (const p of RaceControl.layout(track).posts) if (p.gap) R.gaps[p.side > 0 ? 1 : 0].push(p.gs); } catch (e) { /* no posts */ }
+    }
+    R.gapW = typeof RaceControl !== 'undefined' && RaceControl.GAP_W ? RaceControl.GAP_W : 5;
+    R.sNx = Math.ceil((R.x1 - R.x0) / SC); R.sNz = Math.ceil((R.z1 - R.z0) / SC);
+    R.surf = new Uint8Array(R.sNx * R.sNz).fill(255);
+    cur = R;
+    return R;
+  }
+  const clear = () => { cur = null; };
+  const collecting = () => !!(cur && !cur.built);
+  const inBox = (R, x, z, m) => x >= R.x0 - m && x <= R.x1 + m && z >= R.z0 - m && z <= R.z1 + m;
+
+  function addSeg(x0, z0, x1, z1) {
+    const R = cur; if (!R || R.built || R.nSeg >= MAX_SEGS) return;
+    if (!inBox(R, x0, z0, 40) && !inBox(R, x1, z1, 40)) return;
+    const L = Math.hypot(x1 - x0, z1 - z0); if (!(L > 0.12)) return;
+    // (a quad's two triangles give the same line: one copy; endpoints at 0.2 m, either order)
+    const q = v => Math.round(v * 5);
+    let a = q(x0) * 92821 + q(z0), c = q(x1) * 92821 + q(z1); if (a > c) { const t = a; a = c; c = t; }
+    const key = a * 1.000003 + c * 7.13;
+    if (R.seen.has(key)) return; R.seen.add(key);
+    const n = Math.ceil(L / SEG_MAX);
+    for (let k = 0; k < n; k++) {
+      const u0 = k / n, u1 = (k + 1) / n;
+      R.segs.push(x0 + (x1 - x0) * u0, z0 + (z1 - z0) * u0, x0 + (x1 - x0) * u1, z0 + (z1 - z0) * u1);
+      R.nSeg++;
+    }
+  }
+  function addCircle(x, z, r) {
+    const R = cur; if (!R || R.built || !inBox(R, x, z, 10)) return;
+    R.circ.push(x, z, r); R.nCirc++;
+  }
+  // the soft edge kept inside (x0..x1, z0..z1) (Render3D: its height field's extent less a margin - no driving off the drawn land)
+  function clip(x0, x1, z0, z1) { const R = cur; if (!R) return; R.ex0 = Math.max(R.ex0, x0); R.ex1 = Math.min(R.ex1, x1); R.ez0 = Math.max(R.ez0, z0); R.ez1 = Math.min(R.ez1, z1); }
+  function setGround(fn) { if (cur) cur.ground = typeof fn === 'function' ? fn : null; }
+  function paint(x, z, code) {
+    const R = cur; if (!R) return;
+    const ix = Math.floor((x - R.x0) / SC), iz = Math.floor((z - R.z0) / SC);
+    if (ix < 0 || iz < 0 || ix >= R.sNx || iz >= R.sNz) return;
+    const k = iz * R.sNx + ix, o = R.surf[k];
+    // (water wins over everything, a road over grass / gravel)
+    if (o === 255 || code === WATER || (o !== WATER && code === CODE.ROAD)) R.surf[k] = code;
+  }
+
+  // pack: CSR spatial hash over the world box (cells CS m): cell -> item ids (segment index >= 0, tree -1 - k)
+  function finish() {
+    const R = cur; if (!R || R.built) return R;
+    const nx = Math.ceil((R.x1 - R.x0 + 80) / CS), nz = Math.ceil((R.z1 - R.z0 + 80) / CS), ox = R.x0 - 40, oz = R.z0 - 40;
+    const S = new Float32Array(R.segs), C = new Float32Array(R.circ), nS = S.length / 4, nC = C.length / 3;
+    const cnt = new Uint32Array(nx * nz + 1);
+    const cells = (xa, za, xb, zb, f) => {
+      const i0 = Math.max(0, Math.floor((Math.min(xa, xb) - ox) / CS)), i1 = Math.min(nx - 1, Math.floor((Math.max(xa, xb) - ox) / CS));
+      const j0 = Math.max(0, Math.floor((Math.min(za, zb) - oz) / CS)), j1 = Math.min(nz - 1, Math.floor((Math.max(za, zb) - oz) / CS));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f(j * nx + i);
+    };
+    for (let k = 0; k < nS; k++) cells(S[k * 4], S[k * 4 + 1], S[k * 4 + 2], S[k * 4 + 3], c => cnt[c + 1]++);
+    for (let k = 0; k < nC; k++) { const r = C[k * 3 + 2]; cells(C[k * 3] - r, C[k * 3 + 1] - r, C[k * 3] + r, C[k * 3 + 1] + r, c => cnt[c + 1]++); }
+    for (let c = 0; c < nx * nz; c++) cnt[c + 1] += cnt[c];
+    const ids = new Int32Array(cnt[nx * nz]), fill = cnt.slice(0, nx * nz);
+    for (let k = 0; k < nS; k++) cells(S[k * 4], S[k * 4 + 1], S[k * 4 + 2], S[k * 4 + 3], c => { ids[fill[c]++] = k; });
+    for (let k = 0; k < nC; k++) { const r = C[k * 3 + 2]; cells(C[k * 3] - r, C[k * 3 + 1] - r, C[k * 3] + r, C[k * 3 + 1] + r, c => { ids[fill[c]++] = -1 - k; }); }
+    Object.assign(R, { S, C, cellStart: cnt, ids, hnx: nx, hnz: nz, hox: ox, hoz: oz, built: true,
+      stamp: new Uint32Array(nS + nC + 1), stampN: 0 });
+    R.segs = null; R.circ = null; R.seen = null;   // (MEMORY: the packed copies only)
+    return R;
+  }
+
+  // ---- queries (physics; allocation-free)
+  function gapAt(R, s, side) {
+    const L = R && R.gaps[side > 0 ? 1 : 0]; if (!L || !L.length) return false;
+    const T = R.track, h = R.gapW / 2;
+    for (let k = 0; k < L.length; k++) { const d = T.deltaS(L[k], s); if (d > -h && d < h) return true; }
+    return false;
+  }
+  const groundH = (R, x, z) => (R && R.ground ? R.ground(x, z) : 0);
+  function groundAt(R, x, z, out) {
+    out = out || {};
+    if (!R || !R.ground) { out.h = 0; out.gx = 0; out.gz = 0; return out; }
+    const f = R.ground, h = f(x, z);
+    out.h = h; out.gx = (f(x + 1.5, z) - f(x - 1.5, z)) / 3; out.gz = (f(x, z + 1.5) - f(x, z - 1.5)) / 3;
+    return out;
+  }
+  function surfAt(R, x, z) {
+    if (!R) return SURF.GRASS;
+    const ix = Math.floor((x - R.x0) / SC), iz = Math.floor((z - R.z0) / SC);
+    if (ix < 0 || iz < 0 || ix >= R.sNx || iz >= R.sNz) return SURF.GRASS;
+    const v = R.surf[iz * R.sNx + ix];
+    return v === 255 ? SURF.GRASS : v;
+  }
+  // obstacle ids near (x, z) within r -> R.hit[0..n)
+  function near(R, x, z, r) {
+    if (!R || !R.built) return 0;
+    const i0 = Math.max(0, Math.floor((x - r - R.hox) / CS)), i1 = Math.min(R.hnx - 1, Math.floor((x + r - R.hox) / CS));
+    const j0 = Math.max(0, Math.floor((z - r - R.hoz) / CS)), j1 = Math.min(R.hnz - 1, Math.floor((z + r - R.hoz) / CS));
+    if (i0 > i1 || j0 > j1) return 0;
+    const st = R.stamp, nS = R.S.length / 4;
+    let tag = ++R.stampN; if (tag > 4e9) { st.fill(0); tag = R.stampN = 1; }
+    let n = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const c = j * R.hnx + i;
+      for (let q = R.cellStart[c], e = R.cellStart[c + 1]; q < e; q++) {
+        const id = R.ids[q], u = id >= 0 ? id : nS - 1 - id;
+        if (st[u] === tag) continue; st[u] = tag;
+        if (n >= R.hit.length) { const h2 = new Int32Array(R.hit.length * 2); h2.set(R.hit); R.hit = h2; }
+        R.hit[n++] = id;
+      }
+    }
+    return n;
+  }
+  function edge(R, x, z) {
+    if (!R) return -1e9;
+    return Math.max(R.ex0 - x, x - R.ex1, R.ez0 - z, z - R.ez1);
+  }
+  function stats(R) {
+    R = R || cur; if (!R) return null;
+    return { segs: R.S ? R.S.length / 4 : R.nSeg, trees: R.C ? R.C.length / 3 : R.nCirc, gaps: R.gaps[0].length + R.gaps[1].length,
+      scanMs: Math.round(R.scanMs || 0), box: [Math.round(R.ex0), Math.round(R.ex1), Math.round(R.ez0), Math.round(R.ez1)], ground: !!R.ground,
+      painted: R.surf ? R.surf.reduce((a, v) => a + (v !== 255 ? 1 : 0), 0) : 0, hashKB: R.ids ? Math.round((R.ids.byteLength + R.cellStart.byteLength + R.S.byteLength + R.C.byteLength + R.surf.byteLength) / 1024) : 0 };
+  }
+
+  return { create, clear, collecting, clip, addSeg, addCircle, setGround, paint, finish, gapAt, groundH, groundAt, surfAt, near, edge, stats,
+    CODE, WATER, CS, SC, MARGIN, get cur() { return cur; } };
 })();
 
 
@@ -79664,7 +79917,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-16 21:03';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-17 15:11';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -91911,6 +92164,66 @@ const Render3D = (() => {
   // opts: cast, receive (default true), order (renderOrder), chunk (split into cells of that size, see buildChunks),
   // far (true: hidden once it is entirely beyond the fog, where it would be drawn in pure fog colour anyway), split (a
   // Geo.buildBy key instead of chunk), out (array: every mesh made is pushed to it)
+  // ---- free roam (roam.js; docs/FREE_ROAM_PLAN.md): while Roam collects (a FREE ROAM session's build), every static mesh's solid
+  // vertical faces - triangles within 20 deg of vertical that cover 0.3-1.0 m above the ground there: walls of buildings, stands,
+  // barriers, fences, posts - go to Roam as their line on the ground (the car collides with what is drawn), tree trunks as circles
+  // (bakeTrees), the drawn ground as its height (terrH), roads / car parks / sand / water as its surface grid (roamPaint)
+  const RMS = { on: false, seen: null, n: 0 };
+  function roamScan(g, mw) {
+    if (!g || !g.attributes || RMS.seen.has(g)) return; RMS.seen.add(g);
+    const pa = g.attributes.position; if (!pa || !pa.array || pa.itemSize !== 3 || pa.isInterleavedBufferAttribute) return;
+    roamScanArr(pa.array, g.index && g.index.array ? g.index.array : null, mw && !isIdent(mw) ? mw.elements : null);
+  }
+  const isIdent = m => { const e = m.elements; return e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0 && e[1] === 0 && e[2] === 0 && e[4] === 0 && e[6] === 0 && e[8] === 0 && e[9] === 0; };
+  function roamScanArr(P, I, e) {
+    const R = Roam.cur; if (!R || R.built) return;
+    const t0 = performance.now(); try { roamScanTris(R, P, I, e); } finally { R.scanMs = (R.scanMs || 0) + performance.now() - t0; }
+  }
+  function roamScanTris(R, P, I, e) {
+    const X0 = R.x0 - 40, X1 = R.x1 + 40, Z0 = R.z0 - 40, Z1 = R.z1 + 40, nT = I ? I.length / 3 : P.length / 9, V = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const rd = (vi, o) => { const q = vi * 3; let x = P[q], y = P[q + 1], z = P[q + 2]; if (e) { const xx = e[0] * x + e[4] * y + e[8] * z + e[12], yy = e[1] * x + e[5] * y + e[9] * z + e[13], zz = e[2] * x + e[6] * y + e[10] * z + e[14]; x = xx; y = yy; z = zz; } V[o] = x; V[o + 1] = y; V[o + 2] = z; };
+    for (let t = 0; t < nT; t++) {
+      rd(I ? I[t * 3] : t * 3, 0); rd(I ? I[t * 3 + 1] : t * 3 + 1, 3); rd(I ? I[t * 3 + 2] : t * 3 + 2, 6);
+      const ax = V[0], ay = V[1], az = V[2], bx = V[3], by = V[4], bz = V[5], cx = V[6], cy = V[7], cz = V[8];
+      if ((ax < X0 && bx < X0 && cx < X0) || (ax > X1 && bx > X1 && cx > X1) || (az < Z0 && bz < Z0 && cz < Z0) || (az > Z1 && bz > Z1 && cz > Z1)) continue;
+      const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l2 = nx * nx + ny * ny + nz * nz;
+      if (!(l2 > 1e-8) || ny * ny > 0.117 * l2) continue;   // (|ny| > 0.342: more than 20 deg off vertical)
+      const yLo = Math.min(ay, by, cy), yHi = Math.max(ay, by, cy), g0 = HF ? GH((ax + bx + cx) / 3, (az + bz + cz) / 3) : 0;
+      if (yHi < g0 + 0.3 || yLo > g0 + 1.0) continue;
+      const dab = ux * ux + uz * uz, dac = vx * vx + vz * vz, dbc = (cx - bx) * (cx - bx) + (cz - bz) * (cz - bz);
+      if (dab >= dac && dab >= dbc) Roam.addSeg(ax, az, bx, bz); else if (dac >= dbc) Roam.addSeg(ax, az, cx, cz); else Roam.addSeg(bx, bz, cx, cz);
+      RMS.n++;
+    }
+  }
+  // the roads / car parks / sand / water under the roaming car (Roam's 4 m surface grid; unpainted = grass)
+  function roamPaint() {
+    const R = Roam.cur; if (!R) return;
+    const C = Roam.CODE, cs = Roam.SC, x0 = R.x0 + cs / 2, z0 = R.z0 + cs / 2;
+    if (occ) for (let k = 0; k < occ.g.length; k++) if (occ.g[k] === 4) {   // (vehicle roads, gen_scenery / buildOSM)
+      const x = occ.x0 + (k % occ.nx) * occ.cs, z = occ.z0 + Math.floor(k / occ.nx) * occ.cs;
+      for (let b = 0; b < occ.cs; b += cs) for (let a = 0; a < occ.cs; a += cs) Roam.paint(x + a + 1, z + b + 1, C.ROAD);
+    }
+    const A = osmAreas();
+    if (A) {
+      for (const Rr of A.sand || []) scanRing(Rr, x0, z0, cs, R.sNx, R.sNz, (x, z) => Roam.paint(x, z, C.SAND));
+      for (const Rr of A.water || []) scanRing(Rr, x0, z0, cs, R.sNx, R.sNz, (x, z) => Roam.paint(x, z, C.WATER));
+    }
+    if (waterField || RIV) for (let j = 0; j < R.sNz; j++) for (let i = 0; i < R.sNx; i++) {
+      const x = x0 + i * cs, z = z0 + j * cs;
+      if ((waterField && waterAt(x, z) > 0.5) || (RIV && riverAt(x, z) < RIV.W / 2)) Roam.paint(x, z, C.WATER);
+    }
+  }
+  function roamFinish() {
+    if (!RMS.on) return;
+    try {
+      world.updateMatrixWorld(true);
+      world.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && !(o.material && o.material.transparent && o.material.depthWrite === false) && !(o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 3000)) roamScan(o.geometry, o.matrixWorld); });
+      roamPaint();
+      Roam.setGround(HF ? terrH : null);
+    } catch (e) { console.error('[Render3D] free roam world failed:', e); }
+    RMS.on = false; RMS.seen = null;
+  }
   const CHUNK = 320, CHUNK_TRIS = 2500;   // (CHUNK_TRIS: fewer triangles per cell on average -> cells of twice the size, see buildChunks)
   function addMesh(geo, mat, opts = {}) {
     let parts;
@@ -91922,6 +92235,7 @@ const Render3D = (() => {
     for (const g of parts) {
       own(g);
       const m = new THREE.Mesh(g, mat);
+      if (RMS.on && !opts.noRefl) roamScan(g, null);   // (free roam: its solid faces, before the upload drops the arrays)
       m.castShadow = !!opts.cast; m.receiveShadow = opts.receive !== false;
       if (opts.order != null) m.renderOrder = opts.order;
       m.matrixAutoUpdate = false; m.updateMatrix();
@@ -94124,6 +94438,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     if (ENV.trans) TH.nightFalloff = 0;   // (a time-of-day change: no ground darkened for good beyond the lights)
     world = new THREE.Group(); world.name = 'track'; world.matrixAutoUpdate = false;   // (PERF: static, see init)
     FL.on = true; FL.list = []; FL.bytes = 0;
+    RMS.on = typeof Roam !== 'undefined' && Roam.collecting() && Roam.cur.track === T; RMS.seen = RMS.on ? new Set() : null; RMS.n = 0;   // (free roam: collect the world)
     scene.add(world);
     csm = csmOf(T);
     const sc = T.scenery || {};
@@ -94138,6 +94453,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     try { xInit(); } catch (e) { console.error('[Render3D] crossings failed:', e); XC = null; }
     try { tunInit(); } catch (e) { console.error('[Render3D] tunnel roads failed:', e); TUNR = null; }
     HF = null; TERR = null; try { HF = makeHeightField(); } catch (e) { console.error('[Render3D] height field failed:', e); HF = null; }
+    if (RMS.on && HF) Roam.clip(HF.x0 + 60, HF.x0 + (HF.nx - 1) * HF.cs - 60, HF.z0 + 60, HF.z0 + (HF.nz - 1) * HF.cs - 60);   // (free roam: the edge on the drawn land)
     try { xValley(); } catch (e) { console.error('[Render3D] xValley failed:', e); }
     try { crValley(); } catch (e) { console.error('[Render3D] crValley failed:', e); }
     try { famField(); } catch (e) { console.error('[Render3D] famField failed:', e); }
@@ -94162,6 +94478,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       todLightsInit(); applyTod(ENV.ph); todLights();
       atm.envPh = ENV.ph; makeEnvMap(); for (const m of wetMats) m.envMap = shared.env || null;
     }
+    roamFinish();   // (free roam: the rest of the scene's faces, the surfaces, the ground; Roam.finish is main's)
     fwInit();   // (night tracks: the fireworks' pool + programs, hidden until the winner's flag)
     releaseAtlases();
     FL.on = false; flushUploads();
@@ -94484,7 +94801,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // run fn with the given Geos placed rigidly at base height y (instead of following the ground per vertex)
   function rigidAt(gs, y, fn) { const old = gs.map(g => g && g.yR); for (const g of gs) if (g) g.yR = HF ? y : null; try { fn(); } finally { gs.forEach((g, k) => { if (g) g.yR = old[k]; }); } }
   // surface height under a car: the track's own formula (the rendered surface matches it to ~1 cm)
-  const carY = (c) => (HF && T.elevAt && c.s != null ? T.elevAt(c.s, c.d || 0) : HF ? GH(c.x, c.z) : 0);
+  const carY = (c) => (c.roam ? (HF ? terrH(c.x, c.z) : 0) : HF && T.elevAt && c.s != null ? T.elevAt(c.s, c.d || 0) : HF ? GH(c.x, c.z) : 0);   // (free roam beyond the barriers: the drawn ground)
   const _rgO = { tx: 1, tz: 0 };   // (render: a pit road's direction, track.pit.roadGrade)
 
   // terrain vertex heights on the S-node lattice: the field less the 0.35 m sink under the corridor, then lowered where a
@@ -98930,6 +99247,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       if (qb > qa) strip(-hw - 1.5, hw + 1.5, cA, 0.07, Math.max(0, qa - 1), Math.min(n - 1, qb + 1), false);
       for (const e of [-hw + 0.3, hw - 0.3]) strip(e - 0.12, e + 0.12, cL, 0.1, 0, n - 1, true);
       for (let q = 0; q < n; q += 2) for (let e = -hw - 2; e <= hw + 2; e += occ.cs * 0.5) { const [nx, nz] = nrm(q); occMark(P[q][0] + nx * e, P[q][1] + nz * e, 2); }
+      if (RMS.on) for (let q = 0; q < n; q++) for (let e = -hw - 1; e <= hw + 1; e += 2) { const [nx, nz] = nrm(q); Roam.paint(P[q][0] + nx * e, P[q][1] + nz * e, Roam.CODE.ROAD); }   // (free roam: tarmac)
       // the gates: red / white bars across the road 1.2 m on the junction's side of each closure (the bay's wall there)
       for (const [gd, dir] of [[g0, -1], [g1, 1]]) {
         if (!(gd > 0 && gd < Lr)) continue;
@@ -98960,6 +99278,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         if (!ok(x + cs / 2, z + cs / 2)) continue;
         g.quad([x, GH(x, z) + 0.06, z], [x + cs, GH(x + cs, z) + 0.06, z], [x + cs, GH(x + cs, z + cs) + 0.06, z + cs], [x, GH(x, z + cs) + 0.06, z + cs], [0, 1, 0], cPv);
         occMark(x + cs / 2, z + cs / 2, 2);
+        if (RMS.on) Roam.paint(x + cs / 2, z + cs / 2, Roam.CODE.ROAD);   // (free roam: paved)
       }
       // bays: rows 6 m apart across the long side, 2.8 m wide, cars nose to the row's line
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, R = Math.hypot(x1 - x0, z1 - z0) / 2, share = clamp(+lot.cars || 0, 0, 1);
@@ -103594,6 +103913,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
         const s = (kind === 2 ? 0.85 + r * 0.35 : kind === 4 ? 0.6 + r * 0.8 : kind >= 5 ? 0.75 + r * 0.6 : 0.75 + r * 0.9), sy = s * (0.85 + hash(k) * 0.35);
         q.setFromAxisAngle(Y_UP, hash(k * 3.1) * TAU);
         m4.compose(v.set(x, GH(x, z), z), q, sv.set(s, sy, s)); m4.toArray(M, j * 16);
+        if (RMS.on && kind !== 4 && kind !== 6) Roam.addCircle(x, z, 0.3 * s);   // (free roam: a trunk; bushes / agaves are driven through)
         const tl = tintK[kind] || tints;
         tint.copy(tl[Math.floor(hash(k * 7.7) * tl.length)]).multiplyScalar(0.85 + hash(k * 1.3) * 0.3);
         C[j * 3] = tint.r; C[j * 3 + 1] = tint.g; C[j * 3 + 2] = tint.b; K[j] = kind;
@@ -103642,6 +103962,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
   // trees) the first time the cell is shown in full (cullWorld; e.g. a free / aerial camera). 5-95 MB per track.
   function treeCell(mkHi, gl, mat, lodD) {   // (mkHi: () => the full-detail Geo; gl: the low-detail Geo)
     const gh = mkHi();
+    if (RMS.on && gh.i.length) roamScanArr(gh.p, gh.i, null);   // (free roam: the trunks)
     if (!gh.i.length) { addMesh(gl, mat, { cast: false, far: false, noRefl: true }); return; }
     const tmp = new THREE.BufferGeometry(); tmp.setAttribute('position', new THREE.Float32BufferAttribute(gh.p, 3)); tmp.computeBoundingSphere();
     const bs = tmp.boundingSphere;
@@ -104868,7 +105189,11 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
       // (a pit road, d = side * roadD + e: its own slope and direction, track.pit.roadGrade - the lap's grade / curvature /
       // tangent at the road's s made the pitch jump between 0 and twice the slope every 10-30 m on Silverstone's roads)
       const rg = HF && T && car.s != null && T.pit && T.pit.roadGrade && Math.abs(car.d || 0) > T.pit.roadD / 2 ? T.pit.roadGrade(car.s, _rgO) : null;
-      if (rg != null) {
+      if (car.roam) {   // free roam, beyond the barriers: on the drawn ground, pitch / roll from its slope along / across the heading
+        y = carY(car);
+        if (HF) { const ch = Math.cos(car.h), sh = Math.sin(car.h), d = 1.6, gx = (terrH(car.x + d, car.z) - terrH(car.x - d, car.z)) / (2 * d), gz = (terrH(car.x, car.z + d) - terrH(car.x, car.z - d)) / (2 * d);
+          sf = gx * ch + gz * sh; pitch = Math.atan(sf); broll = -Math.atan(-gx * sh + gz * ch); }
+      } else if (rg != null) {
         y = carY(car);
         const dh = car.h - Math.atan2(_rgO.tz, _rgO.tx);
         sf = rg * Math.cos(dh); pitch = Math.atan(sf); broll = -Math.atan(-rg * Math.sin(dh));
@@ -107548,7 +107873,7 @@ const HUD = (() => {
   function updateMap(G, dt) {
     const tr = G.track;
     if (!tr) return;
-    const mm = G.settings && G.settings.minimap, mode = mm === 'off' ? 'off' : mm === 'zoom' && tr.px && tr.nx && tr.N ? 'zoom' : 'full';
+    const mm = G.free && G.settings && G.settings.minimap !== 'off' ? 'zoom' : G.settings && G.settings.minimap, mode = mm === 'off' ? 'off' : mm === 'zoom' && tr.px && tr.nx && tr.N ? 'zoom' : 'full';
     if (mode !== MAP.mode) {   // (Settings / pause menu changed it: relayout in the new mode)
       MAP.mode = mode; MAP.dirty = true; ZM.h = null;
       setC(E.map, 'is-off', mode === 'off'); setC(E.map, 'is-zoom', mode === 'zoom');
@@ -107763,13 +108088,13 @@ const HUD = (() => {
       if (Math.abs(ZM.h) > 1e4) ZM.h -= Math.round(ZM.h / TAU) * TAU;
     }
     // world (x, z) -> canvas: rotate so the heading points up (-Y), k device px per metre, the car in the centre
-    const R = Math.min(w, h) / 2, k = R / ZOOM_R, rot = -Math.PI / 2 - ZM.h, a = Math.cos(rot) * k, b = Math.sin(rot) * k;
+    const zR = G.free ? ZOOM_R * 1.6 : ZOOM_R, R = Math.min(w, h) / 2, k = R / zR, rot = -Math.PI / 2 - ZM.h, a = Math.cos(rot) * k, b = Math.sin(rot) * k;
     const e = w / 2 - (a * cx - b * cz), f = h / 2 - (b * cx + a * cz), U = u / k, X0 = w / 2, Y0 = h / 2;
     ZM.k = k; ZM.rot = rot; ZM.cx = cx; ZM.cz = cz; ZM.e = e; ZM.f = f;
     g.save();
     g.fillStyle = 'rgba(9,11,16,0.72)'; g.fillRect(0, 0, w, h);   // backdrop (the edge fade below turns it into a soft round shade)
     g.setTransform(a, b, -b, a, e, f);
-    const vr = ZOOM_R + 20;   // cull: chunk boxes clear of the view square are skipped
+    const vr = zR + 20;   // cull: chunk boxes clear of the view square are skipped
     const near = q => !(q.x1 < cx - vr || q.x0 > cx + vr || q.z1 < cz - vr || q.z0 > cz + vr);
     // pit lane under the track: a faint edge, then its surface
     const pl = ZM.pit;
@@ -107809,6 +108134,11 @@ const HUD = (() => {
     g.lineWidth = 2.2 * U; g.stroke(ZM.sfT);
     g.strokeStyle = COL.yellow; g.lineWidth = 0.85 * U; g.stroke(ZM.secT);
     g.strokeStyle = '#ffffff'; g.lineWidth = 1.2 * U; g.stroke(ZM.sfT);
+    // free roam (roam.js): the world's edge, a red dashed frame
+    const FW = G.world && G.world.free;
+    if (FW && (cx - FW.ex0 < vr || FW.ex1 - cx < vr || cz - FW.ez0 < vr || FW.ez1 - cz < vr)) {
+      g.setLineDash([6 * U, 4 * U]); g.strokeStyle = COL.red; g.lineWidth = 1.4 * U; g.strokeRect(FW.ex0, FW.ez0, FW.ex1 - FW.ex0, FW.ez1 - FW.ez0); g.setLineDash([]);
+    }
     g.setTransform(1, 0, 0, 1, 0, 0);
     // other cars: two-tone team dots (as the full map), only those inside the circle
     const lim = (R + 3 * u) * (R + 3 * u);
@@ -109328,7 +109658,7 @@ const Menu = (() => {
     full: 'Full contact damage: a hard hit costs wing parts, a big crash is a retirement. New front wing in the pits ~9 s.',
   };
   const OPT = {
-    mode: [['race', 'QUICK RACE'], ['timetrial', 'TIME TRIAL'], ['championship', 'CHAMPIONSHIP']],
+    mode: [['race', 'QUICK RACE'], ['timetrial', 'TIME TRIAL'], ['championship', 'CHAMPIONSHIP'], ['freeroam', 'FREE ROAM']],
     laps: [3, 5, 10, 15, 20, 25].map(n => [n, String(n)]),   // (20: user 2026-10-28)
     difficulty: [['adaptive', 'ADAPTIVE'], ['easy', 'EASY'], ['medium', 'MEDIUM'], ['hard', 'HARD'], ['extreme', 'EXTREME']],
     compound: [['A', 'AUTO'], ['S', 'SOFT'], ['M', 'MEDIUM'], ['H', 'HARD'], ['I', 'INTERMEDIATE'], ['W', 'WET']],   // A = the tyre the conditions call for
@@ -109727,7 +110057,7 @@ const Menu = (() => {
       label2: () => (qNSess() < 2 ? 'Session length' : 'Q' + (i + 1) + ' length'),
       showIf: () => S.grid === 'qfull' && S.qualiLen === 'custom' && i < qNSess(), get: () => S.qualiCustom['q' + (i + 1)], set: v => { S.qualiCustom = Object.assign({}, S.qualiCustom, { ['q' + (i + 1)]: v }); } })),
     { k: 'qualiDay', label: 'Qualifying day', type: 'cycle', opts: OPT.qualiDay, raceOnly: true, tab: 'race', showIf: () => S.grid === 'qfull' && (S.weather === 'dynamic' || S.mode === 'championship') },
-    { k: 'compound', label: 'Starting tyre', type: 'cycle', opts: () => OPT.compound.map(o => (o[0] === 'A' ? ['A', autoLabel(S.weather)] : o)), ring: true, tab: 'race', showIf: () => S.mode === 'timetrial' },   // races: chosen on the pre-race screen
+    { k: 'compound', label: 'Starting tyre', type: 'cycle', opts: () => OPT.compound.map(o => (o[0] === 'A' ? ['A', autoLabel(S.weather)] : o)), ring: true, tab: 'race', showIf: () => S.mode === 'timetrial' || S.mode === 'freeroam' },   // races: chosen on the pre-race screen
     // quick race / time trial: one race's conditions (time of day starts on the circuit's default). Championship: every
     // round has its own (CIRCUITS tab calendar); a season in progress shows the next round's here
     { k: 'timeOfDay', label: 'Time of day', type: 'cycle', tab: 'race', showIf: () => S.mode !== 'championship',
@@ -109735,7 +110065,7 @@ const Menu = (() => {
     { k: 'todTo', label: 'Time of day change', type: 'cycle', tab: 'race', showIf: () => S.mode !== 'championship' && S.timeOfDay !== 'dynamic',
       opts: () => OPT.todTo.filter(o => o[0] === 'none' || todOk(S.timeOfDay, o[0])).map(o => [o[0], o[0] === 'none' ? o[1] : todTxt(S.timeOfDay, o[0])]),
       get: () => (todOk(S.timeOfDay, S.todTo) ? S.todTo : 'none'), set: v => { S.todTo = v; } },
-    { k: 'todMins', label: 'Time of day change over', type: 'cycle', opts: OPT.todMins, tab: 'race', showIf: () => S.mode === 'timetrial' && !!sesTod().to },
+    { k: 'todMins', label: 'Time of day change over', type: 'cycle', opts: OPT.todMins, tab: 'race', showIf: () => (S.mode === 'timetrial' || S.mode === 'freeroam') && !!sesTod().to },
     { k: 'weather', label: 'Weather', type: 'cycle', opts: OPT.weather, tab: 'race', showIf: () => S.mode !== 'championship' },
     { k: 'weatherStart', label: 'Weather at the start', type: 'cycle', opts: OPT.wxCond, tab: 'race', showIf: () => S.mode !== 'championship' && S.weather === 'custom' },
     { k: 'weatherEnd', label: 'Weather at the end', type: 'cycle', opts: OPT.wxCond, tab: 'race', showIf: () => S.mode !== 'championship' && S.weather === 'custom' },
@@ -110129,7 +110459,7 @@ const Menu = (() => {
   // touch devices (mobile.js): the TOUCH & TILT settings tab, touch-first controls entries
   const MOB = () => (typeof Mobile !== 'undefined' ? Mobile : null);
   const touchUI = () => { const m = MOB(); return !!m && (m.touch || m.active); };
-  const MODE_NAME = { race: 'QUICK RACE', timetrial: 'TIME TRIAL', championship: 'CHAMPIONSHIP' };
+  const MODE_NAME = { race: 'QUICK RACE', timetrial: 'TIME TRIAL', championship: 'CHAMPIONSHIP', freeroam: 'FREE ROAM' };
   let page = 'setup', tabI = 0;
   // championship: a new season starts on the CIRCUITS tab (calendar picker); a season in progress keeps its rounds.
   // Settings: its groups (sections without a row yet are left out)
@@ -111142,7 +111472,7 @@ const Menu = (() => {
     const L = lists[name];
     if (!L) return;
     const sc = seasonCfg(); if (sc) for (const k of SEASON_KEYS) if (k in sc) S[k] = sc[k];
-    const tt = S.mode === 'timetrial';
+    const tt = S.mode === 'timetrial' || S.mode === 'freeroam';   // (free roam: a time trial's rows, no race)
     for (const it of L.items) {
       const el = it.el;
       if (it.type === 'cycle') {
@@ -111225,7 +111555,7 @@ const Menu = (() => {
     E.teamDrv.textContent = team ? '· ' + drvName().toUpperCase() + '  #' + drvNumber(team) + (seasonTeam() != null ? '  ·  ' + team.name.toUpperCase() + ' · THIS SEASON' : '') : '';   // (a season in progress: its own driver + team, fixed)
     const tabs = tabsOf(), last = tabI >= tabs.length - 1;
     E.startTxt.textContent = page === 'settings' ? 'DONE' : !last ? 'NEXT: ' + TAB_NAME[tabs[tabI + 1]] :
-      S.mode === 'timetrial' ? 'START TIME TRIAL' : S.mode === 'championship' ? (champInProgress() ? 'CONTINUE CHAMPIONSHIP' : 'START CHAMPIONSHIP') : 'START RACE';
+      S.mode === 'timetrial' ? 'START TIME TRIAL' : S.mode === 'freeroam' ? 'START FREE ROAM' : S.mode === 'championship' ? (champInProgress() ? 'CONTINUE CHAMPIONSHIP' : 'START CHAMPIONSHIP') : 'START RACE';
     E.note.innerHTML = page !== 'settings' ? noteHTML() : bindCap ? '<b>PRESS THE NEW KEY</b> · ESC CANCELS · DEL CLEARS'
       : curTab() === 'controls' && bindNote ? esc(bindNote) : 'SAVED AUTOMATICALLY';
     E.pgTitle.textContent = page === 'settings' ? 'SETTINGS' : MODE_NAME[S.mode] || 'RACE';
@@ -111252,7 +111582,7 @@ const Menu = (() => {
     const seen = t => { const i = tabsOf().indexOf(t); return i < 0 || i <= tabI; };
     return `<div class="agp-mn-ptitle">SUMMARY</div>` + row('MODE', MODE_NAME[S.mode]) + (seen(S.mode === 'championship' ? 'rounds' : 'circuit') ? trk : '') +
       (seen('team') ? (team ? row('TEAM', team.name) : '') + row('DRIVER', drvName() + (team ? '  #' + drvNumber(team) : '')) : '') +
-      (seen('race') ? (S.mode !== 'timetrial' ? row('RACE', S.laps + ' LAPS · ' + fieldNow() + ' CARS · ' + S.difficulty + ' AI') + (S.grid === 'qfull' ? row('QUALIFYING', qSumTxt()) : '') : '') + row('CONDITIONS', S.mode !== 'championship' ? wxText(S) + ' · ' + (S.timeOfDay === 'dynamic' ? 'dynamic: ' : '') + sesTodTxt().toLowerCase() : champInProgress() ? 'next round: ' + condTxt(nextCond()) : 'dynamic · each circuit\'s race time') : '') +
+      (seen('race') ? (S.mode !== 'timetrial' && S.mode !== 'freeroam' ? row('RACE', S.laps + ' LAPS · ' + fieldNow() + ' CARS · ' + S.difficulty + ' AI') + (S.grid === 'qfull' ? row('QUALIFYING', qSumTxt()) : '') : '') + row('CONDITIONS', S.mode !== 'championship' ? wxText(S) + ' · ' + (S.timeOfDay === 'dynamic' ? 'dynamic: ' : '') + sesTodTxt().toLowerCase() : champInProgress() ? 'next round: ' + condTxt(nextCond()) : 'dynamic · each circuit\'s race time') : '') +
       (seen('setup') ? row('CAR SETUP', S.mode === 'championship' ? 'saved per circuit' : (st => `front wing ${st.fw} · rear wing ${st.rw}`)(getSetup(S.trackId))) : '');
   }
   function wxText(s) {
@@ -111274,6 +111604,7 @@ const Menu = (() => {
   const fieldNow = () => { const f = seasonField(); return f ? f.length : S.fieldSize || 10; };
   function noteHTML() {
     if (S.mode === 'timetrial') return 'SOLO RUN · UNLIMITED LAPS · BEAT YOUR GHOST';
+    if (S.mode === 'freeroam') return 'NO RACE · LEAVE THE TRACK THROUGH THE MARSHAL GAPS · R RETURNS YOU TO THE TRACK';
     if (S.mode !== 'championship') return `${S.laps} LAPS · ${fieldNow()} CARS · ${S.difficulty.toUpperCase()} AI`;
     if (champInProgress()) {
       const ch = gState().champ;
@@ -111387,6 +111718,7 @@ const Menu = (() => {
     const items = [
       { k: 'race', label: 'QUICK RACE', sub: `ONE RACE AGAINST ${(S.fieldSize || 10) - 1} ${(S.fieldSize || 10) > 2 ? 'RIVALS' : 'RIVAL'}`, act: () => openPage('setup', 'race') },
       { k: 'tt', label: 'TIME TRIAL', sub: 'SOLO LAPS · CHASE YOUR GHOST', act: () => openPage('setup', 'timetrial') },
+      { k: 'roam', label: 'FREE ROAM', sub: 'NO RACE · DRIVE OFF THE TRACK AND EXPLORE', act: () => openPage('setup', 'freeroam') },
     ];
     if (inProg) {
       items.push({ k: 'champC', label: 'CONTINUE CHAMPIONSHIP', sub: roundTxt(ch, ch.round),   // "ROUND 3 / 7 · SERRANO · WET · DAY"
@@ -113367,7 +113699,7 @@ const Menu = (() => {
   const stP = v => (isNum(v) && v > 0 ? 'P' + v : '\u2014');
   const stSec = t => (isNum(t) && t > 0 ? t.toFixed(t < 10 ? 2 : 1) + ' S' : '\u2014');
   const stDate = t => { try { return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase(); } catch (e) { return ''; } };
-  const ST_MODE = { race: 'QUICK RACE', championship: 'CHAMPIONSHIP', timetrial: 'TIME TRIAL', quali: 'QUALIFYING' };
+  const ST_MODE = { race: 'QUICK RACE', championship: 'CHAMPIONSHIP', timetrial: 'TIME TRIAL', quali: 'QUALIFYING', freeroam: 'FREE ROAM' };
   const ST_COND = { dry: 'DRY', damp: 'DAMP', light: 'LIGHT RAIN', heavy: 'HEAVY RAIN' };
   const ST_DIFF = { adaptive: 'ADAPTIVE', easy: 'EASY', medium: 'MEDIUM', hard: 'HARD', extreme: 'EXTREME' };
   function stPaint(top) {
@@ -117094,6 +117426,12 @@ const Net = (() => {
     E.box = root.querySelector('[data-r="box"]');
     E.emoFeed = document.createElement('div'); E.emoFeed.className = 'agp-net-emofeed'; root.appendChild(E.emoFeed);   // (outside the re-rendered box)
     root.addEventListener('click', onClick);
+    root.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('agp-tg-list')) tgMore(e.target); }, { capture: true, passive: true });   // (TRACK tab card lists)
+    addEventListener('resize', () => { if (E.box) E.box.querySelectorAll('.agp-net-tgs .agp-tg-list').forEach(tgMore); });
+    root.addEventListener('wheel', e => {   // a card row that scrolls sideways (portrait): the mouse wheel scrolls it
+      const l = e.target.closest && e.target.closest('.agp-net-tgs .agp-tg-list');
+      if (l && l.scrollWidth - l.clientWidth > 2 && l.scrollHeight - l.clientHeight <= 2 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { l.scrollLeft += e.deltaY; e.preventDefault(); }
+    }, { passive: false });
     root.addEventListener('pointerdown', e => { if (e.button === 0) held = nowMs(); }, true);
     const up = () => { const h = held; if (h) setTimeout(() => { if (held !== h) return; held = 0; if (pendR) { pendR = false; render(); } }, 0); };   // (after the click has been handled; not a newer press)
     addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
@@ -117204,6 +117542,7 @@ const Net = (() => {
       case 'set': { const row = ROWS.find(r => r.k === a.dataset.k); if (row) cycleSetting(row, +a.dataset.d || 1); break; }
       case 'wxshuf': wxShuffle(); break;
       case 'trkrnd': randomTrack(); break;
+      case 'trk': if (v && U.layoutBase(C.room.settings.trackId) !== v) pickTrack(v); break;
       case 'layprev': case 'laynext': { const row = ROWS.find(r => r.k === 'layout'); if (row && row.show(C.room.settings)) cycleSetting(row, act === 'layprev' ? -1 : 1); break; }
       case 'me': cycleMe(a.dataset.k, +a.dataset.d || 1); break;
       case 'tyre': { const p = meP(); if (p && /^[ASMHIW]$/.test(v) && p.compound !== v) { p.compound = v; setMe({ compound: v }); render(); } break; }   // (drawn now, the room message confirms)
@@ -117219,7 +117558,12 @@ const Net = (() => {
     if (!isHost() || C.room.phase !== 'lobby') return;
     const st = C.room.settings, ids = trackIds(C.room.tracks), pool = ids.filter(id => id !== st.trackId);
     if (!pool.length) return;
-    const row = ROWS.find(r => r.k === 'trackId'), v = pool[Math.floor(Math.random() * pool.length)], o = row.set(st, v);
+    pickTrack(pool[Math.floor(Math.random() * pool.length)]);
+  }
+  // the host picks a circuit (a card, RANDOM): sent as the trackId setting (+ its laps / time of day, the row's set)
+  function pickTrack(v) {
+    if (!isHost() || C.room.phase !== 'lobby' || !TRACK_DATA[v]) return;
+    const st = C.room.settings, row = ROWS.find(r => r.k === 'trackId'), o = row.set(st, v);
     setRoomSettings(o);
     for (const p of C.room.players) if (p.id !== C.room.you) p.ready = false;
     Object.assign(st, o); render();
@@ -117391,6 +117735,36 @@ const Net = (() => {
     return `<h4>TRACK${rnd} <span>${race ? 'RACE' : 'TIME TRIAL · GHOSTS'}</span></h4><div class="agp-net-trk"><b>${esc(trName(id))}</b>` +
       `<span>${esc(U.trackCountry(d.country).toUpperCase())}${L ? ` · ${(L / 1000).toFixed(2)} KM` : ''}${n ? ` · ${n} TURNS` : ''} · ${esc(lapsTxt)}</span>${layArrows(st)}${svg}</div>`;
   }
+  // the TRACK tab's circuit cards (the menu's .agp-tg / .agp-card look; the map an SVG, trackSVG): the room's circuits
+  // (C.room.tracks) in two groups; the chosen one's card shows its layout + \u2039 \u203a to switch it. ed: the host in the lobby
+  function trkCards(st, ed) {
+    const ids = trackIds(C.room && C.room.tracks), cur = U.layoutBase(st.trackId);
+    const card = id => {
+      const lid = id === cur ? st.trackId : id, d = TRACK_DATA[lid] || {}, svg = trackSVG(lid), L = trackLen[lid] || 0, n = trkSvg['n:' + lid] | 0, lays = U.layoutsOf(id), sel = id === cur;
+      const meta = [L ? (L / 1000).toFixed(2) + ' KM' : '', n ? n + ' TURNS' : ''].filter(Boolean).join(' \u00b7 ');
+      const lay = sel && lays.length > 1 ? `<i class="agp-card-lname">${esc(((d.layoutName) || 'FULL').toUpperCase())} \u00b7 ${lays.indexOf(lid) + 1}/${lays.length}</i>` +
+        (ed ? '<i class="agp-card-lay is-l" data-a="layprev" role="button" title="Previous layout (the room gets it)"><i class="agp-chev l"></i></i><i class="agp-card-lay is-r" data-a="laynext" role="button" title="Next layout (the room gets it)"><i class="agp-chev r"></i></i>' : '') : '';
+      return `<div class="agp-card${sel ? ' is-sel' : ''}${lays.length > 1 ? ' has-lay' : ''}${ed ? '' : ' is-lock'}"${ed ? ` data-a="trk" data-v="${esc(id)}" role="button"` : ''}><div class="agp-card-imgw">${svg || '<div class="agp-net-nomap">PREVIEW UNAVAILABLE</div>'}${lay}</div>` +
+        `<div class="agp-card-txt"><b>${esc(trName(lid))}</b><span class="agp-card-cty">${esc(U.trackCountry(d.country).toUpperCase())}</span><span class="agp-card-meta">${meta}</span></div></div>`;
+    };
+    const groups = [['real', 'REAL CIRCUITS', 'REAL-WORLD LAYOUTS'], ['fict', 'FICTIONAL CIRCUITS', 'APEX GP ORIGINALS']]
+      .map(([g, t, sub]) => ({ g, t, sub, ids: ids.filter(id => U.isRealTrack(TRACK_DATA[id]) === (g === 'real')) })).filter(x => x.ids.length);
+    return groups.map(x => `<section class="agp-tg is-${x.g}"><header class="agp-tg-hd"><b>${x.t}</b><em>${x.ids.length}</em><span>${x.sub}</span><i class="agp-tg-more"></i></header><div class="agp-tg-list">${x.ids.map(card).join('')}</div></section>`).join('') ||
+      '<div class="agp-card-none">CIRCUITS UNAVAILABLE</div>';
+  }
+  // reg, keeping the scroll of the region's lists (a new pick rewrites the cards: the lists stay where they were)
+  function regKeep(name, html) {
+    const el = E.box.querySelector(`[data-reg="${name}"]`), pos = el ? Array.from(el.querySelectorAll('.agp-tg-list'), l => [l.scrollTop, l.scrollLeft]) : [];
+    reg(name, html);
+    if (el) el.querySelectorAll('.agp-tg-list').forEach((l, i) => { if (pos[i]) { l.scrollTop = pos[i][0]; l.scrollLeft = pos[i][1]; } tgMore(l); });
+  }
+  // each group's list scrolls on its own (as the menu's): the head's SCROLL hint + the fades say there is more that way
+  function tgMore(l) {
+    const h = l.scrollWidth - l.clientWidth > 4, v = l.scrollHeight - l.clientHeight > 4, g = l.parentNode;
+    g.classList.toggle('is-scroll', h || v); g.classList.toggle('is-hscroll', h && !v);
+    l.classList.toggle('has-more', h && !v ? l.scrollWidth - l.scrollLeft - l.clientWidth > 4 : l.scrollHeight - l.scrollTop - l.clientHeight > 4);
+    l.classList.toggle('has-less', h && !v ? l.scrollLeft > 4 : l.scrollTop > 4);
+  }
   // (a circuit with layouts: the layout's name, \u2039 \u203a for the host in the lobby (hover / focus shows them; touch: always), as the menu's cards)
   function layArrows(st) {
     const L = U.layoutsOf(st.trackId); if (L.length < 2) return '';
@@ -117500,6 +117874,9 @@ const Net = (() => {
       <section class="agp-net-rules"><h4>RULES <span data-reg="rby"></span></h4><div class="agp-net-rcs" data-reg="rules"></div></section></div>`;
   const LV_SKEL = `<div class="agp-net-lv"><div class="agp-net-numbox"><label>CAR NUMBER</label><input data-r="num" class="agp-net-numin" inputmode="numeric" maxlength="2" autocomplete="off" spellcheck="false">` +
     `<b class="agp-net-btn" data-a="num" role="button">SET</b><span class="agp-net-numerr" data-reg="numerr"></span><small>1 - 99 · NO TWO DRIVERS IN THE ROOM SHARE A NUMBER</small></div><div class="agp-net-lvg" data-reg="lvgrid"></div></div>`;
+  // host TRACK tab (user 2026-12-17): as the quick race's CIRCUIT step, every circuit as a card in two groups (REAL |
+  // FICTIONAL, each its own scrolling grid); MODE / LAPS and the chosen circuit's panel beside them
+  const TRK_SKEL = `<div class="agp-net-hp is-trk"><section class="agp-net-panel is-side"><h4 data-reg="htitle"></h4><div data-reg="hrows"></div><div class="agp-net-trkside" data-reg="hside"></div></section><section class="agp-net-tgs" data-reg="tgrid"></section></div>`;
   const HOST_SKEL = `<div class="agp-net-hp"><section class="agp-net-panel"><h4 data-reg="htitle"></h4><div data-reg="hrows"></div></section><section class="agp-net-panel is-side" data-reg="hside"></section></div>`;
   function render1() {
     scr = C.room ? 'room' : 'connect';
@@ -117510,7 +117887,7 @@ const Net = (() => {
     if (!host && HTABS.some(t => t[0] === tab)) tab = 'ov';
     if (!me && tab === 'lv') tab = 'ov';
     const built = skel('room|' + tab + '|' + host, `<header class="agp-net-top" data-reg="top"></header>${note}<nav class="agp-net-tabs" data-reg="tabs"></nav>
-      <div class="agp-net-page is-${tab}">${tab === 'ov' ? OV_SKEL : tab === 'lv' ? LV_SKEL : HOST_SKEL}</div><div data-reg="err"></div>
+      <div class="agp-net-page is-${tab}">${tab === 'ov' ? OV_SKEL : tab === 'lv' ? LV_SKEL : tab === 'track' ? TRK_SKEL : HOST_SKEL}</div><div data-reg="err"></div>
       <footer class="agp-net-foot" data-reg="foot"></footer><div class="agp-net-emow" data-reg="emo"></div>`);
     const slots = st.humanSlots || MAXC, n = R.players.length;
     reg('top', `${backHTML('leave', 'LEAVE ROOM')}${titleHTML('LOBBY')}<div class="agp-net-codebox">${R.locked ? `<i class="agp-net-lk" title="Locked: joining needs the code">${LOCK_SVG}</i>` : ''}<span>ROOM CODE</span><b class="agp-net-code">${NC.fmtCode(R.code)}</b><em data-a="copy" role="button">COPY</em></div>${connHTML()}`);
@@ -117533,9 +117910,10 @@ const Net = (() => {
       reg('numerr', numErr ? esc(numErr) : '');
       reg('lvgrid', me ? liveryHTML(me) : '');
     } else {
-      const ed = host && lobbyPh, rows = ROWS.filter(r => ROW_TAB[r.k] === tab && rowOn(r, st));
+      const ed = host && lobbyPh, rows = ROWS.filter(r => ROW_TAB[r.k] === tab && rowOn(r, st) && (tab !== 'track' || (r.k !== 'trackId' && r.k !== 'layout')));   // (TRACK: the cards pick the circuit + layout)
       reg('htitle', `${(HTABS.find(t => t[0] === tab) || ['', ''])[1]} <span>${ed ? 'CLICK OR USE \u2039 \u203a TO CHANGE' : 'LOCKED WHILE A SESSION RUNS'}</span>`);
       reg('hrows', rows.map(r => `<div class="agp-net-row${ed ? ' is-edit' : ''}"><span>${r.label}</span>${ed ? `<i data-a="set" data-k="${r.k}" data-d="-1" role="button">\u2039</i>` : ''}<b${ed ? ` data-a="set" data-k="${r.k}" data-d="1"` : ''}>${esc(optLabel(r, st))}</b>${ed ? `<i data-a="set" data-k="${r.k}" data-d="1" role="button">\u203a</i>` : ''}</div>`).join(''));
+      if (tab === 'track') regKeep('tgrid', trkCards(st, ed));
       reg('hside', tab === 'track' ? trackHTML(st, true) : tab === 'wx' ? wxHTML(st, true) : `<h4>RULES OVERVIEW</h4><div class="agp-net-rcs is-col">${rulesHTML(st)}</div>`);
     }
     reg('err', errHTML());
@@ -117827,6 +118205,16 @@ const Net = (() => {
 .agp-net-lvg{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));align-content:start;gap:.5em}
 .agp-net-lvg .agp-sw{cursor:pointer}.agp-net-lvg .agp-sw.is-taken{opacity:.38;cursor:not-allowed}
 .agp-net-hp{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.4em}
+.agp-net-hp.is-trk{grid-template-columns:minmax(17em,.62fr) minmax(0,1.7fr)}
+.agp-net-hp.is-trk .agp-net-panel.is-side{display:flex;flex-direction:column;min-height:0}
+.agp-net-trkside{flex:1;min-height:9em;display:flex;flex-direction:column;margin-top:1em}
+.agp-net-trkside h4{margin-top:0}
+.agp-net-tgs{min-height:0;display:flex;gap:1em}
+.agp-net-tgs .agp-card{flex:none}
+.agp-net-tgs .agp-card .agp-net-map{display:block;width:100%;height:auto;aspect-ratio:2.1;margin:0;padding:.5em 0;box-sizing:border-box;background:radial-gradient(ellipse at 50% 55%,#242a38,#12141b 78%)}
+.agp-net-tgs .agp-card:not(.is-sel) .agp-net-map .i{stroke:rgba(225,230,238,.75)}
+.agp-net-tgs .agp-card.is-lock{cursor:default}.agp-net-tgs .agp-card.is-lock:hover{transform:none}
+.agp-net-nomap{display:flex;align-items:center;justify-content:center;aspect-ratio:2.1;font:700 .7em/1 var(--agp-fd);letter-spacing:.14em;color:var(--agp-dim)}
 .agp-net-hp .agp-net-row{grid-template-columns:minmax(0,12em) 1.9em minmax(0,1fr) 1.9em}
 .agp-net-emow{position:absolute;right:3.4em;bottom:6.2em;z-index:4}
 .agp-net-emop{width:34em;padding:1em 1.1em;border-radius:.35em;background:rgba(14,16,22,.97);box-shadow:0 .6em 2em rgba(0,0,0,.5),inset 0 0 0 .1em rgba(255,255,255,.1)}
@@ -117864,8 +118252,12 @@ const Net = (() => {
 .agp-net-rpin>.agp-net-err{flex-basis:100%}
 .agp-net-rme{margin:1.2em 0;text-align:center;font:700 .8em/1.4 var(--agp-fd);letter-spacing:.16em;color:var(--agp-dim)}
 [data-reg="err"]:not(:empty){flex:none;margin-top:1em}
-@media (max-width:1100px),(max-height:560px){.agp-net-ov,.agp-net-hp,.agp-net-brw{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.agp-net-rules{grid-column:1}
+@media (max-width:1100px),(max-height:560px){.agp-net-hp.is-trk{grid-template-columns:minmax(15em,.5fr) minmax(0,1.7fr)}.agp-net-trkside .agp-net-map{flex:none;height:12em}.agp-net-tgs{height:36em}
+  .agp-net-ov,.agp-net-hp,.agp-net-brw{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.agp-net-rules{grid-column:1}
   .agp-net-panel,.agp-net-lvg,.agp-net-rml,.agp-net-bl{overflow:visible}.agp-net-page{flex:none}.agp-net-emow{right:1.2em}}
+/* (TRACK tab: side by side down to phone widths; only there the circuit panel and the groups stack) */
+@media (max-width:720px){.agp-net-hp.is-trk{grid-template-columns:minmax(0,1fr)}.agp-net-tgs{flex-direction:column}}
+@media (max-aspect-ratio:1/1){.agp-net-tgs{height:auto;flex-direction:column}.agp-net-tgs .agp-tg{flex:none}}   /* (portrait: each group one row that scrolls sideways, as the menu's) */
 @media (max-width:720px){.agp-net-ov .agp-net-pl{grid-template-columns:.34em 2.3em minmax(0,1fr) 2.4em 5.6em}.agp-net-ov .agp-net-pl>.agp-net-tm,.agp-net-ov .agp-net-pl>.agp-net-ping{display:none}
   .agp-net-emop{width:min(34em,90vw)}.agp-net-rm{grid-template-columns:1.6em minmax(0,1fr) 4em 6em}.agp-net-rm>span:nth-of-type(1){display:none}}
 .agp-net-emofeed{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);padding:6px 14px;background:rgba(8,10,16,.8);border-radius:4px;font-size:13px;font-weight:700;letter-spacing:1px;color:#27d7f5;opacity:0;pointer-events:none}
@@ -118905,7 +119297,7 @@ const Game = (() => {
   }
 
   function wearPerMetre(settings, track, attract) {
-    if (attract || settings.mode === 'timetrial' || settings.tyreWear === 'off') return 0;
+    if (attract || settings.mode === 'timetrial' || settings.mode === 'freeroam' || settings.tyreWear === 'off') return 0;
     const mult = settings.tyreWear === 'high' ? 2 : 1;
     return mult / (Math.max(settings.laps, CFG.tyre.minRefLaps) * track.length);
   }
@@ -118940,7 +119332,8 @@ const Game = (() => {
     if (M.reelUI) { try { M.reelUI.init(); } catch (e) { M.reelUI = null; } }
     // contact damage (damage.js): the feature is on (the Damage setting, default OFF, picks the level); ?damage=0 hides it (localStorage apexgp.damage)
     M.damage = typeof Damage !== 'undefined' ? Damage : null;   // (Game.modules.damage: tests)
-    M.rc = typeof RaceControl !== 'undefined' ? RaceControl : null;   // (Game.modules.rc: race control, tests)
+    M.rc = typeof RaceControl !== 'undefined' ? RaceControl : null;
+    M.roam = typeof Roam !== 'undefined' ? Roam : null;   // (Game.modules.roam: free roam's world, tests)   // (Game.modules.rc: race control, tests)
     if (typeof Damage !== 'undefined') {
       try { if (params.has('damage')) localStorage.setItem('apexgp.damage', params.get('damage') === '0' ? '0' : '1'); Damage.enabled = localStorage.getItem('apexgp.damage') !== '0'; } catch (e) { Damage.enabled = params.get('damage') !== '0'; }
     }
@@ -119114,6 +119507,10 @@ const Game = (() => {
     if (M.reelUI && M.reelUI.playing) M.reelUI.stop(true);
     G.attract = attract;
     if (attract) settings = attractScene();
+    // FREE ROAM (docs/FREE_ROAM_PLAN.md, roam.js): the player's car alone, no race - underneath a time trial without timing,
+    // ghost, PBs, stats, race control, penalties, wear or damage; the marshal posts' gaps lead out into the world (world.free)
+    const free = G.free = !attract && settings.mode === 'freeroam';
+    roamUI(free);
     // championship: this round's own weather + time of day (G.champ.conds; the global settings are left as they are)
     // and its team + driver: a season keeps the ones it started with (G.champ.team / drivers), whatever the settings say now
     if (!attract && settings.mode === 'championship' && G.champ && Array.isArray(G.champ.rounds)) {
@@ -119145,7 +119542,7 @@ const Game = (() => {
     const opts = {
       grid: settings.grid, gridPos: settings.gridPos, playerName: settings.playerName, playerNumber: settings.playerNumber, penalties: settings.penalties !== false, pitExitPen: settings.pitExitPen === true, investigations: settings.investigations !== false, penaltyLevel: settings.penaltyLevel,
       weather: settings.weather, driverNames: champNames,
-      mode: attract ? 'race' : settings.mode, laps: attract ? 99 : settings.laps, difficulty: settings.difficulty,
+      mode: attract ? 'race' : free ? 'timetrial' : settings.mode, laps: attract ? 99 : settings.laps, difficulty: settings.difficulty,
       playerTeam: settings.teamIndex, playerCompound: settings.compound, tyreWear: attract ? 'off' : settings.tyreWear,
       twoCompound: settings.twoCompound, seed, attract,
       spread: !attract && !netS,   // (a single-player quick race: the AI cars in a real grid's order, seeded per race - race.js carSpread)
@@ -119155,6 +119552,7 @@ const Game = (() => {
       championship: !attract && settings.mode === 'championship' ? G.champ : null,
       setup: attract ? null : (settings.setups && settings.setups[G.track.id]) || null,   // this circuit's wings (championship: each round's own)
     };
+    if (free) Object.assign(opts, { raceControl: { on: false, fail: false, crash: 'off' }, penaltyLevel: 'off', penalties: false, investigations: false });
     if (lv) Object.assign(opts, { playerTeam: lv.slot, customTeam: lv.team });   // (custom livery; the tower code stays the player's name code, the number your race number) [UF]
     const keep = !attract && !netS ? gridKeepNext : null;
     if (!attract) gridKeepNext = null;
@@ -119171,9 +119569,10 @@ const Game = (() => {
       track: G.track, cars: G.cars, race: G.race, events: G.events, weather: G.weather,
       assists: attract ? { tc: true, abs: true } : settings.assists,
       wearPerMetre: attract ? 0 : M.race && M.race.wearPerMetre ? M.race.wearPerMetre(G.race, G.track) : wearPerMetre(settings, G.track, attract),   // (circuit x race-day wear, Race.wearPerMetre)
-      grassSlip: attract || !CFG.grass ? undefined : CFG.grass.val(settings.grassSlip),   // (Physics + AI: CFG.grass.table; multiplayer: the room's)
+      grassSlip: attract || !CFG.grass ? undefined : free ? 0.3 : CFG.grass.val(settings.grassSlip),   // (free roam: 30 %, the user 2026-12-17)
+      free: free && typeof Roam !== 'undefined' ? Roam.create(G.track) : null,   // (free roam: the world beyond the barriers, filled by Render3D's build)   // (Physics + AI: CFG.grass.table; multiplayer: the room's)
       // contact damage (damage.js, flag): races only; multiplayer: the room's (server-authoritative: this client only reports)
-      damage: typeof Damage === 'undefined' || attract || settings.mode === 'timetrial' ? null
+      damage: typeof Damage === 'undefined' || attract || settings.mode === 'timetrial' || free ? null
         : netS ? Damage.worldFor(settings.damage, true) : Damage.world(settings.damage || 'off'),
     };
     G.brains.clear();
@@ -119184,7 +119583,9 @@ const Game = (() => {
     }
     for (const car of G.cars) car.assists = car.isPlayer && !attract ? null : { tc: true, abs: true };
     if (G.player) G.player.stability = attract ? 1 : 0.82;
+    if (!free && typeof Roam !== 'undefined') Roam.clear();
     if (M.r3d) { M.r3d.loadTrack(G.track); M.r3d.setCars(G.cars); }
+    if (free && G.world.free) { Roam.finish(); if (G.player) G.player.aeroLock = true; }
     if (M.r2d) { M.r2d.loadTrack(G.track); M.r2d.setCars(G.cars); }
     G.view = attract ? 'chase' : settings.view;
     applyView();
@@ -119215,7 +119616,7 @@ const Game = (() => {
       if (G.champ.wxSeed == null) { G.champ.wxSeed = (Math.random() * 1e9) | 0; saveChamp(); }
       ws = (G.champ.wxSeed + 7919 * (G.champ.round || 0)) >>> 0;
     }
-    const laps = attract || settings.mode === 'timetrial' ? 0 : settings.laps;
+    const laps = attract || settings.mode === 'timetrial' || settings.mode === 'freeroam' ? 0 : settings.laps;
     return withTod(Weather.create({ mode, timeOfDay: tod, track: G.track, laps, seed: ws,
       custom: { start: settings.weatherStart, end: settings.weatherEnd, when: settings.weatherWhen } }), settings, attract);
   }
@@ -119470,7 +119871,7 @@ const Game = (() => {
         const ev = G.events[i];
         if (M.dev) M.dev.event(ev);   // (dev overlay: the log of penalties / deleted laps)
         if (M.honk) { try { M.honk.event(G, ev); } catch (e) { /* honk: never in the way */ } }   // (raceEnd: honk points + level-up toast)
-        if (!G.attract) { if (M.hud) M.hud.onEvent(ev); if (M.sfx && audioReady) M.sfx.onEvent(ev); }
+        if (!G.attract) { if (M.hud && !G.free) M.hud.onEvent(ev); if (M.sfx && audioReady && !(G.free && /^(lap|sector|finish|pb)/.test(ev.type))) M.sfx.onEvent(ev); }
         onEvent(ev);
       }
       G.events.length = 0; qCall = false;
@@ -119520,6 +119921,34 @@ const Game = (() => {
     if (gh && isFinite(gh.vx)) { const d = on ? lead : -lead; gh.x += gh.vx * d; gh.z += gh.vz * d; gh.h += gh.r * d; }
   }
 
+  // ---------- free roam (roam.js, docs/FREE_ROAM_PLAN.md) ----------
+  // the page: html.agp-roam hides the race widgets (tower, timing, race control, braking cue; styles.css "Free roam"), a tag top left
+  // says where the car is and how to get back; banners when the car leaves / rejoins the circuit and near the world's edge
+  const RM = { el: null, out: null, edgeT: 0, hint: 0, txt: '' };
+  function roamUI(on) {
+    document.documentElement.classList.toggle('agp-roam', !!on); document.documentElement.classList.remove('agp-roam-out');
+    RM.out = null; RM.edgeT = 0; RM.hint = on ? 1.2 : 0; RM.txt = '';
+    if (!on) { if (RM.el) RM.el.style.display = 'none'; return; }
+    if (!RM.el) {
+      const host = el('hud') || document.body, e = RM.el = document.createElement('div');
+      e.className = 'agp-roamtag';
+      e.innerHTML = '<b>FREE ROAM</b><span></span><em><kbd>R</kbd>BACK TO THE TRACK</em>';
+      host.appendChild(e);
+    }
+    RM.el.style.display = '';
+  }
+  function roamTick(dt) {
+    const P = G.player; if (!P || !G.world || !G.world.free) return;
+    const out = !!P.roam;
+    if (RM.hint > 0 && (RM.hint -= dt) <= 0 && M.hud && M.hud.flash) M.hud.flash('FREE ROAM', { sub: 'DRIVE OUT THROUGH THE GAPS AT THE MARSHAL POSTS', color: '#8fd3ff', duration: 5, key: 'roam' });
+    if (RM.out !== null && out !== RM.out && M.hud && M.hud.flash) M.hud.flash(out ? 'OFF THE CIRCUIT' : 'BACK ON THE CIRCUIT', { sub: out ? 'R TAKES YOU BACK TO THE TRACK' : '', color: out ? '#ffd54a' : '#19e06a', duration: 2.5, key: 'roam' });
+    RM.out = out;
+    const e = out ? P.roamEdge : -1e9;
+    if (e > -40 && (RM.edgeT -= dt) <= 0 && M.hud && M.hud.flash) { RM.edgeT = 2.2; M.hud.flash(e > 0 ? 'EDGE OF THE WORLD' : 'NEARING THE EDGE', { sub: 'TURN BACK', color: '#ff5a4f', duration: 2, key: 'roamEdge' }); }
+    const t = out ? 'OFF THE CIRCUIT' : P.inPitLane ? 'PIT LANE' : 'ON THE CIRCUIT';
+    if (RM.el && t !== RM.txt) { RM.txt = t; RM.el.children[1].textContent = t; RM.el.classList.toggle('is-out', out); document.documentElement.classList.toggle('agp-roam-out', out); }
+  }
+
   // QF: an engineer error is logged (the first, then 1 in 600) and the engineer keeps running (it was switched off for good)
   let engErrN = 0;
   function engErr(what, e) { if (engErrN++ % 600 === 0) console.error('[' + what + '] error ' + engErrN + ':', e); }
@@ -119554,6 +119983,7 @@ const Game = (() => {
     Physics.collide(cars, dt, G.events, G.world);
     if (gm) rwGhosts(cars, dt);
     if (M.race) M.race.update(G, dt);
+    if (G.free) { G.time += dt; roamTick(dt); return; }   // (free roam: no telemetry, stats, engineer, adaptive AI, reel or rewind)
     if (M.telemetry) { try { M.telemetry.step(G, dt); } catch (e) { M.telemetry = null; console.error(e); } }   // never breaks the game
     if (M.stats) { try { M.stats.step(G, dt); } catch (e) { M.stats = null; console.error(e); } }   // (stats: distance, top speed, passes)
     if (M.eng) { try { M.eng.step(G, dt); } catch (e) { engErr('engineer', e); } }                   // (logged, never switched off)
@@ -119698,6 +120128,10 @@ const Game = (() => {
 
   function onEvent(ev) {
     if (G.attract) return;
+    if (G.free) {   // (free roam: no PB / ghost saves, stats or results; the garage hands the car straight back)
+      if (ev.type === 'ttGarage' && ev.car === G.player && M.race && M.race.garageGo) M.race.garageGo(G, {});
+      return;
+    }
     if (ev.type[0] === 'q' && G.race && G.race.qs) qEvent(ev);   // (qualifying: qGarage / qEnd / qElim / qDone)
     // wings changed at a pit stop: remembered for this circuit (settings.setups, as on the setup screen)
     if (ev.type === 'setupChange' && ev.car === G.player && G.track && ev.setup) {
@@ -119884,7 +120318,7 @@ const Game = (() => {
     else inp.hold = false;
   }
   function onRewind() {
-    if (!M.rewind || G.screen !== 'race' || G.attract || !G.paused || (M.net && M.net.live())) return false;
+    if (!M.rewind || G.free || G.screen !== 'race' || G.attract || !G.paused || (M.net && M.net.live())) return false;
     const r = M.rewind.go(G);
     if (!r || !r.ok) return false;
     acc = 0; G.events.length = 0; resultsTimer = -1;
@@ -119920,6 +120354,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-16 21:03 -->
+<!-- Apex GP build 2026-12-17 15:11 -->
 </body>
 </html>

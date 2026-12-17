@@ -7295,8 +7295,10 @@ const Physics = (() => {
   let WD = null;   // the world being stepped when it has contact damage (world.damage, damage.js), else null
   const sfTable = w => (w && w.grassSlip != null && CFG.grass ? CFG.grass.table(w.grassSlip) : CFG.surface);
   const axle = { grip: 1, drag: 0, kerb: false, off: 0, lat: 1, stab: 1, wob: 0 };
-  function axleSurface(track, s, dAxle) {
-    const s1 = track.surface(s, dAxle - HALF_TRACK), s2 = track.surface(s, dAxle + HALF_TRACK);
+  function axleSurface(track, s, dAxle) { return fillAxle(track.surface(s, dAxle - HALF_TRACK), track.surface(s, dAxle + HALF_TRACK)); }
+  // free roam (roam.js, car.roam): the axle at world (x, z) heading (ch, sh), its wheels on Roam's surface grid
+  function roamAxle(R, x, z, ch, sh) { return fillAxle(Roam.surfAt(R, x + sh * HALF_TRACK, z - ch * HALF_TRACK), Roam.surfAt(R, x - sh * HALF_TRACK, z + ch * HALF_TRACK)); }
+  function fillAxle(s1, s2) {
     const p1 = SFT[s1] || SFT[0], p2 = SFT[s2] || SFT[0];
     axle.grip = (p1.grip + p2.grip) * 0.5;
     axle.drag = (p1.drag + p2.drag) * 0.5;
@@ -7309,7 +7311,7 @@ const Physics = (() => {
     axle.wob = ((p1.wobble || 0) + (p2.wobble || 0)) * 0.5;
     return axle;
   }
-  const isOff = sf => sf === SURF.GRASS || sf === SURF.GRAVEL || sf === SURF.RUNOFF || sf === SURF.WALL;
+  const isOff = sf => sf === SURF.GRASS || sf === SURF.GRAVEL || sf === SURF.RUNOFF || sf === SURF.WALL || sf === 7;   // (7: free roam's water, roam.js)
 
   // ---------- driving assists (human player only) ----------
   // assists.steer / assists.brake = 'off' | 'light' | 'strong' act on a human's input (input.kb present: main / net pins and
@@ -7746,7 +7748,7 @@ const Physics = (() => {
     if (car.isPlayer && input && input.kb != null) input = pitAssist(car, input, dt, world);
     else if (car._pitAs) car._pitAs = car.pitAssist = car.pitBend = 0;
     const h = dt / SUB;
-    SFT = sfTable(world);
+    SFT = world.free && world.free.sft ? world.free.sft : sfTable(world);   // (free roam: its own table, roam.js - grass 30 %, softer gravel)
     WD = world.damage ? world : null;   // (contact damage: the rounded-box wall contacts, Damage.hit)
     for (let i = 0; i < SUB; i++) substep(car, input, h, world, i === 0);
     if (WD && (car.dmg || car.dmgSpin > 0 || car.dmgAir > 0 || car.dmgSpark > 0)) Damage.carStep(car, dt, world);
@@ -7759,8 +7761,11 @@ const Physics = (() => {
     const E = CFG.energy;
 
     // --- track relation
-    const p = track.project(car.x, car.z, car.idx, _p, true, car.d > 2500 || car.d < -2500);   // (pit roads: road coordinates + frame, p.road >= 0; onRd: a tunnel road under the lap stays the car's while it is on it)
-    car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;   // (lv: a crossing's level, see lvX)
+    // free roam (world.free = Roam's world, roam.js): a car beyond the barriers (car.roam) drives on the world - its ground,
+    // surfaces and obstacles - not the track's corridor; it still keeps its nearest track point (s, d, idx) for the maps
+    const RM = world.free || null, RO = !!(RM && car.roam);
+    const p = RO ? track.project(car.x, car.z, car.idx, _p, false) : track.project(car.x, car.z, car.idx, _p, true, car.d > 2500 || car.d < -2500);   // (pit roads: road coordinates + frame, p.road >= 0; onRd: a tunnel road under the lap stays the car's while it is on it)
+    car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = !RO && track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;   // (lv: a crossing's level, see lvX)
     const ti = p.idx, ttx = p.road >= 0 ? p.tx : track.tx[ti], ttz = p.road >= 0 ? p.tz : track.tz[ti];
 
     const ch = Math.cos(car.h), sh = Math.sin(car.h);
@@ -7812,7 +7817,7 @@ const Physics = (() => {
     } else if (car.reverse) { car.reverse = false; car._revT = 0; car.gear = 1; }
 
     // --- active aero (edge-triggered request only on the first substep)
-    car.inStraightZone = !car.inPitLane && !car.aeroLock && track.zoneAt(car.s) >= 0;
+    car.inStraightZone = !RM && !car.inPitLane && !car.aeroLock && track.zoneAt(car.s) >= 0;
     if (first && inp.aeroPress) {
       if (car.aero === 'corner' && car.inStraightZone) car.aero = 'straight';
       else if (car.aero === 'straight') car.aero = 'corner';
@@ -7845,13 +7850,13 @@ const Physics = (() => {
     const sF = car.s + A * cosRel, dF = car.d + A * sinRel;
     const sR = car.s - B * cosRel, dR = car.d - B * sinRel;
     const sFw = track.wrapS(sF), sRw = track.wrapS(sR);
-    const af = axleSurface(track, sFw, dF);
+    const af = RO ? roamAxle(RM, car.x + A * ch, car.z + A * sh, ch, sh) : axleSurface(track, sFw, dF);
     const gF = af.grip, dragF = af.drag, kerbF = af.kerb, offF = af.off, stabF = af.stab, wobF = af.wob;
     const latFm = af.latF + (af.latFhi - af.latF) * smooth((speed - 17) / 16);   // 60 -> 120 km/h
-    const ar = axleSurface(track, sRw, dR);
+    const ar = RO ? roamAxle(RM, car.x - B * ch, car.z - B * sh, ch, sh) : axleSurface(track, sRw, dR);
     const gR = ar.grip, dragR = ar.drag, kerbR = ar.kerb, offR = ar.off, latRm = ar.latR, stabR = ar.stab, wobR = ar.wob;
     car.onKerb = kerbF || kerbR;
-    car.surface = track.surface(car.s, car.d);
+    car.surface = RO ? Roam.surfAt(RM, car.x, car.z) : track.surface(car.s, car.d);
     car.offTrack = offF + offR >= 1.5;
     let kerbJolt = 0;
     if (car.onKerb && speed > 5) { car._kerbPhase += speed * dt / 1.2; kerbJolt = Math.sin(car._kerbPhase * Math.PI) * 0.06; }
@@ -7864,7 +7869,7 @@ const Physics = (() => {
     // only the tyre forces below use the water under each axle)
     const Wx = world.weather, wetL = Wx ? Wx.wet || 0 : 0;
     let wet = wetL, wetF = wetL, wetR = wetL;
-    if (Wx && Wx.field && Wx.dynamic && typeof Weather !== 'undefined' && Weather.wetAxle) {
+    if (!RO && Wx && Wx.field && Wx.dynamic && typeof Weather !== 'undefined' && Weather.wetAxle) {
       wetF = Weather.wetAxle(Wx, sFw, dF); wetR = Weather.wetAxle(Wx, sRw, dR); wet = (wetF + wetR) * 0.5;
     }
     const wear = wearGrip(car.tyre.wear, comp.cliff) * (car.rcG > 0 ? car.rcG : 1);   // (race control: cold tyres after an SC restart, car.rcG)
@@ -7999,14 +8004,19 @@ const Physics = (() => {
     let FxL = FxFc + FxR - (Fdrag + resist) * vLong * invSp;
     // elevation: gravity along the slope (grade = dElev/ds in the racing direction; flat tracks have none; a pit road: its
     // own slope along it, track.pit.roadGrade, as drawn)
-    if (track.grade) {
+    if (track.grade && !RO) {
       const gr = (p.road >= 0 && track.pit.roadGrade ? track.pit.roadGrade(car.s) : track.grade[ti]) || 0;
       if (gr) FxL -= C.mass * CFG.g * gr * cosRel;
     }
     let FyL = FyFc + FyR - (Fdrag + resist) * vLat * invSp;
     // road crown (track.crown, e.g. a 2 % street camber): gravity along the surface towards the nearer edge, smooth across
     // the centreline (track.crownGrad = dHeight/dd, 0 off the asphalt and on uncrowned tracks)
-    if (track.crown) {
+    if (RO && RM.ground) {   // free roam: gravity along the drawn ground's slope (roam.js groundAt; flat circuits: none)
+      Roam.groundAt(RM, car.x, car.z, _gnd);
+      const gx = clamp(_gnd.gx, -0.7, 0.7), gz = clamp(_gnd.gz, -0.7, 0.7);
+      FxL -= C.mass * CFG.g * (gx * ch + gz * sh); FyL -= C.mass * CFG.g * (-gx * sh + gz * ch);
+    }
+    if (track.crown && !RO) {
       const cg = track.crownGrad(car.s, car.d);
       if (cg) { const Fc = -C.mass * CFG.g * cg; FxL += Fc * sinRel; FyL += Fc * cosRel; }
     }
@@ -8052,7 +8062,9 @@ const Physics = (() => {
     car.x += car.vx * dt;
     car.z += car.vz * dt;
 
-    // --- walls
+    // --- walls (free roam beyond the barriers: the world's obstacles + its edge instead, roamWalls)
+    if (RO) roamWalls(car, RM, track, dt);
+    else {
     const p2 = track.project(car.x, car.z, car.idx, _p2, true, car.d > 2500 || car.d < -2500);
     const cor = track.corridor(p2.s, p2.d, _cor);
     const t2 = p2.idx, rd2 = p2.road >= 0;   // (on a pit road: its own frame for the walls)
@@ -8064,7 +8076,10 @@ const Physics = (() => {
     const BR = !rd2 && !cor.pit && world.race && world.race.rc && world.race.rc.on && world.race.rc.bar && typeof RaceControl !== 'undefined' ? world.race : null;
     let cMax = cor.max, cMin = cor.min;
     if (BR && BR.rc.bar.length) { cMax += RaceControl.barW(track, BR, p2.s, 1); cMin -= RaceControl.barW(track, BR, p2.s, -1); }
-    if (p2.d > cMax - half) { let pen = p2.d - (cMax - half); if (BR) pen = softWall(car, pen, n2x, n2z, 1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, 1, track, t2, w2x, w2z, dt); }
+    // free roam: a marshal post's gap in the barrier (Roam.gapAt) lets the car through; once its centre is past the barrier it is out (car.roam)
+    const gOut = RM && !rd2 && !cor.pit ? (p2.d > cMax - half ? (Math.abs(cMax - wallS(track, p2.s, 1)) < 0.6 && Roam.gapAt(RM, p2.s, 1) ? 1 : 0) : p2.d < cMin + half ? (Math.abs(cMin - wallS(track, p2.s, -1)) < 0.6 && Roam.gapAt(RM, p2.s, -1) ? -1 : 0) : 0) : 0;
+    if (gOut) { if (gOut > 0 ? p2.d > cMax + 0.25 : p2.d < cMin - 0.25) { car.roam = true; car.roamS = p2.s; car.roamSide = gOut; } }
+    else if (p2.d > cMax - half) { let pen = p2.d - (cMax - half); if (BR) pen = softWall(car, pen, n2x, n2z, 1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, 1, track, t2, w2x, w2z, dt); }
     else if (p2.d < cMin + half) { let pen = (cMin + half) - p2.d; if (BR) pen = softWall(car, pen, n2x, n2z, -1, track, w2x, w2z, dt, BR, p2.s); if (pen > 0) hitWall(car, pen, n2x, n2z, -1, track, t2, w2x, w2z, dt); }
     // open areas (track.openAreas: paved bays with no barrier along the track there): the wall (the chord, or o.wall's
     // pieces when the bay's wall is rounded) is a wall segment
@@ -8098,6 +8113,7 @@ const Physics = (() => {
       const hc = WD ? BOX.ex * ss + BOX.ez * cc + BOX.rr : Math.min(C.width * 0.5 * cc + C.length * 0.5 * ss, C.length * 0.5);
       if (Math.abs(dist) < hc) hitWall(car, hc - Math.abs(dist), sg * nX, sg * nZ, -1, track, t2, ex * il, ez * il, dt);
     }
+    }   // (not free roam)
 
     // --- derived outputs
     const nch = Math.cos(car.h), nsh = Math.sin(car.h);
@@ -8157,6 +8173,52 @@ const Physics = (() => {
   // way: it is pushed back to where the car is (RaceControl.barSet) while the car decelerates at BP.A along the normal; one
   // Damage hit at x BP.ab of the speed (the first step of the push); returns the penetration left for the rigid wall (> 0
   // once it bottoms out at its dmax; the whole of it when the barrier is rigid there or the hit is light)
+  // the barrier's offset at s on a side (as corridor(): interpolated between samples; left negative)
+  function wallS(track, s, side) { const f = track.wrapS(s) / track.step, i = Math.floor(f) % track.N, j = (i + 1) % track.N, u = f - Math.floor(f), W = side > 0 ? track.wallR : track.wallL; return W[i] + (W[j] - W[i]) * u; }
+  // free roam, a car beyond the barriers (car.roam): the scene's solid faces (segments) and tree trunks (circles) push the car out
+  // (the car as three circles along its length), the soft world edge turns it back, and a marshal gap (or a stretch with no
+  // barrier drawn) back inside the barriers hands it back to the track (car.roam = false) - at its own level on a crossing
+  const RC_R = 0.95, RC_OFF = 1.85, _gnd = { h: 0, gx: 0, gz: 0 };
+  function roamWalls(car, R, track, dt) {
+    const n = Roam.near(R, car.x, car.z, RC_OFF + RC_R + 0.6), S = R.S, Cc = R.C, H = R.hit;
+    if (n) for (let c = -1; c <= 1; c++) {
+      for (let k = 0; k < n; k++) {
+        const ch = Math.cos(car.h), sh = Math.sin(car.h), cx = car.x + ch * RC_OFF * c, cz = car.z + sh * RC_OFF * c, id = H[k];
+        if (id >= 0) {
+          const ax = S[id * 4], az = S[id * 4 + 1], ex = S[id * 4 + 2] - ax, ez = S[id * 4 + 3] - az, l2 = ex * ex + ez * ez;
+          if (l2 < 1e-6) continue;
+          const t = clamp(((cx - ax) * ex + (cz - az) * ez) / l2, 0, 1), dx = ax + ex * t - cx, dz = az + ez * t - cz, d2 = dx * dx + dz * dz;
+          if (d2 >= RC_R * RC_R) continue;
+          const il = 1 / Math.sqrt(l2), d = Math.sqrt(d2);
+          let nx, nz;
+          if (d > 1e-4) { nx = dx / d; nz = dz / d; }
+          else { nx = -ez * il; nz = ex * il; if (nx * car.vx + nz * car.vz < 0) { nx = -nx; nz = -nz; } }
+          hitWall(car, RC_R - d, nx, nz, 1, track, 0, ex * il, ez * il, dt);
+        } else {
+          const q = -1 - id, tx = Cc[q * 3], tz = Cc[q * 3 + 1], rr = RC_R + Cc[q * 3 + 2], dx = tx - cx, dz = tz - cz, d2 = dx * dx + dz * dz;
+          if (d2 >= rr * rr || d2 < 1e-8) continue;
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          hitWall(car, rr - d, nx, nz, 1, track, 0, -nz, nx, dt);
+        }
+      }
+    }
+    // the soft world edge (Roam.edge: bounds + MARGIN): beyond it the car is slowed and pushed back in, held 30 m out at most
+    const e = Roam.edge(R, car.x, car.z);
+    if (e > 0) {
+      const ux = car.x > R.ex1 ? 1 : car.x < R.ex0 ? -1 : 0, uz = car.z > R.ez1 ? 1 : car.z < R.ez0 ? -1 : 0, ul = Math.hypot(ux, uz) || 1, nx = ux / ul, nz = uz / ul;
+      const vn = car.vx * nx + car.vz * nz;
+      if (vn > 0) { const dv = Math.min(vn, (6 + 1.2 * e) * dt); car.vx -= nx * dv; car.vz -= nz * dv; }
+      const k = Math.min(3, 0.15 * e) * dt; car.vx -= nx * k; car.vz -= nz * k;
+      if (e > 30) hitWall(car, e - 30, nx, nz, 1, track, 0, -nz, nx, dt);
+    }
+    car.roamEdge = e;
+    // back inside the barriers?
+    const p2 = track.project(car.x, car.z, car.idx, _p2, false), i = p2.idx;
+    if (p2.d < track.wallR[i] - 0.3 && p2.d > track.wallL[i] + 0.3) {
+      const lvOk = !track.elevRange || !R.ground || Math.abs(R.ground(car.x, car.z) - track.elevAt(p2.s, p2.d)) < 2.5;
+      if (lvOk) car.roam = false;
+    }
+  }
   function softWall(car, pen, nx, nz, side, track, wtx, wtz, dt, race, s) {
     const B = RaceControl.barSoft(track, race, s, side);
     if (!B) return pen;
@@ -8491,6 +8553,7 @@ const Physics = (() => {
     car.steer = car.steerAngle = 0; car.throttle = car.brake = 0;
     car.gear = 1; car.rpm = C.rpmIdle; car.reverse = false; car._revT = 0;
     car.aero = 'corner'; car.aeroT = 0; car.slide = car.lockup = car.wheelspin = 0;
+    car.roam = false; car.roamEdge = -1e9;   // (free roam: back on the track)
     const p = track.project(car.x, car.z, track.idxAt ? track.idxAt(s) : -1);   // (the hint keeps the level at a crossing)
     car.s = p.s; car.d = p.d; car.idx = p.idx; car.lv = track.lvAt ? track.lvAt(p.s, p.d, p.idx) : 0;
   }
