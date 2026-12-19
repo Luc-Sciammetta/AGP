@@ -1008,6 +1008,7 @@ class TTSim {
   constructor(room) {
     this.room = room; this.mode = 'timetrial';
     this.S = Object.assign({}, room.settings);
+    this.free = this.S.mode === 'freeroam';   // free roam: the same session without laps or a leaderboard; cars may leave the track (plausible free), solid (contact on the clients, 'rg' reset ghosts relayed)
     this.track = getTrack(this.S.trackId);
     this.seed = crypto.randomInt(1, 2 ** 31 - 1);
     this.ent = new Map();          // pid -> entry
@@ -1017,11 +1018,11 @@ class TTSim {
     this.minLap = this.track.length / 95;   // m/s cap of the fastest possible lap (anything quicker is not a lap)
     this.names = new Set();        // names shown in this session (numberNames: not given to a newcomer)
     for (const p of room.players.filter(connected)) this.add(p);
-    log(`room ${room.code}: time trial on ${this.track.id}`);
+    log(`room ${room.code}: ${this.free ? 'free roam' : 'time trial'} on ${this.track.id}`);
   }
   has(p) { return this.ent.has(p.id); }
   nextT() { return this.stopped ? Infinity : this.snapT + 1000 / N.HZ.snap; }
-  brief() { return { mode: 'timetrial', track: this.track.id, drivers: this.ent.size }; }
+  brief() { return { mode: this.free ? 'freeroam' : 'timetrial', track: this.track.id, drivers: this.ent.size }; }
   add(p) {
     let e = this.ent.get(p.id);
     if (!e) {
@@ -1041,10 +1042,10 @@ class TTSim {
   setupMsg(p) {
     const e = this.ent.get(p.id);
     const su = p.setups && p.setups[this.S.trackId];
-    return { t: 'race', mode: 'timetrial', seed: this.seed, settings: this.S, you: e ? e.id : -1, players: this.rosterList(), mySetup: su ? { fw: su.fw, rw: su.rw } : null,
+    return { t: 'race', mode: 'timetrial', free: this.free || undefined, seed: this.seed, settings: this.S, you: e ? e.id : -1, players: this.rosterList(), mySetup: su ? { fw: su.fw, rw: su.rw } : null,
       cars: [{ id: e ? e.id : 0, team: p.team, pid: p.id, name: dname(p), number: p.number, compound: p.compound, grid: 1, livery: p.livery || undefined }] };
   }
-  rosterList() { return this.slots.filter(Boolean).map(e => ({ id: e.id, pid: e.p.id, name: dname(e.p), team: e.p.team, livery: e.p.livery || undefined, number: e.p.number, active: e.active && connected(e.p) })); }
+  rosterList() { return this.slots.filter(Boolean).map(e => ({ id: e.id, pid: e.p.id, name: dname(e.p), team: e.p.team, livery: e.p.livery || undefined, number: e.p.number, active: e.active && connected(e.p), gh: this.free && e.gh ? 1 : undefined })); }
   roster() { sendAll(this.room, { t: 'roster', players: this.rosterList() }); }
   onJoin() {}
   onLeave(p) { const e = this.ent.get(p.id); if (e) { e.active = false; this.roster(); } }
@@ -1059,15 +1060,20 @@ class TTSim {
     if (e.rep && ((s.seq - e.rep.seq) & 0xffff) >= 0x8000) return;
     const t = now();
     s.t = Math.round(Math.min(t, Math.max(t - 1000, s.t)));
-    if (N.plausible(this.track, e.rep, s, e.rep ? s.t - e.rep.t : 33, this._pr)) { e.rep = null; e.lastS = null; return; }   // (a reset or teleport starts over)
+    if (N.plausible(this.track, e.rep, s, e.rep ? s.t - e.rep.t : 33, this._pr, this.free)) { e.rep = null; e.lastS = null; return; }   // (a reset or teleport starts over)
     const rep = e.rep || (e.rep = N.newState());
     N.copyState(s, rep); rep.s = this._pr.s; rep.idx = this._pr.idx;
     if (e.lastS != null) { const ds = this.track.deltaS(e.lastS, rep.s); if (ds > 0 && ds < 60) e.prog += ds; }
     e.lastS = rep.s; e.recvT = t; e.away = false;
     if (FAST) relayNear(this, { id: e.id, x: rep.x, z: rep.z }, rep, 0, t, 0);
   }
+  onRg(p, m) {   // free roam: this player's car is a reset ghost (on) / solid again (off): every client
+    const e = this.ent.get(p.id), on = m.on ? 1 : 0;
+    if (!e || !this.free || (e.gh | 0) === on) return;
+    e.gh = on; sendAll(this.room, { t: 'rg', id: e.id, on });
+  }
   onLap(p, m) {
-    const e = this.ent.get(p.id); if (!e) return;
+    const e = this.ent.get(p.id); if (!e || this.free) return;
     const time = +m.time, L = this.track.length;
     const sec = Array.isArray(m.s) ? m.s.map(Number) : null;
     const ok = m.valid !== false && isFinite(time) && time >= this.minLap && time < 1800 && e.prog >= 0.9 * L && e.prog <= 1.25 * L &&
@@ -1091,7 +1097,7 @@ class TTSim {
   }
   onGhost(p, m) {
     const e = this.ent.get(p.id);
-    if (!e || typeof m.data !== 'string' || m.data.length > 400000 || e.best == null || Math.abs(+m.time - e.best) > 0.002) return;
+    if (!e || this.free || typeof m.data !== 'string' || m.data.length > 400000 || e.best == null || Math.abs(+m.time - e.best) > 0.002) return;
     const lap = Ghost.deserialize(m.data);
     if (!lap || lap.n < 10 || Math.abs(lap.time - e.best) > 0.01) return;
     e.ghost = m.data; this.leaderboard(true);
@@ -1186,10 +1192,10 @@ function onText(p, raw) {
       if (room.sim) room.sim.stop();
       room.sim = null; numberNames(room);   // (a new session starts from the lobby's numbering, in join order)
       p.ready = true;
-      try { room.sim = room.settings.mode === 'timetrial' ? new TTSim(room) : new RaceSim(room); }
+      try { room.sim = room.settings.mode === 'timetrial' || room.settings.mode === 'freeroam' ? new TTSim(room) : new RaceSim(room); }
       catch (e) { console.error(e); room.sim = null; return send(p, { t: 'error', msg: 'Could not start: ' + e.message }); }
       if (room.sim.mode === 'race') room.settings = Object.assign({}, room.settings, { wxSeed: newWxSeed(room.settings.wxSeed) });   // (this race has its weather: the lobby shows the next one's)
-      room.phase = room.settings.mode === 'timetrial' ? 'tt' : 'loading';
+      room.phase = room.sim.mode === 'timetrial' ? 'tt' : 'loading';
       room.urgent = true;
       break;
     }
@@ -1214,7 +1220,8 @@ function onText(p, raw) {
     case 'rulesq': if (ARG['rules-test'] && sim && sim.onRulesQ) sim.onRulesQ(p); break;   // (tests only: --rules-test)
     case 'wh': if (sim && sim.onWallHit) sim.onWallHit(p, m); break;   // (contact damage: a client's wall hit)
     case 'bh': if (sim && sim.onBarHit) sim.onBarHit(p, m); break;   // (race control: a client's push into a movable barrier)
-    case 'rst': if (sim && sim.onReset) sim.onReset(p); break;   // (reset ghost: the player pressed R)
+    case 'rst': if (sim && sim.onReset) sim.onReset(p); break;
+    case 'rg': if (sim && sim.onRg) sim.onRg(p, m); break;   // (free roam: the client's own reset ghost)   // (reset ghost: the player pressed R)
     case 'qgo': case 'qret': case 'qready': case 'qcont': if (sim && sim.onQ) sim.onQ(p, m); break;   // (qualifying)
     case 'lap': if (sim && sim.onLap) sim.onLap(p, m); break;
     case 'lapdel': if (sim && sim.onLapDel) sim.onLapDel(p, m); break;

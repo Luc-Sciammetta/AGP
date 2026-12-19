@@ -8179,33 +8179,45 @@ const Physics = (() => {
   // (the car as three circles along its length), the soft world edge turns it back, and a marshal gap (or a stretch with no
   // barrier drawn) back inside the barriers hands it back to the track (car.roam = false) - at its own level on a crossing
   const RC_R = 0.95, RC_OFF = 1.85, _gnd = { h: 0, gx: 0, gz: 0 };
+  const _eD = { x: 0, z: 0 };
   function roamWalls(car, R, track, dt) {
-    const n = Roam.near(R, car.x, car.z, RC_OFF + RC_R + 0.6), S = R.S, Cc = R.C, H = R.hit;
-    if (n) for (let c = -1; c <= 1; c++) {
-      for (let k = 0; k < n; k++) {
-        const ch = Math.cos(car.h), sh = Math.sin(car.h), cx = car.x + ch * RC_OFF * c, cz = car.z + sh * RC_OFF * c, id = H[k];
-        if (id >= 0) {
-          const ax = S[id * 4], az = S[id * 4 + 1], ex = S[id * 4 + 2] - ax, ez = S[id * 4 + 3] - az, l2 = ex * ex + ez * ez;
-          if (l2 < 1e-6) continue;
-          const t = clamp(((cx - ax) * ex + (cz - az) * ez) / l2, 0, 1), dx = ax + ex * t - cx, dz = az + ez * t - cz, d2 = dx * dx + dz * dz;
-          if (d2 >= RC_R * RC_R) continue;
-          const il = 1 / Math.sqrt(l2), d = Math.sqrt(d2);
-          let nx, nz;
-          if (d > 1e-4) { nx = dx / d; nz = dz / d; }
-          else { nx = -ez * il; nz = ex * il; if (nx * car.vx + nz * car.vz < 0) { nx = -nx; nz = -nz; } }
-          hitWall(car, RC_R - d, nx, nz, 1, track, 0, ex * il, ez * il, dt);
-        } else {
-          const q = -1 - id, tx = Cc[q * 3], tz = Cc[q * 3 + 1], rr = RC_R + Cc[q * 3 + 2], dx = tx - cx, dz = tz - cz, d2 = dx * dx + dz * dz;
-          if (d2 >= rr * rr || d2 < 1e-8) continue;
-          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
-          hitWall(car, rr - d, nx, nz, 1, track, 0, -nz, nx, dt);
+    // (the inner world's pack + the outer chunks' near the car: Roam.packsNear; each has S, C, hit)
+    const PL = Roam.packsNear(R, car.x, car.z, RC_OFF + RC_R + 0.6);
+    for (let pi = 0; pi < PL.length; pi++) {
+      const P = PL[pi], n = Roam.near(P, car.x, car.z, RC_OFF + RC_R + 0.6), S = P.S, Cc = P.C, H = P.hit;
+      if (n) for (let c = -1; c <= 1; c++) {
+        for (let k = 0; k < n; k++) {
+          const ch = Math.cos(car.h), sh = Math.sin(car.h), cx = car.x + ch * RC_OFF * c, cz = car.z + sh * RC_OFF * c, id = H[k];
+          if (id >= 0) {
+            const ax = S[id * 4], az = S[id * 4 + 1], ex = S[id * 4 + 2] - ax, ez = S[id * 4 + 3] - az, l2 = ex * ex + ez * ez;
+            if (l2 < 1e-6) continue;
+            const t = clamp(((cx - ax) * ex + (cz - az) * ez) / l2, 0, 1), dx = ax + ex * t - cx, dz = az + ez * t - cz, d2 = dx * dx + dz * dz;
+            if (d2 >= RC_R * RC_R) continue;
+            const il = 1 / Math.sqrt(l2), d = Math.sqrt(d2);
+            let nx, nz;
+            if (d > 1e-4) { nx = dx / d; nz = dz / d; }
+            else { nx = -ez * il; nz = ex * il; if (nx * car.vx + nz * car.vz < 0) { nx = -nx; nz = -nz; } }
+            hitWall(car, RC_R - d, nx, nz, 1, track, 0, ex * il, ez * il, dt);
+          } else {
+            const q = -1 - id, tx = Cc[q * 3], tz = Cc[q * 3 + 1], rr = RC_R + Cc[q * 3 + 2], dx = tx - cx, dz = tz - cz, d2 = dx * dx + dz * dz;
+            if (d2 >= rr * rr || d2 < 1e-8) continue;
+            const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+            hitWall(car, rr - d, nx, nz, 1, track, 0, -nz, nx, dt);
+          }
         }
       }
     }
-    // the soft world edge (Roam.edge: bounds + MARGIN): beyond it the car is slowed and pushed back in, held 30 m out at most
+    // traffic (Roam.setDyn: the renderer's cars): two circles each (r 0.9, +-1.2 m along it) against the car's three
+    if (R.dynN) { const D = R.dyn, ch = Math.cos(car.h), sh = Math.sin(car.h);
+      for (let k = 0; k < R.dynN; k++) { const tx = D[k * 3], tz = D[k * 3 + 1]; if (Math.abs(tx - car.x) > 8 || Math.abs(tz - car.z) > 8) continue;
+        const th = D[k * 3 + 2], tc = Math.cos(th), ts = Math.sin(th);
+        for (let c = -1; c <= 1; c++) for (let e = -1; e <= 1; e += 2) { const cx = car.x + ch * RC_OFF * c, cz = car.z + sh * RC_OFF * c, ox = tx + tc * 1.2 * e, oz = tz + ts * 1.2 * e;
+          const dx = ox - cx, dz = oz - cz, d2 = dx * dx + dz * dz, rr = RC_R + 0.9; if (d2 >= rr * rr || d2 < 1e-8) continue;
+          const d = Math.sqrt(d2); hitWall(car, rr - d, dx / d, dz / d, 1, track, 0, -dz / d, dx / d, dt); R.dynHit[k] = 1; } } }
+    // the soft world edge (Roam.edge: 10 km from the circuit's bounds): beyond it the car is slowed and pushed back in, held 30 m out at most
     const e = Roam.edge(R, car.x, car.z);
     if (e > 0) {
-      const ux = car.x > R.ex1 ? 1 : car.x < R.ex0 ? -1 : 0, uz = car.z > R.ez1 ? 1 : car.z < R.ez0 ? -1 : 0, ul = Math.hypot(ux, uz) || 1, nx = ux / ul, nz = uz / ul;
+      Roam.edgeDir(R, car.x, car.z, _eD); const nx = _eD.x, nz = _eD.z;
       const vn = car.vx * nx + car.vz * nz;
       if (vn > 0) { const dv = Math.min(vn, (6 + 1.2 * e) * dt); car.vx -= nx * dv; car.vz -= nz * dv; }
       const k = Math.min(3, 0.15 * e) * dt; car.vx -= nx * k; car.vz -= nz * k;
@@ -24461,7 +24473,7 @@ const NetCore = (() => {
   // ---------- car state (STATE packet body, also the relayed sample) ----------
   const newState = () => ({ epoch: 0, seq: 0, t: 0, x: 0, z: 0, h: 0, vx: 0, vz: 0, r: 0, throttle: 0, brake: 0, steer: 0,
     gear: 1, rpm: 0, aeroT: 0, wear: 0, bat: 0, boosting: false, harvesting: false, straight: false, reset: false,
-    onKerb: false, offTrack: false, smoke: false, reverse: false, finished: false, pitc: 0 });
+    onKerb: false, offTrack: false, smoke: false, reverse: false, finished: false, pitc: 0, roam: false });
   function stateFromCar(car, s) {
     s.x = car.x; s.z = car.z; s.h = car.h; s.vx = car.vx; s.vz = car.vz; s.r = car.r || 0;
     s.throttle = car.throttle || 0; s.brake = car.brake || 0; s.steer = car.steer || 0;
@@ -24469,7 +24481,7 @@ const NetCore = (() => {
     s.wear = (car.tyre && car.tyre.wear) || 0;
     s.bat = car.batteryCap > 0 ? (car.battery || 0) / car.batteryCap : 0;
     s.boosting = !!car.boosting; s.harvesting = !!car.harvesting; s.straight = car.aero === 'straight';
-    s.onKerb = !!car.onKerb; s.offTrack = !!car.offTrack; s.reverse = !!car.reverse; s.finished = !!car.finished;
+    s.onKerb = !!car.onKerb; s.offTrack = !!car.offTrack; s.reverse = !!car.reverse; s.finished = !!car.finished; s.roam = !!car.roam;   // (roam: free roam, beyond the barriers)
     s.smoke = (car.slide || 0) > 0.5 || (car.lockup || 0) > 0.5 || (car.wheelspin || 0) > 0.5;
     return s;
   }
@@ -24480,7 +24492,7 @@ const NetCore = (() => {
     dv.setUint8(24, u8(s.throttle * 255)); dv.setUint8(25, u8(s.brake * 255)); dv.setInt8(26, clamp(Math.round(s.steer * 127), -127, 127));
     dv.setUint8(27, (clamp(s.gear + 1, 0, 15)) | (s.boosting ? 16 : 0) | (s.harvesting ? 32 : 0) | (s.straight ? 64 : 0) | (s.reset ? 128 : 0));
     dv.setUint8(28, u8(s.rpm / 60)); dv.setUint8(29, u8(s.aeroT * 255)); dv.setUint8(30, u8(s.wear * 255)); dv.setUint8(31, u8(s.bat * 255));
-    dv.setUint8(32, (s.onKerb ? 1 : 0) | (s.offTrack ? 2 : 0) | (s.smoke ? 4 : 0) | (s.reverse ? 8 : 0) | (s.finished ? 16 : 0));
+    dv.setUint8(32, (s.onKerb ? 1 : 0) | (s.offTrack ? 2 : 0) | (s.smoke ? 4 : 0) | (s.reverse ? 8 : 0) | (s.finished ? 16 : 0) | (s.roam ? 32 : 0));
     dv.setUint8(33, s.pitc | 0);
     return STATE_LEN;
   }
@@ -24492,7 +24504,7 @@ const NetCore = (() => {
     s.throttle = dv.getUint8(24) / 255; s.brake = dv.getUint8(25) / 255; s.steer = dv.getInt8(26) / 127;
     const g = dv.getUint8(27); s.gear = (g & 15) - 1; s.boosting = !!(g & 16); s.harvesting = !!(g & 32); s.straight = !!(g & 64); s.reset = !!(g & 128);
     s.rpm = dv.getUint8(28) * 60; s.aeroT = dv.getUint8(29) / 255; s.wear = dv.getUint8(30) / 255; s.bat = dv.getUint8(31) / 255;
-    const f = dv.getUint8(32); s.onKerb = !!(f & 1); s.offTrack = !!(f & 2); s.smoke = !!(f & 4); s.reverse = !!(f & 8); s.finished = !!(f & 16);
+    const f = dv.getUint8(32); s.onKerb = !!(f & 1); s.offTrack = !!(f & 2); s.smoke = !!(f & 4); s.reverse = !!(f & 8); s.finished = !!(f & 16); s.roam = !!(f & 32);
     s.pitc = dv.getUint8(33);
     return (isFinite(s.x) && isFinite(s.z)) ? s : null;
   }
@@ -24501,13 +24513,14 @@ const NetCore = (() => {
     b.epoch = a.epoch; b.seq = a.seq; b.t = a.t; b.x = a.x; b.z = a.z; b.h = a.h; b.vx = a.vx; b.vz = a.vz; b.r = a.r;
     b.throttle = a.throttle; b.brake = a.brake; b.steer = a.steer; b.gear = a.gear; b.rpm = a.rpm; b.aeroT = a.aeroT; b.wear = a.wear; b.bat = a.bat;
     b.boosting = a.boosting; b.harvesting = a.harvesting; b.straight = a.straight; b.reset = a.reset; b.onKerb = a.onKerb; b.offTrack = a.offTrack;
-    b.smoke = a.smoke; b.reverse = a.reverse; b.finished = a.finished; b.pitc = a.pitc; b.stale = a.stale;
+    b.smoke = a.smoke; b.reverse = a.reverse; b.finished = a.finished; b.pitc = a.pitc; b.stale = a.stale; b.roam = a.roam;
     return b;
   }
 
   // ---------- snapshot (server -> client) ----------
   // car flags: 1 human, 2 server authority, 4 kinematic (pit autopilot), 8 AI driving a human's car, 16 boosting,
-  // 32 harvesting, 64 straight mode, 128 on a kerb. flags2 (with the gear): 16 smoke, 32 reverse, 64 stale sample.
+  // 32 harvesting, 64 straight mode, 128 on a kerb. flags2 (with the gear): 16 smoke, 32 reverse, 64 stale sample, 128 free roam
+  // beyond the barriers (older clients ignore it).
   function writeSnapHead(dv, n, seq, serverT, raceT) {
     dv.setUint8(0, MT.SNAP); dv.setUint8(1, n); dv.setUint16(2, seq & 65535, true); dv.setUint32(4, serverT >>> 0, true); dv.setFloat32(8, raceT || 0, true);
     return SNAP_HEAD;
@@ -24515,7 +24528,7 @@ const NetCore = (() => {
   function writeSnapCar(dv, o, id, epoch, flags, age, s, stale) {
     dv.setUint8(o, id); dv.setUint8(o + 1, epoch & 255);
     dv.setUint8(o + 2, flags | (s.boosting ? 16 : 0) | (s.harvesting ? 32 : 0) | (s.straight ? 64 : 0) | (s.onKerb ? 128 : 0));
-    dv.setUint8(o + 3, clamp(s.gear + 1, 0, 15) | (s.smoke ? 16 : 0) | (s.reverse ? 32 : 0) | (stale ? 64 : 0));
+    dv.setUint8(o + 3, clamp(s.gear + 1, 0, 15) | (s.smoke ? 16 : 0) | (s.reverse ? 32 : 0) | (stale ? 64 : 0) | (s.roam ? 128 : 0));
     dv.setUint16(o + 4, clamp(Math.round(age), 0, 65535), true);
     dv.setFloat32(o + 6, s.x, true); dv.setFloat32(o + 10, s.z, true);
     dv.setInt16(o + 14, q16(wrapA(s.h), 10000), true); dv.setInt16(o + 16, q16(s.vx, 100), true); dv.setInt16(o + 18, q16(s.vz, 100), true); dv.setInt16(o + 20, q16(s.r, 1000), true);
@@ -24532,7 +24545,7 @@ const NetCore = (() => {
     if (dv.byteLength < SNAP_HEAD + n * SNAP_CAR) return null;
     for (let i = 0, o = SNAP_HEAD; i < n; i++, o += SNAP_CAR) {
       const s = _sn, id = dv.getUint8(o), ep = dv.getUint8(o + 1), f = dv.getUint8(o + 2), g = dv.getUint8(o + 3);
-      s.gear = (g & 15) - 1; s.smoke = !!(g & 16); s.reverse = !!(g & 32); s.stale = !!(g & 64);
+      s.gear = (g & 15) - 1; s.smoke = !!(g & 16); s.reverse = !!(g & 32); s.stale = !!(g & 64); s.roam = !!(g & 128);
       s.boosting = !!(f & 16); s.harvesting = !!(f & 32); s.straight = !!(f & 64); s.onKerb = !!(f & 128);
       const age = dv.getUint16(o + 4, true);
       s.x = dv.getFloat32(o + 6, true); s.z = dv.getFloat32(o + 10, true);
@@ -24761,7 +24774,7 @@ const NetCore = (() => {
     ['ty', 'THANKS'], ['wd', 'WELL DRIVEN'], ['close', 'CLOSE ONE!'], ['oops', 'OOPS'], ['wow', 'WOW'], ['lol', 'HAHA'],
     ['again', 'REMATCH?'], ['ready', 'READY?'], ['brb', 'BE RIGHT BACK'], ['bye', 'GOTTA GO']];
   const OPT = {
-    mode: ['race', 'timetrial'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
+    mode: ['race', 'timetrial', 'freeroam'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
     wxCond: ['dry', 'damp', 'wet'], wxWhen: ['early', 'mid', 'late'],   // (weather 'custom': weatherStart / weatherEnd, weatherWhen - as single player's)
     difficulty: ['easy', 'medium', 'hard', 'extreme'], tyreWear: ['off', 'normal', 'high'], contact: ['contact', 'ghost'],
     damage: ['none', 'off', 'visual', 'reduced', 'full'],   // contact damage (damage.js; 'none' = the feature off: old contacts)
@@ -24840,7 +24853,7 @@ const NetCore = (() => {
   function sessionSettings(base, setup) {
     const S = setup.settings, me = setup.cars.find(c => c.id === setup.you) || setup.cars[0];
     return Object.assign({}, base || {}, {
-      mode: setup.mode === 'timetrial' ? 'timetrial' : 'race', trackId: S.trackId, laps: S.laps, lapPct: 0, difficulty: S.difficulty, weather: S.weather,   // (lapPct 0: the server's laps as they are - not main's own % RACE from a single-player setting in base)
+      mode: setup.mode === 'timetrial' ? (setup.free ? 'freeroam' : 'timetrial') : 'race', trackId: S.trackId, laps: S.laps, lapPct: 0, difficulty: S.difficulty, weather: S.weather,   // (lapPct 0: the server's laps as they are - not main's own % RACE from a single-player setting in base)
       timeOfDay: S.timeOfDay, todTo: OPT.todTo.includes(S.todTo) ? S.todTo : 'none', todMins: OPT.todMins.includes(+S.todMins) ? +S.todMins : 20, tyreWear: S.tyreWear, twoCompound: !!S.twoCompound, penalties: S.penalties !== false,
       penaltyLevel: OPT.penaltyLevel.includes(S.penaltyLevel) ? S.penaltyLevel : S.penalties === false ? 'off' : DEF.penaltyLevel,
       grassSlip: grassOf(S.grassSlip),   // (the room's: main puts it in G.world for this car's physics)
@@ -25043,19 +25056,21 @@ const NetCore = (() => {
 
   // ---------- validation (server): a client's car state must be plausible ----------
   const VMAX = 115;   // m/s
-  function plausible(track, prev, s, dtMs, proj) {
+  const ROAM_M = 480;  // m past the track's bounds a free roam car may be (Roam MARGIN 400 + the 30 m hold + slack)
+  // free: a free roam room (the car may be anywhere inside Roam's soft edge: bounds + 400 m, held at most 30 m past it)
+  function plausible(track, prev, s, dtMs, proj, free) {
     const v = Math.hypot(s.vx, s.vz);
     if (!(v <= VMAX) || !isFinite(s.h)) return 'speed';
-    const b = track.bounds, M = 60;
+    const b = track.bounds, M = free ? ROAM_M : 60;
     if (s.x < b.minX - M || s.x > b.maxX + M || s.z < b.minZ - M || s.z > b.maxZ + M) return 'bounds';
     const p = track.project(s.x, s.z, prev ? prev.idx : -1, proj);
     const wall = Math.max(Math.abs(track.wallL[p.idx]), Math.abs(track.wallR[p.idx]));
-    if (Math.abs(p.d) > wall + 25 && !track.inPitArea(p.s, p.d)) return 'offmap';
+    if (!free && Math.abs(p.d) > wall + 25 && !track.inPitArea(p.s, p.d)) return 'offmap';
     if (prev && !s.reset) {
       const jump = Math.hypot(s.x - prev.x, s.z - prev.z), allow = VMAX * Math.max(0.05, dtMs / 1000) + 20;
       if (jump > allow) return 'jump';
     }
-    if (prev && s.reset && Math.abs(track.deltaS(prev.s, p.s)) > 250) return 'reset';
+    if (prev && s.reset && !free && Math.abs(track.deltaS(prev.s, p.s)) > 250) return 'reset';
     return null;
   }
 
@@ -25066,7 +25081,7 @@ const NetCore = (() => {
   const BRAKE = { throttle: 0, brake: 1, steer: 0, boost: false, aeroPress: false };
   function createSession(G, setup, opts = {}) {
     const S = {
-      G, setup, mode: setup.mode === 'timetrial' ? 'timetrial' : 'race', me: G.player, clock: opts.clock || makeClock(), bot: !!opts.bot,
+      G, setup, mode: setup.mode === 'timetrial' ? 'timetrial' : 'race', free: setup.mode === 'timetrial' && !!setup.free, me: G.player, clock: opts.clock || makeClock(), bot: !!opts.bot,
       byId: [], remote: [], bufs: [], contact: !!setup.settings && setup.settings.contact !== 'ghost',
       epoch: setup.epoch || 1, follow: false, why: null, sched: setup.sched || null, raceT0: setup.t0 != null ? setup.t0 : null, simT: null,
       st: newState(), seq: 0, sendAcc: 0, out: [], brain: null, pin: { throttle: 0, brake: 0, steer: 0, boost: false, aeroPress: false, kb: false },
@@ -25091,7 +25106,7 @@ const NetCore = (() => {
       if (p.id === S.setup.you) continue;
       let g = S.ghosts.get(p.id);
       if (!g) { g = { id: p.id, buf: makeBuf(), car: { id: p.id, x: 0, z: 0, h: 0, vx: 0, vz: 0, r: 0, speed: 0, s: 0, d: 0, idx: -1, wheelRot: 0, steer: 0, steerAngle: 0, aeroT: 0, throttle: 0, gear: 1, rpm: 0 }, visible: false }; S.ghosts.set(p.id, g); }
-      g.pid = p.pid; g.name = p.name; g.team = p.team; g.number = p.number; g.active = p.active !== false;
+      g.pid = p.pid; g.name = p.name; g.team = p.team; g.number = p.number; g.active = p.active !== false; if (S.free) g.car.ghosted = !!p.gh;   // (free roam: a reset ghost now)
       g.car.team = (p.livery && typeof Livery !== 'undefined' && Livery.team(p.livery)) || (typeof TEAMS !== 'undefined' ? TEAMS[p.team] : null); g.car.netName = p.name; g.car.number = p.number; g.car.netHuman = true;
     }
     for (const id of [...S.ghosts.keys()]) if (!list.some(p => p.id === id)) S.ghosts.delete(id);
@@ -25242,7 +25257,7 @@ const NetCore = (() => {
       c.speed = Math.hypot(c.vx, c.vz); c.vLong = c.vx * ch + c.vz * sh; c.vLat = -c.vx * sh + c.vz * ch;
       c.steer = (c.steer || 0) + (L.steer - (c.steer || 0)) * ks;   // (30 Hz steering samples: eased, the front wheels don't twitch)
       c.throttle = L.throttle; c.brake = L.brake; c.gear = L.gear; c.rpm = L.rpm; c.aeroT = L.aeroT; c.aero = L.straight ? 'straight' : 'corner';
-      c.boosting = L.boosting; c.harvesting = L.harvesting; c.onKerb = L.onKerb; c.reverse = L.reverse;
+      c.boosting = L.boosting; c.harvesting = L.harvesting; c.onKerb = L.onKerb; c.reverse = L.reverse; c.roam = !!L.roam;
       c.slide = L.smoke ? 0.7 : 0; c.lockup = L.smoke && L.brake > 0.5 ? 0.7 : 0; c.wheelspin = L.smoke && L.throttle > 0.5 && !(L.brake > 0.5) ? 0.6 : 0;
       c.steerAngle = c.steer * 0.52 / (1 + Math.abs(c.vLong) / 20);
       c.wheelRot = (c.wheelRot || 0) + c.speed * dt / 0.36;
@@ -25292,7 +25307,7 @@ const NetCore = (() => {
         const B = g.buf;
         // (drawn at the frame's time like the solo car main moves on by G.renderLead; the race's remote cars are placed at
         // the physics clock for contact and moved on by main with the local car)
-        g.visible = B.n > 0 && g.active && T0 - B.lastT < 2500 && place(g.car, B, T0 + (G.renderLead || 0) * 1000 - delayFor(g.car, B), false);
+        g.visible = B.n > 0 && g.active && T0 - B.lastT < 2500 && place(g.car, B, T0 + (S.free ? 0 : (G.renderLead || 0) * 1000) - delayFor(g.car, B), false);   // (free roam, solid: at the physics clock like a race's remote cars - contact; net.js draws them moved on by renderLead)
       }
     }
   }
@@ -25427,6 +25442,7 @@ const NetCore = (() => {
         return true;
       }
       case 'roster': if (S.mode === 'timetrial') setRoster(S, m.players || []); return true;
+      case 'rg': if (S.free) { const g = S.ghosts.get(m.id); if (g) g.car.ghosted = !!m.on; return true; } return false;   // (free roam: another car's reset ghost)
       case 'lb': {
         S.lb = m.rows || [];
         // time trial: the session-best sectors (purple) are everyone's — the others' best laps' sectors join the local
@@ -25466,7 +25482,7 @@ const NetCore = (() => {
   }
   // time trial: lap reports (+ the ghost of a new personal best) from this frame's events
   function ttEvents(S) {
-    if (S.mode !== 'timetrial') return;
+    if (S.mode !== 'timetrial' || S.free) return;   // (free roam: no laps)
     const G = S.G, me = S.me;
     for (const ev of G.events) {
       if (ev.car !== me) continue;
@@ -25482,6 +25498,27 @@ const NetCore = (() => {
     // a downloaded ghost stays the one to chase (Race would replace it with a new personal best)
     const race = G.race;
     if (S.forced && race && race.ghostPlayer && race.ghostPlayer.lap !== S.forced && typeof Ghost !== 'undefined') race.ghostPlayer = Ghost.createPlayer(S.forced);
+  }
+  // free roam (solid cars, user 2026-12-18): after the local car's physics step (main's tick -> Net.afterStep) - the others
+  // move on with each step, the local car's contact with them (as a race's contactFor: each client resolves its own car and
+  // shows the other's half until its samples carry it), slipstream, and the reset ghost: R makes the car a ghost for everyone
+  // ('rg' through the server) until main's ghostStep ends it - never while it still overlaps one of the others here
+  function ttStep(S, dt) {
+    if (!S.free || !S.me) return;
+    const me = S.me, L = S._gl || (S._gl = []), tau = (S.clock.ping + 30) / 1000;
+    L.length = 0;
+    for (const g of S.ghosts.values()) {
+      const c = g.car;
+      c.netLive = !!g.visible; c.netKin = !!c.ghosted;
+      if (!g.visible) continue;
+      c.x += c.vx * dt; c.z += c.vz * dt; c.h += (c.r || 0) * dt; cvStep(c, dt, tau);
+      L.push(c);
+    }
+    if (me.kinematic) return;
+    if (S._gh && !me.ghosted) for (let j = 0; j < L.length; j++) if (!L[j].ghosted && Physics.overlaps(me, L[j], Physics.GHOST.gap)) { me.ghosted = true; break; }
+    if (!!me.ghosted !== !!S._gh) { S._gh = !!me.ghosted; S.out.push({ t: 'rg', on: S._gh ? 1 : 0 }); }
+    if (!me.ghosted) contactFor(me, L, S.G.events);
+    towFor(me, L, dt);
   }
   function chaseGhost(S, data) {
     const G = S.G, race = G.race;
@@ -25509,7 +25546,7 @@ const NetCore = (() => {
     newState, stateFromCar, writeState, readState, copyState, writeSnapHead, writeSnapCar, readSnap, writeRace, readRace,
     infoOf, applyInfo, packEvent, unpackEvent, EV_SKIP,
     makeClock, clockSample, serverNow, makeBuf, bufPush, bufReset, bufSample, extrap,
-    roomSettings, gridSize, cleanSetups, MAX_CARS, sessionSettings, raceOpts, rcOf, rulesOf, patchRace, towFor, contactFor, SOFT, plausible,
+    roomSettings, gridSize, cleanSetups, MAX_CARS, sessionSettings, raceOpts, rcOf, rulesOf, patchRace, towFor, contactFor, ttStep, SOFT, plausible,
     WX_K, raceSeed, wxSeedOf,   // (the room's weather seed: lobby forecast = race weather)
     createSession, setRoster, aiInput, sessionTick, sessionFrame, onBinary, onMessage, outState, ttEvents, chaseGhost, adopt, latStats, HOLD,
     toGridClient,   // (qualifying: 'qgrid')
