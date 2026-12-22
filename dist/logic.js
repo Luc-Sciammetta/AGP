@@ -7745,7 +7745,8 @@ const Physics = (() => {
     const as = car.isPlayer && input && input.kb != null ? car.assists || world.assists : null;
     if (as && (AST[as.steer] || ABR[as.brake])) input = driveAssist(car, input, dt, world, as);
     else if (car._asB || car._asLim || car._asS) { car._asB = 0; car._asLim = false; car._asS = 0; }
-    if (car.isPlayer && input && input.kb != null) input = pitAssist(car, input, dt, world);
+    const pas = car.assists || world.assists;   // (Settings > Assists > Pit entry assist: off = no auto-braking to the limit)
+    if (car.isPlayer && input && input.kb != null && !(pas && pas.pitAs === false)) input = pitAssist(car, input, dt, world);
     else if (car._pitAs) car._pitAs = car.pitAssist = car.pitBend = 0;
     const h = dt / SUB;
     SFT = world.free && world.free.sft ? world.free.sft : sfTable(world);   // (free roam: its own table, roam.js - grass 30 %, softer gravel)
@@ -23433,7 +23434,7 @@ const Quali = (() => {
     while (q.seen < H_.length) {
       const e = H_[q.seen++], R = rowOf(qs, qs.idx, car.id);
       if (!R || qs.st === 'break' || qs.st === 'done') continue;
-      if (!e.outLap && !e.inLap && lapCounts(qs, car, R, e, q.seen === H_.length)) R.laps++;   // (LAPS: no out / in laps, no slow cool-down laps)
+      if (!e.outLap && !e.inLap && lapCounts(qs, car, R, e, q.seen === H_.length)) { R.laps++; e.qf = qs.idx; }   // (LAPS: no out / in laps, no slow cool-down laps; e.qf: a timed lap of session qf - the board's improved / not tag)
       if (q.cnt !== qs.idx) continue;
       if (e.invalid) {
         if (!q.del && !e.inLap && !e.outLap) { R.del++; emit(G, { type: 'qDeleted', car, turn: turnAt(G, car.s) }); }   // (judged at the line: still announce it; a lap deleted on the way was counted then - delLap)

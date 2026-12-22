@@ -1006,14 +1006,23 @@ html:not(.agp-touch) .agp-map.is-zoom.is-mpb { bottom: max(1.4em, 38px); }   /* 
 .agp-qg-board { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: .55em .7em .45em; box-sizing: border-box; border-radius: .3em;
   background: rgba(15, 17, 23, .92); border-top: .18em solid rgba(255, 255, 255, .12); animation: agp-rs-in .35s ease-out both; }
 .agp-qb-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .3) transparent; }
-.agp-qb-row { display: grid; grid-template-columns: 2.3em .3em minmax(7.5em, 1.6fr) 5.9em 5em 4.3em 4.3em 4.3em 2.6em 2.2em minmax(7em, 1.1fr); align-items: center;
+.agp-qb-row { display: grid; grid-template-columns: 2.3em .3em minmax(7.5em, 1.6fr) 10.2em 5em 4.3em 4.3em 4.3em 2.6em 2.2em minmax(7em, 1.1fr); align-items: center;
   column-gap: .65em; height: 1.9em; margin-bottom: .1em; padding-right: .6em; border-radius: .18em; background: rgba(255, 255, 255, .045);
   font: 700 .95em/1 var(--agp-fd); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.agp-qb-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.agp-qb-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agp-qb-row > span:first-child, .agp-qb-row > span:nth-child(9), .agp-qb-row > span:nth-child(10) { text-align: center; justify-self: center; }
 .agp-qb-row > span:nth-child(4), .agp-qb-row > span:nth-child(5), .agp-qb-row > span:nth-child(6), .agp-qb-row > span:nth-child(7), .agp-qb-row > span:nth-child(8) { justify-self: end; }
 .agp-qb-row > i { height: 1.15em; border-radius: .1em; }
 .agp-qb-row .agp-ring { font-size: .7em; }
+.agp-qb-row b.is-sp, .agp-qb-row b.is-sg, .agp-qb-row b.is-sy { padding: .2em .35em .16em; border-radius: .18em; }
+.agp-qb-row b.is-sp { background: var(--agp-purple); color: #fff; }
+.agp-qb-row b.is-sg { background: var(--agp-green); color: var(--agp-ink); }
+.agp-qb-row b.is-sy { background: var(--agp-yellow); color: var(--agp-ink); }
+.agp-qb-lt { margin-right: .4em; padding: .2em .35em .16em; border-radius: .18em; font: inherit; font-style: normal; }   /* (same font / size as the times beside it) */
+.agp-qb-lt.is-lp { background: var(--agp-purple); color: #fff; }
+.agp-qb-lt.is-lg { background: var(--agp-green); color: var(--agp-ink); }
+.agp-qb-lt.is-ly { background: var(--agp-yellow); color: var(--agp-ink); }
+.agp-qb-row b.is-srun { color: #8fd6ff; }
 .agp-qb-row b.is-sb { padding: .2em .35em .16em; border-radius: .18em; background: var(--agp-purple); color: #fff; }
 .agp-qb-nt { font-size: .78em; letter-spacing: .1em; color: #6d7482; }
 .agp-qb-nt.is-del { font-size: .7em; letter-spacing: .06em; white-space: nowrap; }
@@ -1211,6 +1220,7 @@ html.agp-touch .agp-hud.is-qs .agp-wx { top: 15.2em; }
 @media (max-width: 760px) {
   html.agp-touch .agp-qb-row { grid-template-columns: 2em .3em minmax(6em, 1.4fr) 5.6em 4.6em 2.2em 2em minmax(5.6em, 1fr); }
   html.agp-touch .agp-qb-row > span:nth-child(6), html.agp-touch .agp-qb-row > span:nth-child(7), html.agp-touch .agp-qb-row > span:nth-child(8) { display: none; }
+  html.agp-touch .agp-qb-lt { display: none; }   /* (narrow phones: no room beside BEST, as for the sector columns) */
   html.agp-touch .agp-menu[data-q] .agp-rs-champ { width: 20em; }
   html.agp-touch .agp-qg-wings .agp-row { min-width: 11.5em; }
   html.agp-touch .agp-qg-wings .agp-setup-pips { display: none; }
@@ -63076,7 +63086,8 @@ const Physics = (() => {
     const as = car.isPlayer && input && input.kb != null ? car.assists || world.assists : null;
     if (as && (AST[as.steer] || ABR[as.brake])) input = driveAssist(car, input, dt, world, as);
     else if (car._asB || car._asLim || car._asS) { car._asB = 0; car._asLim = false; car._asS = 0; }
-    if (car.isPlayer && input && input.kb != null) input = pitAssist(car, input, dt, world);
+    const pas = car.assists || world.assists;   // (Settings > Assists > Pit entry assist: off = no auto-braking to the limit)
+    if (car.isPlayer && input && input.kb != null && !(pas && pas.pitAs === false)) input = pitAssist(car, input, dt, world);
     else if (car._pitAs) car._pitAs = car.pitAssist = car.pitBend = 0;
     const h = dt / SUB;
     SFT = world.free && world.free.sft ? world.free.sft : sfTable(world);   // (free roam: its own table, roam.js - grass 30 %, softer gravel)
@@ -79577,7 +79588,7 @@ const Quali = (() => {
     while (q.seen < H_.length) {
       const e = H_[q.seen++], R = rowOf(qs, qs.idx, car.id);
       if (!R || qs.st === 'break' || qs.st === 'done') continue;
-      if (!e.outLap && !e.inLap && lapCounts(qs, car, R, e, q.seen === H_.length)) R.laps++;   // (LAPS: no out / in laps, no slow cool-down laps)
+      if (!e.outLap && !e.inLap && lapCounts(qs, car, R, e, q.seen === H_.length)) { R.laps++; e.qf = qs.idx; }   // (LAPS: no out / in laps, no slow cool-down laps; e.qf: a timed lap of session qf - the board's improved / not tag)
       if (q.cnt !== qs.idx) continue;
       if (e.invalid) {
         if (!q.del && !e.inLap && !e.outLap) { R.del++; emit(G, { type: 'qDeleted', car, turn: turnAt(G, car.s) }); }   // (judged at the line: still announce it; a lap deleted on the way was counted then - delLap)
@@ -80582,7 +80593,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-18 20:19';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-22 09:21';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -107931,7 +107942,7 @@ const HUD = (() => {
   // timing tower: thin, one value column; the tower key (T by default) cycles it through these views and the small header
   // names the current one: [id, header label]. Penalties are always badges beside the rows (with fastest lap / OT / PIT).
   const TW_VIEWS = [['leader', 'GAP TO LEADER'], ['interval', 'INTERVAL'], ['stops', 'PIT STOPS'], ['battery', 'BATTERY']];
-  let towerView = 'interval', keyRev = -1;
+  let towerView = 'interval', keyRev = -1, twQ = null;   // (twQ: the tower's default view set per phase - qualifying: BEST LAP · GAP, the race: INTERVAL)
   const TW_SCALE = 1.12;   // tower text / rows 1.12x the base HUD size (20 cars still fit a 16:9 screen)
   let lastG = null, lastRace = undefined, clock = 0;
   let tTower = 9, tTiming = 9;
@@ -109153,6 +109164,7 @@ const HUD = (() => {
     const flCar = race.fastestLap && race.fastestLap.car;
     const L = G.track && G.track.length;
     const qm = race.qs && race.phase === 'quali' ? qTowerPrep(race.qs) : null;   // (Q1 / Q2 / Q3: best laps by car, the cut; qualifying section)
+    { const q = race.phase === 'quali'; if (q !== twQ) { twQ = q; towerView = q ? 'leader' : 'interval'; paintTowerViews(); } }   // (the default view per phase: qualifying BEST LAP · GAP, the race INTERVAL; T still cycles)
     // investigations (race.js penalise; multiplayer: the server's open cases, Race.invUnpack): every car in an announced case
     invCars.clear();
     const IL = race.inv && race.inv.list;
@@ -111278,7 +111290,7 @@ const Menu = (() => {
   const KEY = 'apexgp.settings';
   const DEFAULTS = {
     mode: 'race', trackId: 'vortex', laps: 5, lapPct: 0, difficulty: 'medium', teamIndex: 0, compound: 'A', view: 'chase',   // compound 'A' = AUTO (the conditions)
-    assists: { tc: true, abs: true, brakeGuide: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
+    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
     grid: 'random', gridPos: 5, playerName: 'Player', timeOfDay: 'dynamic', todTo: 'none', todMins: 20, weather: 'dry', penalties: true, penaltyLevel: 'standard', pitExitPen: false, investigations: true,   // (penalties = level !== 'off'; pitExitPen: the pit exit line rule, race.js pitExitLine; investigations: race.js penalise)
     grassSlip: 0.8,   // grass slipperiness 0..1 (Settings > Rules slider; CFG.grass: 0 = grips like the track, 0.8 = standard, 1 = 15 % less grip)
     weatherStart: 'dry', weatherEnd: 'wet', weatherWhen: 'mid',   // weather 'custom'
@@ -111473,7 +111485,7 @@ const Menu = (() => {
     s.musicVolume = isNum(+s.musicVolume) ? Math.max(0, Math.min(1, +s.musicVolume)) : 0.7;
     s.music = s.music !== false;
     s.engineMenus = s.engineMenus === true;
-    for (const k of ['tc', 'abs', 'brakeGuide']) s.assists[k] = s.assists[k] !== false;
+    for (const k of ['tc', 'abs', 'brakeGuide', 'pitAs']) s.assists[k] = s.assists[k] !== false;
     s.assists.kb = pick(s.assists.kb, OPT.kbAssist, 'normal');
     s.assists.steer = pick(s.assists.steer, OPT.assistLvl, 'off');
     s.assists.brake = pick(s.assists.brake, OPT.assistLvl, 'off');
@@ -111734,6 +111746,7 @@ const Menu = (() => {
     { k: 'assists.tc', label: 'Traction control', type: 'toggle', tab: 'assists' },
     { k: 'assists.abs', label: 'ABS', type: 'toggle', tab: 'assists' },
     { k: 'assists.brakeGuide', label: 'Braking guide', type: 'toggle', tab: 'assists' },
+    { k: 'assists.pitAs', label: 'Pit entry assist', type: 'toggle', tab: 'assists' },   // (auto-braking to the pit speed limit before the limiter line)
     { k: 'assists.kb', label: 'Keyboard assist', type: 'cycle', opts: OPT.kbAssist, tab: 'assists' },   // keyboard only (steer / trail-brake help)
     // driving assists (Physics.assist): steering follows the racing line through corners + counter-steer, braking brakes for
     // the reference speed plan; racing line = the line on the track, coloured green / yellow / red (Render3D)
@@ -114641,10 +114654,28 @@ const Menu = (() => {
     const qs = G.race.qs, me = G.player, n = sNames(qs), rows = qRows(G, idx), cut = qCut(qs, idx), over = qOver(qs, idx);
     const lead = rows[0] && isNum(rows[0].best) ? rows[0].best : null;
     const sb = idx === qs.idx && qs.st !== 'done' ? qs.sbs : [0, 1, 2].map(k => rows.reduce((m, r) => (r.s && isNum(r.s[k]) && r.s[k] > 0 && (m == null || r.s[k] < m) ? r.s[k] : m), null));
-    const sec = (r, k) => { const x = r && r.s ? r.s[k] : null; return isNum(x) && x > 0 ? `<b class="${isNum(sb[k]) && Math.abs(x - sb[k]) < 5e-4 ? 'is-sb' : ''}">${x.toFixed(3)}</b>` : '\u2014'; };
-    const row = (c, r, pos, cls, gap, st) => `<div class="agp-qb-row${c === me ? ' is-me' : ''}${cls}" data-fk="c${c.id}"><span>${pos}</span><i style="background:${teamBg(c.team)}"></i>${qDrv(c)}` +
-      `<span>${r && isNum(r.best) ? `<b class="${lead != null && Math.abs(r.best - lead) < 1e-6 ? 'is-sb' : ''}">${fmtT(r.best)}</b>` : `<em class="agp-qb-nt${r && r.del > 0 ? ' is-del' : ''}">${r && r.del > 0 ? 'LAP DELETED' : 'NO TIME'}</em>`}</span><span>${gap}</span>` +
-      `<span>${sec(r, 0)}</span><span>${sec(r, 1)}</span><span>${sec(r, 2)}</span><span>${r ? r.laps | 0 : 0}</span><span>${qRing((r && r.c) || (c.tyre && c.tyre.compound))}</span>` +
+    // a car on a flying lap (live board): its lap's sectors as they come, coloured purple / green / yellow (Race.sectorFlag),
+    // the sector it is in shown running; else the best lap's sectors (purple = the session's best)
+    const T = G.track, RF = typeof Race !== 'undefined' && Race.sectorFlag ? Race.sectorFlag : null;
+    const live3 = c => { if (!live || !c || c.qSt !== 'push' || !c.qPush || c.qDel || !c.sectors || !T || !T.sectorAt || !isNum(c.s)) return null;
+      const cur = T.sectorAt(c.s);
+      return [0, 1, 2].map(k => { const x = c.sectors[k];
+        if (k < cur && isNum(x) && x > 0) { const f = RF ? RF(G.race, c, k, x, c.sectorFlags && c.sectorFlags[k]) : (c.sectorFlags && c.sectorFlags[k]) || 'yellow'; return `<b class="is-s${f === 'purple' ? 'p' : f === 'green' ? 'g' : 'y'}">${x.toFixed(3)}</b>`; }
+        return k === cur ? '<b class="is-srun">···</b>' : '\u2014'; }); };
+    // the car's latest timed lap in this session (live board; Quali marks them e.qf: no out / in / slow cool-down laps):
+    // improved (purple \u25b2: the session's best, green \u25b2: its own best) or not (yellow: + to its best; DEL: deleted) - a tag beside BEST
+    const lastQ = (c, r) => { const H = live && c && c.lapHist; if (!H) return '';
+      for (let j = H.length - 1; j >= 0; j--) { const e = H[j];
+        if (!e || e.qf !== idx) continue;
+        if (e.invalid || !(e.time > 0)) return '<em class="agp-qb-lt is-ly">DEL</em>';
+        const b = r && isNum(r.best) ? r.best : null;
+        if (b != null && e.time <= b + 5e-4) return `<em class="agp-qb-lt is-l${lead != null && e.time <= lead + 5e-4 ? 'p' : 'g'}">\u25b2</em>`;
+        return b != null ? `<em class="agp-qb-lt is-ly">+${(e.time - b).toFixed(3)}</em>` : '';
+      } return ''; };
+    const sec = (r, k, L3) => { if (L3) return L3[k]; const x = r && r.s ? r.s[k] : null; return isNum(x) && x > 0 ? `<b class="${isNum(sb[k]) && Math.abs(x - sb[k]) < 5e-4 ? 'is-sb' : ''}">${x.toFixed(3)}</b>` : '\u2014'; };
+    const row = (c, r, pos, cls, gap, st, L3 = live3(c)) => `<div class="agp-qb-row${c === me ? ' is-me' : ''}${cls}" data-fk="c${c.id}"><span>${pos}</span><i style="background:${teamBg(c.team)}"></i>${qDrv(c)}` +
+      `<span>${lastQ(c, r)}${r && isNum(r.best) ? `<b class="${lead != null && Math.abs(r.best - lead) < 1e-6 ? 'is-sb' : ''}">${fmtT(r.best)}</b>` : `<em class="agp-qb-nt${r && r.del > 0 ? ' is-del' : ''}">${r && r.del > 0 ? 'LAP DELETED' : 'NO TIME'}</em>`}</span><span>${gap}</span>` +
+      `<span>${sec(r, 0, L3)}</span><span>${sec(r, 1, L3)}</span><span>${sec(r, 2, L3)}</span><span>${r ? r.laps | 0 : 0}</span><span>${qRing((r && r.c) || (c.tyre && c.tyre.compound))}</span>` +
       `<span class="agp-qb-st${st[1] ? ' is-' + st[1] : ''}">${st[0]}</span></div>`;
     let h = `<div class="agp-qb-row agp-qb-hd"><span>POS</span><i></i><span>DRIVER</span><span>BEST</span><span>GAP</span><span>S1</span><span>S2</span><span>S3</span><span>LAPS</span><span>TYRE</span><span>${live ? 'STATUS' : ''}</span></div>`;
     rows.forEach((r, i) => {
@@ -120828,7 +120859,7 @@ const G = {
 const Game = (() => {
   const DEFAULTS = {
     mode: 'race', trackId: 'vortex', laps: 5, difficulty: 'medium', teamIndex: 0, compound: 'A', view: 'chase',   // (A = AUTO start tyre)
-    assists: { tc: true, abs: true, brakeGuide: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
+    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
     grid: 'choose', gridPos: 7, playerName: 'Player', playerNumber: 7, timeOfDay: 'dynamic', todTo: 'none', todMins: 20, weather: 'dry', penalties: true, investigations: true, graphics: 'high', mirror: true,   // (investigations: race.js penalise)
     grassSlip: 0.8,   // grass slipperiness 0..1 (Settings > Rules; CFG.grass: 0 = grips like the track, 0.8 = standard, 1 = 15 % less grip)
     maxFps: 60,   // frame rate limit: 30 | 60 | 120 | 0 = unlimited (frame cap below)
@@ -122050,6 +122081,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-18 20:19 -->
+<!-- Apex GP build 2026-12-22 09:21 -->
 </body>
 </html>
