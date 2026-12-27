@@ -1390,8 +1390,8 @@ html.agp-touch .agp-tab-nav kbd, html.agp-touch .agp-row-next kbd { display: non
   font: 700 .72em/1 var(--agp-fd); letter-spacing: .26em; color: var(--agp-yellow); }
 .agp-row-head::before { display: none; }
 /* a help line under a setting (Rules: what the penalty level does) */
-.agp-row[data-k="penHelp"], .agp-row[data-k="grassHelp"], .agp-row[data-k="champWxHelp"], .agp-row[data-k="seasonHelp"] { height: auto; min-height: 2.2em; padding: .2em .9em .8em 1.15em; align-items: flex-start; font-size: 1em; }
-.agp-row[data-k="penHelp"] span, .agp-row[data-k="grassHelp"] span, .agp-row[data-k="champWxHelp"] span, .agp-row[data-k="seasonHelp"] span { font: 600 .9em/1.4 var(--agp-fd); letter-spacing: .02em; text-transform: none; color: #aab2c0; white-space: normal; }
+.agp-row[data-k="penHelp"], .agp-row[data-k="grassHelp"], .agp-row[data-k="boostHelp"], .agp-row[data-k="champWxHelp"], .agp-row[data-k="seasonHelp"] { height: auto; min-height: 2.2em; padding: .2em .9em .8em 1.15em; align-items: flex-start; font-size: 1em; }
+.agp-row[data-k="penHelp"] span, .agp-row[data-k="grassHelp"] span, .agp-row[data-k="boostHelp"] span, .agp-row[data-k="champWxHelp"] span, .agp-row[data-k="seasonHelp"] span { font: 600 .9em/1.4 var(--agp-fd); letter-spacing: .02em; text-transform: none; color: #aab2c0; white-space: normal; }
 .agp-row[data-k="seasonHelp"] { margin-bottom: .5em; padding: .65em .9em .7em 1.15em; background: rgba(255, 212, 0, .07) !important; box-shadow: inset .22em 0 0 var(--agp-yellow); }
 .agp-row[data-k="seasonHelp"] span { color: #d6dbe3; }
 /* Settings > Data > Clear all data: red button; armed (first press) = solid red, the line under it says what goes */
@@ -55616,6 +55616,7 @@ const CFG = {
     harvestPartial: 0.01, // MJ/s at part throttle (<60%)
     taperStart: 290 / 3.6, taperEnd: 345 / 3.6,           // electric boost fades between these speeds
     taperStartOT: 344 / 3.6, taperEndOT: 371 / 3.6,       // ... and these in Overtake Mode (top speed ~+11 km/h vs boost alone)
+    taperFloor: 0.25,     // share of the boost left past taperEnd
     startCharge: 1.0,     // fraction of cap at race start (full)
   },
 
@@ -55791,6 +55792,15 @@ const TEAMS = [
   { id: 'quartz',    name: 'Quartz Racing',       short: 'QTZ', primary: '#fbcfe8', secondary: '#831843', accent: '#ffffff', perf: 0.982, driver: { first: 'Idris',   last: 'Oduya',       code: 'ODU', number: 25 } },
   { id: 'tessera',   name: 'Tessera Motorsport',  short: 'TES', primary: '#2b2d42', secondary: '#ef8354', accent: '#edf2f4', perf: 0.979, driver: { first: 'Teodor',  last: 'Iwata',       code: 'IWA', number: 29 } },
 ];
+// Boost rules (settings.boostMode, a room rule in multiplayer; race.boostMode): 'standard' = CFG.energy, 'f1' = the weaker
+// 2026 F1 rules: the race boost capped at +150 kW, nothing left at 345 km/h, Overtake Mode within 1 s: +0.5 MJ, full power to
+// 337 km/h, none at 355. deployRate stays: the real 1:1 drain (0.15 MJ/s) made the boost worth more a lap, not less.
+// Always read the energy numbers through CFG.energyOf(race): two rooms on one server can run different rules.
+CFG.energyF1 = Object.assign({}, CFG.energy, {
+  boostPower: 150e3, taperFloor: 0, overtakeBonus: 0.5, harvestOT: 1, overtakeGap: 1.0,
+  taperStartOT: 337 / 3.6, taperEndOT: 355 / 3.6,
+});
+CFG.energyOf = race => (race && race.boostMode === 'f1' ? CFG.energyF1 : CFG.energy);
 // field size (drivers on the grid): quick race / championship setting, 2..20 (grid slots + pit boxes per track), one
 // car per team; the pool (TEAMS) is bigger: each race draws its field from it (the player's team always in)
 CFG.field = { min: 2, max: Math.min(20, TEAMS.length), def: 10 };
@@ -63113,7 +63123,7 @@ const Physics = (() => {
   function substep(car, inp, dt, world, first) {
     const track = world.track;
     const assists = car.assists || world.assists || {};   // per-car override (AI cars always run TC + ABS)
-    const E = CFG.energy;
+    const E = CFG.energyOf(world && world.race);
 
     // --- track relation
     // free roam (world.free = Roam's world, roam.js): a car beyond the barriers (car.roam) drives on the world - its ground,
@@ -63268,11 +63278,12 @@ const Physics = (() => {
     const wantBoost = inp.boost && thr > 0.3 && car.battery > 0.002 && !car.pitLimiter && !car.reverse && vLong > 1;
     if (wantBoost) {
       const t0 = car.overtake ? E.taperStartOT : E.taperStart, t1 = car.overtake ? E.taperEndOT : E.taperEnd;
-      // near top speed the boost only adds ~25% of its power, but the battery still drains at the full rate
-      const taper = 1 - 0.75 * smooth((vLong - t0) / (t1 - t0));
+      // near top speed the boost only adds E.taperFloor of its power (~25%; F1 rules: none), but the battery still drains at
+      // the full rate (not once there is no boost left at all)
+      const taper = 1 - (1 - E.taperFloor) * smooth((vLong - t0) / (t1 - t0));
       boostW = E.boostPower * taper * thr;
       car.boostEff = taper;                    // 1 = full boost, ~0.25 near top speed (HUD warns)
-      car.battery = Math.max(0, car.battery - E.deployRate * thr * dt);
+      if (taper > 0.005) car.battery = Math.max(0, car.battery - E.deployRate * thr * dt);
     }
     if (!wantBoost) car.boostEff = 1;
     car.boosting = wantBoost && boostW > 2000;
@@ -72885,7 +72896,7 @@ const AI = (() => {
     // (ER_RUN). What the next braking zone would overflow is spent first (also on a short run: it is lost otherwise). Final lap: down to ER.end. Before (to 2026-10-10
     // a): a battle reserve only, clean air spent 4-10 % of the recharge -> the battery sat at 90-99 %, most recharge lost
     const cap = car.batteryCap || CFG.energy.cap, soc = car.battery / cap, ER = ersOf(b), race = b.G && b.G.race;
-    const E = CFG.energy, E0 = E.cap, sb = Math.min(car.battery, E0) / E0;
+    const E = CFG.energyOf(race), E0 = E.cap, sb = Math.min(car.battery, E0) / E0;
     const qm = inQ(race);   // (qualifying: no deployment but on a flying lap, then everything - unchanged)
     const EM = ersMapOf(b, A, ER), idx = car.idx >= 0 ? car.idx : Math.round(car.s / A.step) % A.N, val = EM.key[idx], lng = val >= ER_LONG;
     if (b.ersLap !== car.lap) {   // a new lap: recharge per lap (EMA; not the start lap), then this lap's plan
@@ -72920,7 +72931,7 @@ const AI = (() => {
     }
     b.ersMode = atkR ? 3 : defR ? 2 : chase ? 1 : 0;   // (tests: 0 clean air, 1 chase, 2 defence, 3 attack)
     const ot = car.overtake, t0 = ot ? E.taperStartOT : E.taperStart, t1 = ot ? E.taperEndOT : E.taperEnd;
-    const tp = 1 - 0.75 * U.smooth((v - t0) / (t1 - t0));   // (physics' boost taper: under 0.8 = BOOST REDUCED)
+    const tp = 1 - (1 - E.taperFloor) * U.smooth((v - t0) / (t1 - t0));   // (physics' boost taper: under 0.8 = BOOST REDUCED)
     let ok = false, vMax = 99;
     if (qm) ok = car.qPush && soc > 0.05;
     else if (startPh) { ok = soc > 0.3 && EM.raw[idx]; vMax = 75; }   // getaway / first corners (not while it can't grip it)
@@ -73040,12 +73051,12 @@ const AI = (() => {
   // ERS deploy map of this car's own lap (ersMap): its corner speeds, its straight-line cap (lifted by ER.capL while it
   // deploys), its throttle share; cached per track
   function ersMapOf(b, A, ER) {
-    const pw = b.ersPwC, sc = b.pace * b.vScale * b.ersPc, cap = Math.max(30, b.vTop * b.vScale * Math.min(1, b.pace) * b.ersPc - 0.5) * (1 + ER.capL * ersLw(b)), vm = Math.round(ER.vMin || 0);
-    const key = (Math.round(sc * 400) * 1e7 + Math.round(cap * 2) * 1e3 + Math.round(pw * 1000)) * 100 + vm;   // (a number: no allocation per step)
+    const E = CFG.energyOf(b.G && b.G.race), pw = b.ersPwC, sc = b.pace * b.vScale * b.ersPc, cap = Math.max(30, b.vTop * b.vScale * Math.min(1, b.pace) * b.ersPc - 0.5) * (1 + ER.capL * ersLw(b)), vm = Math.round(ER.vMin || 0);
+    const key = (Math.round(sc * 400) * 1e7 + Math.round(cap * 2) * 1e3 + Math.round(pw * 1000)) * 100 + vm + (E === CFG.energyF1 ? 0.5 : 0);   // (a number: no allocation per step; .5 = the F1 boost rules)
     if (b.ersM && b.ersKey === key) return b.ersM;
     const MC = A.ersC || (A.ersC = new Map());
     let M = MC.get(key);
-    if (!M) { if (MC.size > 64) MC.clear(); M = ersMap(A, Math.round(sc * 400) / 400, Math.round(cap * 2) / 2, Math.round(pw * 1000) / 1000, vm); MC.set(key, M); }   // (from the key's values: the same map whichever car / race asked first)
+    if (!M) { if (MC.size > 64) MC.clear(); M = ersMap(A, Math.round(sc * 400) / 400, Math.round(cap * 2) / 2, Math.round(pw * 1000) / 1000, vm, E); MC.set(key, M); }   // (from the key's values: the same map whichever car / race asked first)
     b.ersKey = key;
     return (b.ersM = M);
   }
@@ -73057,8 +73068,8 @@ const AI = (() => {
   // the next braking zone brings (MJ, ER_KB = mean pedal); H: a lap's; thr(B): the key above which a lap spends B MJ;
   // gain(B): the time that saves a lap (s); lapT: the profile's lap time (s)
   const ER_RUN = 300, ER_KB = 0.5, ER_LONG = 1000;
-  function ersMap(A, sc, capS, pw = 1, vMin = 0) {
-    const E = CFG.energy, c = CFG.car, N = A.N, step = A.step, W = c.mass * CFG.g, FzR0 = W * c.cgToFront / c.wheelbase;
+  function ersMap(A, sc, capS, pw = 1, vMin = 0, E = CFG.energy) {
+    const c = CFG.car, N = A.N, step = A.step, W = c.mass * CFG.g, FzR0 = W * c.cgToFront / c.wheelbase;
     const v = new Float64Array(N), free = new Uint8Array(N), lam = new Float64Array(N);
     const val = new Float32Array(N), hz = new Float32Array(N), cost = new Float32Array(N);
     for (let i = 0; i < N; i++) v[i] = Math.min(capS, vCorner(A.lk[i], P.lat, 1, 200) * sc);
@@ -73081,7 +73092,7 @@ const AI = (() => {
       lapT += step / u; cost[i] = E.deployRate * step / u;
       if (v[j] < v[i] - 0.02) H += E.harvestBrake * ER_KB * step / u;
       if (!free[j] || u < vMin) continue;
-      const tp = 1 - 0.75 * U.smooth((u - E.taperStart) / (E.taperEnd - E.taperStart));
+      const tp = 1 - (1 - E.taperFloor) * U.smooth((u - E.taperStart) / (E.taperEnd - E.taperStart));
       if (tp < 0.8) continue;
       const Bw = E.boostPower * tp * pw, FzR = FzR0 + CFG.perf.downforce(u) * (1 - c.aeroBalance), tr = CFG.perf.mu(FzR / FzR0) * FzR;
       const dF = Math.min((Pe + Bw) / u, c.maxDriveForce + Bw / 25, tr) - Math.min(Pe / u, c.maxDriveForce, tr);
@@ -75063,6 +75074,7 @@ const Race = (() => {
     race.penaltyLevel = penaltyLevel({ penaltyLevel: opts.penaltyLevel != null ? opts.penaltyLevel : gs.penaltyLevel, penalties: opts.penalties != null ? opts.penalties : gs.penalties });
     race.penalties = race.penaltyLevel !== 'off';
     race.pitExitPen = (opts.pitExitPen != null ? opts.pitExitPen : gs.pitExitPen) === true;   // (the pit exit line rule: a setting, off by default)
+    race.boostMode = (opts.boostMode != null ? opts.boostMode : gs.boostMode) === 'f1' && !opts.attract ? 'f1' : 'standard';   // (boost rules: CFG.energyOf(race))
     race.pen = race.penalties ? JSON.parse(JSON.stringify(CFG.penalties[race.penaltyLevel])) : null;
     race.pitTolKmh = race.pen ? race.pen.pitTol : PIT_TOL_KMH;
     // race control (racecontrol.js: flags, VSC / SC / red flags): opts.raceControl, else the game's settings; race.rc
@@ -77297,12 +77309,12 @@ const Race = (() => {
   // a car (not out, not in the pit lane) that crossed the detection point less than overtakeGap s before this one is physically
   // that close ahead of it. Before: the gap to the car ahead in the race order, never the leader, never a lapped car.)
   function nearAtDetect(G, car) {
-    const t = car._race && car._race.detT;
+    const t = car._race && car._race.detT, gap = CFG.energyOf(G.race).overtakeGap || R.overtakeGap;   // (F1 boost rules: 1 s)
     if (t == null) return false;
     for (const o of G.cars) {
       if (o === car || isOut(o) || o.finished) continue;
       const q = o._race; if (!q || q.detT == null || q.detPit) continue;
-      const dt = t - q.detT; if (dt > 0 && dt < R.overtakeGap) return true;
+      const dt = t - q.detT; if (dt > 0 && dt < gap) return true;
     }
     return false;
   }
@@ -77314,7 +77326,7 @@ const Race = (() => {
     emit(G, { type: 'overtakeArmed', car });
   }
   function overtakeAtLine(G, race, car) {
-    const E = CFG.energy, on = car.overtakeNext && !car.finished;
+    const E = CFG.energyOf(race), on = car.overtakeNext && !car.finished;
     car.overtakeNext = false;
     if (on) {
       car.overtake = true;
@@ -80334,7 +80346,7 @@ const Quali = (() => {
 //   Ghost.profile(lap, track) -> Float64Array: distance past the line of each sample (projected like a car, cached)
 //   Ghost.timeAt(lap, track, dist) -> lap time at which the ghost reached `dist` m past the line (the live delta)
 //   Ghost.splits(lap, track) -> [S1, S2, S3] from the recording
-//   Ghost.save(store, trackId, lap) / Ghost.load(store, trackId, track) / Ghost.clear(store, trackId?) on a
+//   Ghost.save(store, trackId, lap, mode?) / Ghost.load(store, trackId, track, mode?) / Ghost.clear(store, trackId?, mode?) on a
 //   localStorage-like store (getItem / setItem / removeItem / key / length) under KEY + trackId
 // Saved JSON: { v: 1, f: 2, track, t, dt, n, x0, z0, h0, d, pb: { s, c, fw, rw, cond, at, src } }. v stays 1 so older
 // builds still replay the ghost; f: 2 = with times (no f / no pb: an old save, upgraded on load).
@@ -80558,35 +80570,38 @@ const Ghost = (() => {
   }
 
   // ---------- saved best laps (one per circuit) on a localStorage-like store ----------
-  const KEY = 'apexgp.ghost.';
-  function save(store, trackId, lap) {
+  // one per boost rules too (mode = race.boostMode): the F1 rules' laps under trackId + '~f1', the standard ones as before
+  const KEY = 'apexgp.ghost.', F1 = '~f1';
+  const keyOf = (trackId, mode) => KEY + trackId + (mode === 'f1' ? F1 : '');
+  function save(store, trackId, lap, mode) {
     if (!store || !trackId || !lap) return false;
     if (lap.pb && !(lap.pb.at > 0)) lap.pb.at = Date.now();
-    try { store.setItem(KEY + trackId, serialize(lap)); return true; } catch (e) { return false; }
+    try { store.setItem(keyOf(trackId, mode), serialize(lap)); return true; } catch (e) { return false; }
   }
   // the saved lap with its times (lap.pb); an old save (ghost only) gets them from its recording and is written back
-  function load(store, trackId, track) {
+  function load(store, trackId, track, mode) {
     if (!store || !trackId) return null;
     let str = null;
-    try { str = store.getItem(KEY + trackId); } catch (e) { return null; }
+    try { str = store.getItem(keyOf(trackId, mode)); } catch (e) { return null; }
     const lap = str ? deserialize(str) : null;
     if (!lap || (lap.trackId && lap.trackId !== trackId)) return null;
     if (!lap.pb && track) {
       const s = splits(lap, track);
-      if (s) { lap.pb = cleanPB({ s, src: 'ghost' }, lap.time); if (lap.pb) save(store, trackId, lap); }
+      if (s) { lap.pb = cleanPB({ s, src: 'ghost' }, lap.time); if (lap.pb) save(store, trackId, lap, mode); }
     }
     return lap;
   }
-  // forget the saved best lap of one circuit (trackId) or of every circuit; returns how many were removed
-  function clear(store, trackId) {
+  // forget the saved best lap of one circuit (trackId, under those boost rules) or of every circuit (both rules); returns
+  // how many circuits' were removed
+  function clear(store, trackId, mode) {
     if (!store) return 0;
     const keys = [];
     try {
-      if (trackId) { if (store.getItem(KEY + trackId) != null) keys.push(KEY + trackId); }
+      if (trackId) { const k = keyOf(trackId, mode); if (store.getItem(k) != null) keys.push(k); }
       else for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && k.startsWith(KEY)) keys.push(k); }
       for (const k of keys) store.removeItem(k);
     } catch (e) { /* ignore */ }
-    return keys.length;
+    return new Set(keys.map(k => (k.endsWith(F1) ? k.slice(0, -F1.length) : k))).size;
   }
 
   return { DT, KEY, createRecorder, record, finishLap, startLap, createPlayer, sample, serialize, deserialize,
@@ -80606,7 +80621,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-27 12:22';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-27 13:30';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -82586,7 +82601,7 @@ const Engineer = (() => {
         if (me) queue({ key: 'oton', cat: 'ot', pri: 2, verb: 0, vis: false, maxAge: 5, build: () => {
           const lap = P.lap | 0;
           if (!P.overtake || !onTrackP(P) || !fresh('ot:on', lap)) return null;
-          return msg(vary('oton', ["Overtake's on, use it.", 'Overtake is on.', 'You have Overtake this lap, use it.']), { short: 'OVERTAKE ON', sub: '+' + ((typeof CFG !== 'undefined' && CFG.energy.overtakeBonus) || 1) + ' MJ THIS LAP', facts: { 'ot:on': lap } });
+          return msg(vary('oton', ["Overtake's on, use it.", 'Overtake is on.', 'You have Overtake this lap, use it.']), { short: 'OVERTAKE ON', sub: '+' + ((typeof CFG !== 'undefined' && CFG.energyOf(S.race).overtakeBonus) || 1) + ' MJ THIS LAP', facts: { 'ot:on': lap } });
         } });
         break;
       case 'fastestLap':
@@ -85521,7 +85536,7 @@ const NetCore = (() => {
     car.compoundsUsed = String(o.cu || c).split('');
     // Overtake Mode: the battery bonus for the local car (Race does this on the server's copy at the line)
     if (isMe && typeof CFG !== 'undefined') {
-      const E = CFG.energy;
+      const E = CFG.energyOf(w && w.race);
       if (o.ot && !car.overtake) { car.batteryCap = E.cap + E.overtakeBonus; car.battery = Math.min(car.batteryCap, (car.battery || 0) + E.overtakeBonus); }
       else if (!o.ot && car.overtake) { car.batteryCap = E.cap; if (car.battery > car.batteryCap) car.battery = car.batteryCap; }
     } else if (o.bc > 0) car.batteryCap = o.bc;
@@ -85680,10 +85695,11 @@ const NetCore = (() => {
     difficulty: ['easy', 'medium', 'hard', 'extreme'], tyreWear: ['off', 'normal', 'high'], contact: ['contact', 'ghost'],
     damage: ['none', 'off', 'visual', 'reduced', 'full'],   // contact damage (damage.js; 'none' = the feature off: old contacts)
     penaltyLevel: ['off', 'lenient', 'standard', 'strict'],
+    boostMode: ['standard', 'f1'],   // boost rules (CFG.energyOf)
     grid: ['random', 'qfull'], qualiLen: ['f1', 'sprint', 'short', 'quick', 'mini', 'custom'], qualiDay: ['same', 'before'],   // (qualifying: Quali.PRESETS keys)
   };
   const DEF = { mode: 'race', trackId: 'vortex', laps: 5, fieldSize: 10, weather: 'dry', timeOfDay: 'dynamic', todTo: 'none', todMins: 20, difficulty: 'medium', penalties: true,
-    penaltyLevel: 'standard', contact: 'contact', tyreWear: 'normal', twoCompound: false, humanSlots: 4, grid: 'random', qualiLen: 'quick', qualiDay: 'same', grassSlip: 0.8, damage: 'none',
+    penaltyLevel: 'standard', contact: 'contact', tyreWear: 'normal', twoCompound: false, humanSlots: 4, grid: 'random', qualiLen: 'quick', qualiDay: 'same', grassSlip: 0.8, damage: 'none', boostMode: 'standard',
     weatherStart: 'dry', weatherEnd: 'wet', weatherWhen: 'mid' };
   // The room's weather seed (wxSeed; user 2026-10-24: the lobby shows the forecast of the race that will run). The server
   // draws it (a new one at each race start and on the host's SHUFFLE, never from a client's settings); the race seed is
@@ -85710,7 +85726,7 @@ const NetCore = (() => {
     const pick = (k, list) => (list.includes(s[k]) ? s[k] : DEF[k]);
     if (s.difficulty === 'ultra') s = Object.assign({}, s, { difficulty: 'extreme' });   // (an older client: ULTRA is Extreme now)
     const o = {};
-    for (const k of ['mode', 'weather', 'timeOfDay', 'todTo', 'todMins', 'difficulty', 'tyreWear', 'contact', 'grid', 'qualiLen', 'qualiDay', 'damage']) o[k] = pick(k, OPT[k]);
+    for (const k of ['mode', 'weather', 'timeOfDay', 'todTo', 'todMins', 'difficulty', 'tyreWear', 'contact', 'grid', 'qualiLen', 'qualiDay', 'damage', 'boostMode']) o[k] = pick(k, OPT[k]);
     const qc = s.qualiCustom && typeof s.qualiCustom === 'object' ? s.qualiCustom : {}, qa = Array.isArray(qc) ? { q1: qc[0], q2: qc[1], q3: qc[2] } : qc;
     o.qualiCustom = {}; for (const k in Q_CUSTOM) o.qualiCustom[k] = clamp(Math.round(+qa[k]) || Q_CUSTOM[k], 3, 30);   // (grid 'qfull': Q1 / Q2 / Q3)
     o.trackId = trackIds.includes(s.trackId) || (typeof U !== 'undefined' && U.layoutBase && s.trackId !== U.layoutBase(s.trackId) && trackIds.includes(U.layoutBase(s.trackId))) ? s.trackId : trackIds.includes(DEF.trackId) ? DEF.trackId : trackIds[0];   // (a circuit's layout: its circuit listed, U.layoutBase)
@@ -85758,6 +85774,7 @@ const NetCore = (() => {
       mode: setup.mode === 'timetrial' ? (setup.free ? 'freeroam' : 'timetrial') : 'race', trackId: S.trackId, laps: S.laps, lapPct: 0, difficulty: S.difficulty, weather: S.weather,   // (lapPct 0: the server's laps as they are - not main's own % RACE from a single-player setting in base)
       timeOfDay: S.timeOfDay, todTo: OPT.todTo.includes(S.todTo) ? S.todTo : 'none', todMins: OPT.todMins.includes(+S.todMins) ? +S.todMins : 20, tyreWear: S.tyreWear, twoCompound: !!S.twoCompound, penalties: S.penalties !== false,
       penaltyLevel: OPT.penaltyLevel.includes(S.penaltyLevel) ? S.penaltyLevel : S.penalties === false ? 'off' : DEF.penaltyLevel,
+      boostMode: S.boostMode === 'f1' ? 'f1' : 'standard',   // (the room's boost rules)
       grassSlip: grassOf(S.grassSlip),   // (the room's: main puts it in G.world for this car's physics)
       raceControl: rcOf(S.raceControl),   // (the room's race control: the server decides, this client only draws)
       damage: OPT.damage.includes(S.damage) ? S.damage : 'none',   // (the room's contact damage: the server decides, main's world reports wall hits)
@@ -85774,13 +85791,14 @@ const NetCore = (() => {
   // (raceControl: the room's, as the server's Race.create has it. Without it the browser's Race.create took the player's own
   // Settings > Rules (main.js G.settings): a guest with race control on in a room without it had the medical car waiting
   // behind the grid all race, never moved by the server - user 2026-10-22)
-  const raceOpts = setup => (setup.mode === 'timetrial' ? { seed: setup.seed } : { field: setup.field.slice(), seed: setup.seed, aiSetups: false, raceControl: rcOf(setup.settings && setup.settings.raceControl) });
+  const boostOf = setup => (setup.settings && setup.settings.boostMode === 'f1' ? 'f1' : 'standard');
+  const raceOpts = setup => (setup.mode === 'timetrial' ? { seed: setup.seed, boostMode: boostOf(setup) } : { boostMode: boostOf(setup), field: setup.field.slice(), seed: setup.seed, aiSetups: false, raceControl: rcOf(setup.settings && setup.settings.raceControl) });
   // the room rules (Settings > Rules) as a race + world apply them: tests compare the server's race with a local race
   // (tools/mp_rules_test.mjs; the server answers 'rulesq' with this under --rules-test)
   function rulesOf(G) {
     const r = (G && G.race) || {}, w = (G && G.world) || {}, rc = r.rc, a = r.aiCrash || {}, cf = (rc && rc.cfg) || {};
     return { tyreWear: r.tyreWear, wearScale: r.wearScale, wearPerMetre: w.wearPerMetre, twoCompound: !!r.twoCompound, twoCompoundActive: !!r.twoCompoundActive,
-      penaltyLevel: r.penaltyLevel, penalties: !!r.penalties, grassSlip: w.grassSlip, damage: w.damage ? w.damage.level : 'none', damageK: w.damage ? w.damage.k : 0,
+      boostMode: r.boostMode, penaltyLevel: r.penaltyLevel, penalties: !!r.penalties, grassSlip: w.grassSlip, damage: w.damage ? w.damage.level : 'none', damageK: w.damage ? w.damage.k : 0,
       rc: !!(rc && rc.on), yellow: cf.yellow, vsc: cf.vsc, sc: cf.sc, red: cf.red, freq: cf.freq, fail: cf.fail, mechFail: r.mechFail, crash: a.lvl, avoid: a.avoid };
   }
   // after Race.create: names, numbers, grid slots and tyres exactly as on the server; remote cars are moved by snapshots
@@ -110210,7 +110228,7 @@ const HUD = (() => {
         if (isMe) flash('OVERTAKE MODE ARMED', { color: COL.purple, sub: 'AVAILABLE NEXT LAP', duration: 2.8, key: 'ot', priority: 1 });
         break;
       case 'overtakeActive':
-        if (isMe) flash('OVERTAKE MODE', { kind: 'solid', color: COL.purple, sub: '+' + (CFG.energy.overtakeBonus || 0.5) + ' MJ · EXTENDED BOOST', duration: 3, key: 'ot', priority: 2 });
+        if (isMe) flash('OVERTAKE MODE', { kind: 'solid', color: COL.purple, sub: '+' + CFG.energyOf(G.race).overtakeBonus + ' MJ · EXTENDED BOOST', duration: 3, key: 'ot', priority: 2 });
         break;
       case 'fwCall':   // Race.chooseFrontWing: the player's front-wing call for the next stop (the engineer says it too)
         if (isMe) flash('FRONT WING: ' + FWC_T[ev.call | 0], { color: COL.yellow, sub: ev.call === 1 ? (ev.dmg ? 'NEW NOSE AT THE NEXT STOP' : 'NEW NOSE IF IT IS DAMAGED') : ev.call === 2 ? 'LEAVE IT ON AT THE STOP' : 'THE CREW DECIDES', duration: 2.2, key: 'fwc', priority: 1 });
@@ -111390,7 +111408,7 @@ const Menu = (() => {
   const KEY = 'apexgp.settings';
   const DEFAULTS = {
     mode: 'race', trackId: 'vortex', laps: 5, lapPct: 0, difficulty: 'medium', teamIndex: 0, compound: 'A', view: 'chase',   // compound 'A' = AUTO (the conditions)
-    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
+    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', boostMode: 'standard', twoCompound: false, volume: 0.8,
     grid: 'random', gridPos: 5, playerName: 'Player', timeOfDay: 'dynamic', todTo: 'none', todMins: 20, weather: 'dry', penalties: true, penaltyLevel: 'standard', pitExitPen: false, investigations: true,   // (penalties = level !== 'off'; pitExitPen: the pit exit line rule, race.js pitExitLine; investigations: race.js penalise)
     grassSlip: 0.8,   // grass slipperiness 0..1 (Settings > Rules slider; CFG.grass: 0 = grips like the track, 0.8 = standard, 1 = 15 % less grip)
     weatherStart: 'dry', weatherEnd: 'wet', weatherWhen: 'mid',   // weather 'custom'
@@ -111441,6 +111459,7 @@ const Menu = (() => {
     wxCond: [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET']],
     wxWhen: [['early', 'EARLY'], ['mid', 'MID-RACE'], ['late', 'LATE']],
     view: [['chase', 'CHASE'], ['cockpit', 'COCKPIT'], ['tcam', 'T-CAM'], ['top', 'TOP-DOWN 2D']],
+    boostMode: [['standard', 'STANDARD'], ['f1', 'F1 2026']],   // boost rules (CFG.energyOf)
     tyreWear: [['off', 'OFF'], ['normal', 'NORMAL'], ['high', 'HIGH']],
     kbAssist: [['off', 'OFF'], ['normal', 'NORMAL'], ['strong', 'STRONG']],
     engVerb: [['essential', 'ESSENTIAL'], ['normal', 'NORMAL'], ['chatty', 'CHATTY']],   // race engineer: how much it talks
@@ -111580,6 +111599,7 @@ const Menu = (() => {
     s.compound = pick(s.compound, OPT.compound, 'A');
     s.view = pick(s.view, OPT.view, 'chase');
     s.tyreWear = pick(s.tyreWear, OPT.tyreWear, 'normal');
+    s.boostMode = pick(s.boostMode, OPT.boostMode, 'standard');
     s.graphics = pick(s.graphics, OPT.graphics, 'high');
     s.twoCompound = !!s.twoCompound;
     s.volume = isNum(+s.volume) ? Math.max(0, Math.min(1, +s.volume)) : 0.8;
@@ -111856,6 +111876,9 @@ const Menu = (() => {
     { k: 'assists.steer', label: 'Steering assist', type: 'cycle', opts: OPT.assistLvl, tab: 'assists' },
     { k: 'assists.brake', label: 'Braking assist', type: 'cycle', opts: OPT.assistLvl, tab: 'assists' },
     { k: 'assists.line', label: 'Racing line', type: 'cycle', opts: OPT.raceLine, tab: 'assists' },
+    // boost rules (CFG.energyOf; the AI's too; multiplayer: the host's room setting): time-trial bests are kept apart
+    { k: 'boostMode', label: 'Boost', type: 'cycle', opts: OPT.boostMode, tab: 'rules' },
+    { k: 'boostHelp', label: '', type: 'head', tab: 'rules', skip: true, text: () => (S.boostMode === 'f1' ? 'Weaker, as in F1: +150 kW, none left at 345 km/h. Overtake Mode within 1 s: +0.5 MJ. Own time-trial bests.' : 'The full boost: +250 kW. Overtake Mode within 2 s: +1 MJ.') },
     { k: 'tyreWear', label: 'Tyre wear', type: 'cycle', opts: OPT.tyreWear, tab: 'rules' },
     { k: 'twoCompound', label: 'Two-compound rule', type: 'toggle', tab: 'rules' },
     // penalty level: contact, track limits, corner cuts, pit-lane speeding, jump starts (quick race, championship, time trial
@@ -112301,10 +112324,11 @@ const Menu = (() => {
   }
   const KB = [['W / \u2191', 'Throttle'], ['S / \u2193', 'Brake'], ['A D / \u2190 \u2192', 'Steer'], ['SPACE', 'Straight mode (in zones)'], ['SHIFT', 'Boost (battery)'],
     ['C', 'Camera'], ['ESC / P', 'Pause'], ['1 · 2 · 3 · 4 · 5', 'Pit tyres: S · M · H · inter · wet'], ['6', 'New front wing at the stop: auto / change / keep'], ['7 · 8  /  9 · 0', 'Pit stop wings: front \u2212 / +, rear \u2212 / +'], ['R', 'Reset car to track'], ['T', 'Timing board: gap / interval / pit stops / battery'], ['M', 'Rear-view mirror on / off'], ['F', 'Fullscreen on / off']];
+  const otTip = mode => { const E = CFG.energyOf({ boostMode: mode }); return ['OVERTAKE MODE', `Within ${E.overtakeGap || CFG.race.overtakeGap} s of any car ahead on the track (lapped cars too) at the detection point: +${E.overtakeBonus} MJ and extended boost for the next lap.`]; };   // (by the boost rules)
   const TIPS = [
     ['STRAIGHT MODE', 'Inside the green zones press Space to open the wings: less drag, more top speed. Braking closes them.'],
     ['BOOST & RECHARGE', 'Hold Shift to deploy battery energy. Braking and lifting recharge it.'],
-    ['OVERTAKE MODE', `Within ${CFG.race.overtakeGap} s of any car ahead on the track (lapped cars too) at the detection point: +${CFG.energy.overtakeBonus} MJ and extended boost for the next lap.`],
+    otTip('standard'),
     ['PIT STOP', 'Slow to 100 km/h by the pit limiter line (or take a 5 s penalty); the limiter then holds 100 km/h. Pick new tyres with 1 \u2013 5 on the way in.'],
   ];
   const FOOT_MAIN = '<span><kbd>\u2191</kbd><kbd>\u2193</kbd>SELECT</span><span><kbd>\u2190</kbd><kbd>\u2192</kbd>CHANGE</span><span><kbd>ESC</kbd>BACK</span>';
@@ -113229,11 +113253,11 @@ const Menu = (() => {
   // ---------- values / refresh ----------
   function optsOf(it) { return typeof it.opts === 'function' ? it.opts() : it.opts; }
   // a championship in progress: its race settings are fixed for the season (main.js champ.cfg), shown, not changeable
-  const SEASON_KEYS = ['laps', 'lapPct', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl'];
+  const SEASON_KEYS = ['laps', 'lapPct', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'boostMode', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl'];
   const seasonCfg = () => { const g = gState(), c = g && g.champ; return S.mode === 'championship' && champInProgress() && c && c.cfg ? c.cfg : null; };
   // RULES tab (tyre wear, two-compound rule, penalties, grass slipperiness): still editable mid-season - the change goes into the season's
   // settings (G.champ.cfg, saved) and holds from the next session on; the rest of SEASON_KEYS stays fixed for the season
-  const SEASON_RULES = ['tyreWear', 'twoCompound', 'penaltyLevel', 'grassSlip', 'damage', 'raceControl'];
+  const SEASON_RULES = ['tyreWear', 'boostMode', 'twoCompound', 'penaltyLevel', 'grassSlip', 'damage', 'raceControl'];
   const seasonLocked = it => !!(it && seasonCfg() && !SEASON_RULES.includes(it.k) && (SEASON_KEYS.includes(it.k) || /^qualiQ\d$/.test(it.k)));
   const seasonRule = it => { const sc = seasonCfg(), k0 = it && it.k.split('.')[0]; if (!sc || !it || !SEASON_RULES.includes(k0)) return; sc[k0] = S[k0] && typeof S[k0] === 'object' ? JSON.parse(JSON.stringify(S[k0])) : S[k0]; if (it.k === 'penaltyLevel') sc.penalties = S.penalties; if (H.onChampChange) { try { H.onChampChange(); } catch (e) { console.error(e); } } };
   function refreshList(name) {
@@ -113712,9 +113736,10 @@ const Menu = (() => {
     helpOpen = true;
     if (E.helpKb) E.helpKb.innerHTML = (HAS_INPUT() ? helpKeys() : KB).map(([k, v]) => `<div class="agp-help-row"><kbd>${esc(k)}</kbd><span>${esc(v)}</span></div>`).join('');
     if (E.helpTips) {
+      const gs = gState(), ran = gs && !gs.attract && gs.race;   // (in a session: its own boost rules, a room's too)
       const k = id => (HAS_INPUT() ? Input.label(id, ' / ') : ''), k1 = id => (HAS_INPUT() && Input.codes(id)[0] ? Input.keyName(Input.codes(id)[0]) : '\u2014'), tips = HAS_INPUT() ? [
         ['STRAIGHT MODE', `Inside the green zones press ${k('aero')} to open the wings: less drag, more top speed. Braking closes them.`],
-        ['BOOST & RECHARGE', `Hold ${k('boost')} to deploy battery energy. Braking and lifting recharge it.`], TIPS[2],
+        ['BOOST & RECHARGE', `Hold ${k('boost')} to deploy battery energy. Braking and lifting recharge it.`], otTip(ran ? ran.boostMode : S.boostMode),
         ['PIT STOP', `Slow to 100 km/h by the pit limiter line (or take a 5 s penalty); the limiter then holds 100 km/h. Pick new tyres with ${k1('tyreS')} \u2013 ${k1('tyreW')} on the way in.`],
       ] : TIPS;
       const pl = Math.round(U.spdKmh(100)) + ' ' + U.spdUnit().toLowerCase();   // (the pit limit in the chosen unit)
@@ -118629,7 +118654,7 @@ const Net = (() => {
     delete h.fieldSize; delete h.penalties;
     const base = Object.assign({ mode: 'race', trackId: s.trackId, laps: s.laps, weather: ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'].includes(s.weather) ? s.weather : 'dry',
       weatherStart: s.weatherStart, weatherEnd: s.weatherEnd, weatherWhen: s.weatherWhen,   // (custom weather: the host's own, as in single player)
-      timeOfDay: s.timeOfDay, todTo: s.todTo || 'none', todMins: +s.todMins || 20, difficulty: s.difficulty === 'adaptive' ? 'medium' : s.difficulty, penaltyLevel: penLevel(s), pitExitPen: s.pitExitPen === true, investigations: s.investigations !== false, tyreWear: s.tyreWear, twoCompound: !!s.twoCompound, contact: 'contact', grassSlip: s.grassSlip,
+      timeOfDay: s.timeOfDay, todTo: s.todTo || 'none', todMins: +s.todMins || 20, difficulty: s.difficulty === 'adaptive' ? 'medium' : s.difficulty, penaltyLevel: penLevel(s), pitExitPen: s.pitExitPen === true, investigations: s.investigations !== false, tyreWear: s.tyreWear, boostMode: s.boostMode === 'f1' ? 'f1' : 'standard', twoCompound: !!s.twoCompound, contact: 'contact', grassSlip: s.grassSlip,
       damage: typeof Damage !== 'undefined' && Damage.enabled ? s.damage || 'reduced' : 'none', raceControl: s.raceControl }, h,
       { humanSlots: hs }, legacy ? { aiCount: null } : { aiCount: ai }, roomSettings || {});
     base.penalties = base.penaltyLevel !== 'off';
@@ -119179,6 +119204,7 @@ const Net = (() => {
     { k: 'penaltyLevel', label: 'PENALTIES', race: true, get: penLevel, opts: () => PEN },
     { k: 'pitExitPen', label: 'PIT EXIT LINE PENALTY', race: true, show: st => penLevel(st) !== 'off', get: st => st.pitExitPen === true, opts: () => ONOFF },
     { k: 'investigations', label: 'INVESTIGATIONS', race: true, show: st => penLevel(st) !== 'off' && rcOn(st), get: st => st.investigations !== false, opts: () => ONOFF },   // (race.js penalise; with race control on)
+    { k: 'boostMode', label: 'BOOST', get: st => (st.boostMode === 'f1' ? 'f1' : 'standard'), opts: () => [['standard', 'STANDARD'], ['f1', 'F1 2026']] },   // (CFG.energyOf; time trial too)
     { k: 'tyreWear', label: 'TYRE WEAR', race: true, opts: () => [['off', 'OFF'], ['normal', 'NORMAL'], ['high', 'HIGH']] },
     { k: 'twoCompound', label: 'TWO-COMPOUND RULE', race: true, get: st => !!st.twoCompound, opts: () => ONOFF },
     { k: 'grassSlip', label: 'GRASS SLIPPERINESS', get: st => (st.grassSlip != null ? st.grassSlip : 0.8), opts: () => GRASS },
@@ -119239,9 +119265,9 @@ const Net = (() => {
   const regC = {};
   const TABS = [['ov', 'RACE OVERVIEW'], ['lv', 'LIVERY']], HTABS = [['track', 'TRACK'], ['field', 'FIELD'], ['rules', 'RULES'], ['wx', 'WEATHER']];
   const ROW_TAB = { mode: 'track', trackId: 'track', layout: 'track', laps: 'track', humanSlots: 'field', aiCount: 'field', difficulty: 'field', grid: 'field', qualiLen: 'field', qualiQ1: 'field', qualiQ2: 'field', qualiQ3: 'field',
-    contact: 'rules', penaltyLevel: 'rules', pitExitPen: 'rules', investigations: 'rules', tyreWear: 'rules', twoCompound: 'rules', grassSlip: 'rules', damage: 'rules', weather: 'wx', weatherStart: 'wx', weatherEnd: 'wx', weatherWhen: 'wx', timeOfDay: 'wx', todTo: 'wx', todMins: 'wx', qualiDay: 'wx' };
+    contact: 'rules', penaltyLevel: 'rules', pitExitPen: 'rules', investigations: 'rules', tyreWear: 'rules', boostMode: 'rules', twoCompound: 'rules', grassSlip: 'rules', damage: 'rules', weather: 'wx', weatherStart: 'wx', weatherEnd: 'wx', weatherWhen: 'wx', timeOfDay: 'wx', todTo: 'wx', todMins: 'wx', qualiDay: 'wx' };
   for (const k of RC_KEYS) ROW_TAB['rc.' + k] = 'rules';
-  const RULE_KEYS = ['laps', 'humanSlots', 'aiCount', 'difficulty', 'grid', 'qualiLen', 'contact', 'penaltyLevel', 'pitExitPen', 'investigations', 'tyreWear', 'twoCompound', 'grassSlip', 'damage'].concat(RC_KEYS.map(k => 'rc.' + k));
+  const RULE_KEYS = ['laps', 'humanSlots', 'aiCount', 'difficulty', 'grid', 'qualiLen', 'contact', 'penaltyLevel', 'pitExitPen', 'investigations', 'boostMode', 'tyreWear', 'twoCompound', 'grassSlip', 'damage'].concat(RC_KEYS.map(k => 'rc.' + k));
   const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-label="locked"><path fill="currentColor" d="M7 10V7a5 5 0 0 1 10 0v3h1.2c.7 0 1.3.6 1.3 1.3v9.4c0 .7-.6 1.3-1.3 1.3H5.8c-.7 0-1.3-.6-1.3-1.3v-9.4c0-.7.6-1.3 1.3-1.3zm2.6 0h4.8V7a2.4 2.4 0 0 0-4.8 0z"/></svg>';
   function build() {
     if (root) return;
@@ -120962,7 +120988,7 @@ const G = {
 const Game = (() => {
   const DEFAULTS = {
     mode: 'race', trackId: 'vortex', laps: 5, difficulty: 'medium', teamIndex: 0, compound: 'A', view: 'chase',   // (A = AUTO start tyre)
-    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', twoCompound: false, volume: 0.8,
+    assists: { tc: true, abs: true, brakeGuide: true, pitAs: true, kb: 'normal', steer: 'off', brake: 'off', line: 'off' }, tyreWear: 'normal', boostMode: 'standard', twoCompound: false, volume: 0.8,
     grid: 'choose', gridPos: 7, playerName: 'Player', playerNumber: 7, timeOfDay: 'dynamic', todTo: 'none', todMins: 20, weather: 'dry', penalties: true, investigations: true, graphics: 'high', mirror: true,   // (investigations: race.js penalise)
     grassSlip: 0.8,   // grass slipperiness 0..1 (Settings > Rules; CFG.grass: 0 = grips like the track, 0.8 = standard, 1 = 15 % less grip)
     maxFps: 60,   // frame rate limit: 30 | 60 | 120 | 0 = unlimited (frame cap below)
@@ -121214,7 +121240,7 @@ const Game = (() => {
 
     if (params.has('autostart') || !M.menu) {
       const s = { ...G.settings };
-      for (const k of ['trackId', 'mode', 'difficulty', 'view', 'compound', 'tyreWear', 'weather', 'timeOfDay', 'todTo', 'todMins', 'grid', 'weatherStart', 'weatherEnd', 'weatherWhen', 'qualiLen', 'qualiDay']) if (params.has(k)) s[k] = params.get(k);
+      for (const k of ['trackId', 'mode', 'difficulty', 'view', 'compound', 'tyreWear', 'boostMode', 'weather', 'timeOfDay', 'todTo', 'todMins', 'grid', 'weatherStart', 'weatherEnd', 'weatherWhen', 'qualiLen', 'qualiDay']) if (params.has(k)) s[k] = params.get(k);
       if (params.has('track')) s.trackId = params.get('track');
       if ((params.has('track') || params.has('trackId')) && !params.has('timeOfDay')) s.timeOfDay = 'dynamic';   // (the circuit's own time + change, as the menu picks it)
       if (params.has('laps')) s.laps = +params.get('laps');
@@ -121369,7 +121395,7 @@ const Game = (() => {
       grid: settings.grid, gridPos: settings.gridPos, playerName: settings.playerName, playerNumber: settings.playerNumber, penalties: settings.penalties !== false, pitExitPen: settings.pitExitPen === true, investigations: settings.investigations !== false, penaltyLevel: settings.penaltyLevel,
       weather: settings.weather, driverNames: champNames,
       mode: attract ? 'race' : free ? 'timetrial' : settings.mode, laps: attract ? 99 : settings.laps, difficulty: settings.difficulty,
-      playerTeam: settings.teamIndex, playerCompound: settings.compound, tyreWear: attract ? 'off' : settings.tyreWear,
+      playerTeam: settings.teamIndex, playerCompound: settings.compound, tyreWear: attract ? 'off' : settings.tyreWear, boostMode: attract ? 'standard' : settings.boostMode,
       twoCompound: settings.twoCompound, seed, attract,
       spread: !attract && !netS,   // (a single-player quick race: the AI cars in a real grid's order, seeded per race - race.js carSpread)
       // drivers on the grid: a championship keeps its season's entry list, the menu showcase has its own random field
@@ -121420,7 +121446,7 @@ const Game = (() => {
     if (G.player && M.ghost && !attract && settings.mode === 'timetrial' && M.race && M.race.setGhost) {
       // the saved personal best: its ghost + times (an old ghost-only save gets its times from the recording); in a
       // multiplayer time trial the purple session bests stay the room's
-      try { const saved = M.ghost.load(localStorage, G.track.id, G.track); if (saved) M.race.setGhost(G, saved, { sessionBest: !netS }); } catch (e) { /* ignore */ }
+      try { const saved = M.ghost.load(localStorage, G.track.id, G.track, G.race.boostMode); if (saved) M.race.setGhost(G, saved, { sessionBest: !netS }); } catch (e) { /* ignore */ }
     }
     qStart();   // (qualifying: screen state, ?qspeed)
     rw.t = 0; rs.t = 0;   // (no 3-2-1 left over from a rewind or a respawn)
@@ -121986,10 +122012,10 @@ const Game = (() => {
     if (ev.type === 'title' && G.race && G.race._champApplied && G.champ && G.champ.titleDecided) saveChamp();
     if (ev.type === 'champion' && G.screen === 'results' && M.menu && M.menu.titleBanner) M.menu.titleBanner(G, true);
     if (ev.type === 'lap' && ev.ghost && M.ghost) {   // time trial: a new best lap -> keep its ghost for next time
-      try { M.ghost.save(localStorage, G.track.id, ev.ghost); } catch (e) { /* ignore */ }   // (with its lap + sector times, tyre, wings)
+      try { M.ghost.save(localStorage, G.track.id, ev.ghost, G.race.boostMode); } catch (e) { /* ignore */ }   // (with its lap + sector times, tyre, wings)
     }
     if (ev.type === 'pbRevoked' && M.ghost) {   // that best lap was deleted after the line: the previous best (or none) again
-      try { if (ev.ghost) M.ghost.save(localStorage, G.track.id, ev.ghost); else M.ghost.clear(localStorage, G.track.id); } catch (e) { /* ignore */ }
+      try { if (ev.ghost) M.ghost.save(localStorage, G.track.id, ev.ghost, G.race.boostMode); else M.ghost.clear(localStorage, G.track.id, G.race.boostMode); } catch (e) { /* ignore */ }
     }
     if (ev.type === 'raceEnd' && M.awards) { try { M.awards.dotd(G); } catch (e) { console.error(e); } }   // (Driver of the Day: G.race.dotd, before Stats counts it)
     if (M.stats && !wiping) { try { M.stats.event(G, ev); } catch (e) { M.stats = null; console.error(e); } }   // (stats: after applyChamp, so a final round counts the season)
@@ -122175,7 +122201,7 @@ const Game = (() => {
   }
 
   // a championship's race settings, fixed for the season (menu.js shows them locked)
-  function seasonCfg(s) { const o = {}; for (const k of ['laps', 'lapPct', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl']) if (s[k] !== undefined) o[k] = JSON.parse(JSON.stringify(s[k])); return o; }
+  function seasonCfg(s) { const o = {}; for (const k of ['laps', 'lapPct', 'difficulty', 'fieldSize', 'grid', 'qualiLen', 'qualiCustom', 'qualiDay', 'tyreWear', 'boostMode', 'twoCompound', 'penaltyLevel', 'penalties', 'grassSlip', 'damage', 'raceControl']) if (s[k] !== undefined) o[k] = JSON.parse(JSON.stringify(s[k])); return o; }
   return { boot, startSession, onStart, onQuit, setPaused, getTrack, rebuildBrains, get modules() { return M; },
     loading: { run: withLoading, show: loadingShow, hide: loadingHide, get busy() { return LD.busy; } } };   // (the loading screen: net.js wraps its session build)
 })();
@@ -122184,6 +122210,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-27 12:22 -->
+<!-- Apex GP build 2026-12-27 13:30 -->
 </body>
 </html>

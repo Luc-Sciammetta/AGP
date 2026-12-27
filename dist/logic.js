@@ -275,6 +275,7 @@ const CFG = {
     harvestPartial: 0.01, // MJ/s at part throttle (<60%)
     taperStart: 290 / 3.6, taperEnd: 345 / 3.6,           // electric boost fades between these speeds
     taperStartOT: 344 / 3.6, taperEndOT: 371 / 3.6,       // ... and these in Overtake Mode (top speed ~+11 km/h vs boost alone)
+    taperFloor: 0.25,     // share of the boost left past taperEnd
     startCharge: 1.0,     // fraction of cap at race start (full)
   },
 
@@ -450,6 +451,15 @@ const TEAMS = [
   { id: 'quartz',    name: 'Quartz Racing',       short: 'QTZ', primary: '#fbcfe8', secondary: '#831843', accent: '#ffffff', perf: 0.982, driver: { first: 'Idris',   last: 'Oduya',       code: 'ODU', number: 25 } },
   { id: 'tessera',   name: 'Tessera Motorsport',  short: 'TES', primary: '#2b2d42', secondary: '#ef8354', accent: '#edf2f4', perf: 0.979, driver: { first: 'Teodor',  last: 'Iwata',       code: 'IWA', number: 29 } },
 ];
+// Boost rules (settings.boostMode, a room rule in multiplayer; race.boostMode): 'standard' = CFG.energy, 'f1' = the weaker
+// 2026 F1 rules: the race boost capped at +150 kW, nothing left at 345 km/h, Overtake Mode within 1 s: +0.5 MJ, full power to
+// 337 km/h, none at 355. deployRate stays: the real 1:1 drain (0.15 MJ/s) made the boost worth more a lap, not less.
+// Always read the energy numbers through CFG.energyOf(race): two rooms on one server can run different rules.
+CFG.energyF1 = Object.assign({}, CFG.energy, {
+  boostPower: 150e3, taperFloor: 0, overtakeBonus: 0.5, harvestOT: 1, overtakeGap: 1.0,
+  taperStartOT: 337 / 3.6, taperEndOT: 355 / 3.6,
+});
+CFG.energyOf = race => (race && race.boostMode === 'f1' ? CFG.energyF1 : CFG.energy);
 // field size (drivers on the grid): quick race / championship setting, 2..20 (grid slots + pit boxes per track), one
 // car per team; the pool (TEAMS) is bigger: each race draws its field from it (the player's team always in)
 CFG.field = { min: 2, max: Math.min(20, TEAMS.length), def: 10 };
@@ -7772,7 +7782,7 @@ const Physics = (() => {
   function substep(car, inp, dt, world, first) {
     const track = world.track;
     const assists = car.assists || world.assists || {};   // per-car override (AI cars always run TC + ABS)
-    const E = CFG.energy;
+    const E = CFG.energyOf(world && world.race);
 
     // --- track relation
     // free roam (world.free = Roam's world, roam.js): a car beyond the barriers (car.roam) drives on the world - its ground,
@@ -7927,11 +7937,12 @@ const Physics = (() => {
     const wantBoost = inp.boost && thr > 0.3 && car.battery > 0.002 && !car.pitLimiter && !car.reverse && vLong > 1;
     if (wantBoost) {
       const t0 = car.overtake ? E.taperStartOT : E.taperStart, t1 = car.overtake ? E.taperEndOT : E.taperEnd;
-      // near top speed the boost only adds ~25% of its power, but the battery still drains at the full rate
-      const taper = 1 - 0.75 * smooth((vLong - t0) / (t1 - t0));
+      // near top speed the boost only adds E.taperFloor of its power (~25%; F1 rules: none), but the battery still drains at
+      // the full rate (not once there is no boost left at all)
+      const taper = 1 - (1 - E.taperFloor) * smooth((vLong - t0) / (t1 - t0));
       boostW = E.boostPower * taper * thr;
       car.boostEff = taper;                    // 1 = full boost, ~0.25 near top speed (HUD warns)
-      car.battery = Math.max(0, car.battery - E.deployRate * thr * dt);
+      if (taper > 0.005) car.battery = Math.max(0, car.battery - E.deployRate * thr * dt);
     }
     if (!wantBoost) car.boostEff = 1;
     car.boosting = wantBoost && boostW > 2000;
@@ -16731,7 +16742,7 @@ const AI = (() => {
     // (ER_RUN). What the next braking zone would overflow is spent first (also on a short run: it is lost otherwise). Final lap: down to ER.end. Before (to 2026-10-10
     // a): a battle reserve only, clean air spent 4-10 % of the recharge -> the battery sat at 90-99 %, most recharge lost
     const cap = car.batteryCap || CFG.energy.cap, soc = car.battery / cap, ER = ersOf(b), race = b.G && b.G.race;
-    const E = CFG.energy, E0 = E.cap, sb = Math.min(car.battery, E0) / E0;
+    const E = CFG.energyOf(race), E0 = E.cap, sb = Math.min(car.battery, E0) / E0;
     const qm = inQ(race);   // (qualifying: no deployment but on a flying lap, then everything - unchanged)
     const EM = ersMapOf(b, A, ER), idx = car.idx >= 0 ? car.idx : Math.round(car.s / A.step) % A.N, val = EM.key[idx], lng = val >= ER_LONG;
     if (b.ersLap !== car.lap) {   // a new lap: recharge per lap (EMA; not the start lap), then this lap's plan
@@ -16766,7 +16777,7 @@ const AI = (() => {
     }
     b.ersMode = atkR ? 3 : defR ? 2 : chase ? 1 : 0;   // (tests: 0 clean air, 1 chase, 2 defence, 3 attack)
     const ot = car.overtake, t0 = ot ? E.taperStartOT : E.taperStart, t1 = ot ? E.taperEndOT : E.taperEnd;
-    const tp = 1 - 0.75 * U.smooth((v - t0) / (t1 - t0));   // (physics' boost taper: under 0.8 = BOOST REDUCED)
+    const tp = 1 - (1 - E.taperFloor) * U.smooth((v - t0) / (t1 - t0));   // (physics' boost taper: under 0.8 = BOOST REDUCED)
     let ok = false, vMax = 99;
     if (qm) ok = car.qPush && soc > 0.05;
     else if (startPh) { ok = soc > 0.3 && EM.raw[idx]; vMax = 75; }   // getaway / first corners (not while it can't grip it)
@@ -16886,12 +16897,12 @@ const AI = (() => {
   // ERS deploy map of this car's own lap (ersMap): its corner speeds, its straight-line cap (lifted by ER.capL while it
   // deploys), its throttle share; cached per track
   function ersMapOf(b, A, ER) {
-    const pw = b.ersPwC, sc = b.pace * b.vScale * b.ersPc, cap = Math.max(30, b.vTop * b.vScale * Math.min(1, b.pace) * b.ersPc - 0.5) * (1 + ER.capL * ersLw(b)), vm = Math.round(ER.vMin || 0);
-    const key = (Math.round(sc * 400) * 1e7 + Math.round(cap * 2) * 1e3 + Math.round(pw * 1000)) * 100 + vm;   // (a number: no allocation per step)
+    const E = CFG.energyOf(b.G && b.G.race), pw = b.ersPwC, sc = b.pace * b.vScale * b.ersPc, cap = Math.max(30, b.vTop * b.vScale * Math.min(1, b.pace) * b.ersPc - 0.5) * (1 + ER.capL * ersLw(b)), vm = Math.round(ER.vMin || 0);
+    const key = (Math.round(sc * 400) * 1e7 + Math.round(cap * 2) * 1e3 + Math.round(pw * 1000)) * 100 + vm + (E === CFG.energyF1 ? 0.5 : 0);   // (a number: no allocation per step; .5 = the F1 boost rules)
     if (b.ersM && b.ersKey === key) return b.ersM;
     const MC = A.ersC || (A.ersC = new Map());
     let M = MC.get(key);
-    if (!M) { if (MC.size > 64) MC.clear(); M = ersMap(A, Math.round(sc * 400) / 400, Math.round(cap * 2) / 2, Math.round(pw * 1000) / 1000, vm); MC.set(key, M); }   // (from the key's values: the same map whichever car / race asked first)
+    if (!M) { if (MC.size > 64) MC.clear(); M = ersMap(A, Math.round(sc * 400) / 400, Math.round(cap * 2) / 2, Math.round(pw * 1000) / 1000, vm, E); MC.set(key, M); }   // (from the key's values: the same map whichever car / race asked first)
     b.ersKey = key;
     return (b.ersM = M);
   }
@@ -16903,8 +16914,8 @@ const AI = (() => {
   // the next braking zone brings (MJ, ER_KB = mean pedal); H: a lap's; thr(B): the key above which a lap spends B MJ;
   // gain(B): the time that saves a lap (s); lapT: the profile's lap time (s)
   const ER_RUN = 300, ER_KB = 0.5, ER_LONG = 1000;
-  function ersMap(A, sc, capS, pw = 1, vMin = 0) {
-    const E = CFG.energy, c = CFG.car, N = A.N, step = A.step, W = c.mass * CFG.g, FzR0 = W * c.cgToFront / c.wheelbase;
+  function ersMap(A, sc, capS, pw = 1, vMin = 0, E = CFG.energy) {
+    const c = CFG.car, N = A.N, step = A.step, W = c.mass * CFG.g, FzR0 = W * c.cgToFront / c.wheelbase;
     const v = new Float64Array(N), free = new Uint8Array(N), lam = new Float64Array(N);
     const val = new Float32Array(N), hz = new Float32Array(N), cost = new Float32Array(N);
     for (let i = 0; i < N; i++) v[i] = Math.min(capS, vCorner(A.lk[i], P.lat, 1, 200) * sc);
@@ -16927,7 +16938,7 @@ const AI = (() => {
       lapT += step / u; cost[i] = E.deployRate * step / u;
       if (v[j] < v[i] - 0.02) H += E.harvestBrake * ER_KB * step / u;
       if (!free[j] || u < vMin) continue;
-      const tp = 1 - 0.75 * U.smooth((u - E.taperStart) / (E.taperEnd - E.taperStart));
+      const tp = 1 - (1 - E.taperFloor) * U.smooth((u - E.taperStart) / (E.taperEnd - E.taperStart));
       if (tp < 0.8) continue;
       const Bw = E.boostPower * tp * pw, FzR = FzR0 + CFG.perf.downforce(u) * (1 - c.aeroBalance), tr = CFG.perf.mu(FzR / FzR0) * FzR;
       const dF = Math.min((Pe + Bw) / u, c.maxDriveForce + Bw / 25, tr) - Math.min(Pe / u, c.maxDriveForce, tr);
@@ -18909,6 +18920,7 @@ const Race = (() => {
     race.penaltyLevel = penaltyLevel({ penaltyLevel: opts.penaltyLevel != null ? opts.penaltyLevel : gs.penaltyLevel, penalties: opts.penalties != null ? opts.penalties : gs.penalties });
     race.penalties = race.penaltyLevel !== 'off';
     race.pitExitPen = (opts.pitExitPen != null ? opts.pitExitPen : gs.pitExitPen) === true;   // (the pit exit line rule: a setting, off by default)
+    race.boostMode = (opts.boostMode != null ? opts.boostMode : gs.boostMode) === 'f1' && !opts.attract ? 'f1' : 'standard';   // (boost rules: CFG.energyOf(race))
     race.pen = race.penalties ? JSON.parse(JSON.stringify(CFG.penalties[race.penaltyLevel])) : null;
     race.pitTolKmh = race.pen ? race.pen.pitTol : PIT_TOL_KMH;
     // race control (racecontrol.js: flags, VSC / SC / red flags): opts.raceControl, else the game's settings; race.rc
@@ -21143,12 +21155,12 @@ const Race = (() => {
   // a car (not out, not in the pit lane) that crossed the detection point less than overtakeGap s before this one is physically
   // that close ahead of it. Before: the gap to the car ahead in the race order, never the leader, never a lapped car.)
   function nearAtDetect(G, car) {
-    const t = car._race && car._race.detT;
+    const t = car._race && car._race.detT, gap = CFG.energyOf(G.race).overtakeGap || R.overtakeGap;   // (F1 boost rules: 1 s)
     if (t == null) return false;
     for (const o of G.cars) {
       if (o === car || isOut(o) || o.finished) continue;
       const q = o._race; if (!q || q.detT == null || q.detPit) continue;
-      const dt = t - q.detT; if (dt > 0 && dt < R.overtakeGap) return true;
+      const dt = t - q.detT; if (dt > 0 && dt < gap) return true;
     }
     return false;
   }
@@ -21160,7 +21172,7 @@ const Race = (() => {
     emit(G, { type: 'overtakeArmed', car });
   }
   function overtakeAtLine(G, race, car) {
-    const E = CFG.energy, on = car.overtakeNext && !car.finished;
+    const E = CFG.energyOf(race), on = car.overtakeNext && !car.finished;
     car.overtakeNext = false;
     if (on) {
       car.overtake = true;
@@ -24180,7 +24192,7 @@ const Quali = (() => {
 //   Ghost.profile(lap, track) -> Float64Array: distance past the line of each sample (projected like a car, cached)
 //   Ghost.timeAt(lap, track, dist) -> lap time at which the ghost reached `dist` m past the line (the live delta)
 //   Ghost.splits(lap, track) -> [S1, S2, S3] from the recording
-//   Ghost.save(store, trackId, lap) / Ghost.load(store, trackId, track) / Ghost.clear(store, trackId?) on a
+//   Ghost.save(store, trackId, lap, mode?) / Ghost.load(store, trackId, track, mode?) / Ghost.clear(store, trackId?, mode?) on a
 //   localStorage-like store (getItem / setItem / removeItem / key / length) under KEY + trackId
 // Saved JSON: { v: 1, f: 2, track, t, dt, n, x0, z0, h0, d, pb: { s, c, fw, rw, cond, at, src } }. v stays 1 so older
 // builds still replay the ghost; f: 2 = with times (no f / no pb: an old save, upgraded on load).
@@ -24404,35 +24416,38 @@ const Ghost = (() => {
   }
 
   // ---------- saved best laps (one per circuit) on a localStorage-like store ----------
-  const KEY = 'apexgp.ghost.';
-  function save(store, trackId, lap) {
+  // one per boost rules too (mode = race.boostMode): the F1 rules' laps under trackId + '~f1', the standard ones as before
+  const KEY = 'apexgp.ghost.', F1 = '~f1';
+  const keyOf = (trackId, mode) => KEY + trackId + (mode === 'f1' ? F1 : '');
+  function save(store, trackId, lap, mode) {
     if (!store || !trackId || !lap) return false;
     if (lap.pb && !(lap.pb.at > 0)) lap.pb.at = Date.now();
-    try { store.setItem(KEY + trackId, serialize(lap)); return true; } catch (e) { return false; }
+    try { store.setItem(keyOf(trackId, mode), serialize(lap)); return true; } catch (e) { return false; }
   }
   // the saved lap with its times (lap.pb); an old save (ghost only) gets them from its recording and is written back
-  function load(store, trackId, track) {
+  function load(store, trackId, track, mode) {
     if (!store || !trackId) return null;
     let str = null;
-    try { str = store.getItem(KEY + trackId); } catch (e) { return null; }
+    try { str = store.getItem(keyOf(trackId, mode)); } catch (e) { return null; }
     const lap = str ? deserialize(str) : null;
     if (!lap || (lap.trackId && lap.trackId !== trackId)) return null;
     if (!lap.pb && track) {
       const s = splits(lap, track);
-      if (s) { lap.pb = cleanPB({ s, src: 'ghost' }, lap.time); if (lap.pb) save(store, trackId, lap); }
+      if (s) { lap.pb = cleanPB({ s, src: 'ghost' }, lap.time); if (lap.pb) save(store, trackId, lap, mode); }
     }
     return lap;
   }
-  // forget the saved best lap of one circuit (trackId) or of every circuit; returns how many were removed
-  function clear(store, trackId) {
+  // forget the saved best lap of one circuit (trackId, under those boost rules) or of every circuit (both rules); returns
+  // how many circuits' were removed
+  function clear(store, trackId, mode) {
     if (!store) return 0;
     const keys = [];
     try {
-      if (trackId) { if (store.getItem(KEY + trackId) != null) keys.push(KEY + trackId); }
+      if (trackId) { const k = keyOf(trackId, mode); if (store.getItem(k) != null) keys.push(k); }
       else for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && k.startsWith(KEY)) keys.push(k); }
       for (const k of keys) store.removeItem(k);
     } catch (e) { /* ignore */ }
-    return keys.length;
+    return new Set(keys.map(k => (k.endsWith(F1) ? k.slice(0, -F1.length) : k))).size;
   }
 
   return { DT, KEY, createRecorder, record, finishLap, startLap, createPlayer, sample, serialize, deserialize,
@@ -24634,7 +24649,7 @@ const NetCore = (() => {
     car.compoundsUsed = String(o.cu || c).split('');
     // Overtake Mode: the battery bonus for the local car (Race does this on the server's copy at the line)
     if (isMe && typeof CFG !== 'undefined') {
-      const E = CFG.energy;
+      const E = CFG.energyOf(w && w.race);
       if (o.ot && !car.overtake) { car.batteryCap = E.cap + E.overtakeBonus; car.battery = Math.min(car.batteryCap, (car.battery || 0) + E.overtakeBonus); }
       else if (!o.ot && car.overtake) { car.batteryCap = E.cap; if (car.battery > car.batteryCap) car.battery = car.batteryCap; }
     } else if (o.bc > 0) car.batteryCap = o.bc;
@@ -24793,10 +24808,11 @@ const NetCore = (() => {
     difficulty: ['easy', 'medium', 'hard', 'extreme'], tyreWear: ['off', 'normal', 'high'], contact: ['contact', 'ghost'],
     damage: ['none', 'off', 'visual', 'reduced', 'full'],   // contact damage (damage.js; 'none' = the feature off: old contacts)
     penaltyLevel: ['off', 'lenient', 'standard', 'strict'],
+    boostMode: ['standard', 'f1'],   // boost rules (CFG.energyOf)
     grid: ['random', 'qfull'], qualiLen: ['f1', 'sprint', 'short', 'quick', 'mini', 'custom'], qualiDay: ['same', 'before'],   // (qualifying: Quali.PRESETS keys)
   };
   const DEF = { mode: 'race', trackId: 'vortex', laps: 5, fieldSize: 10, weather: 'dry', timeOfDay: 'dynamic', todTo: 'none', todMins: 20, difficulty: 'medium', penalties: true,
-    penaltyLevel: 'standard', contact: 'contact', tyreWear: 'normal', twoCompound: false, humanSlots: 4, grid: 'random', qualiLen: 'quick', qualiDay: 'same', grassSlip: 0.8, damage: 'none',
+    penaltyLevel: 'standard', contact: 'contact', tyreWear: 'normal', twoCompound: false, humanSlots: 4, grid: 'random', qualiLen: 'quick', qualiDay: 'same', grassSlip: 0.8, damage: 'none', boostMode: 'standard',
     weatherStart: 'dry', weatherEnd: 'wet', weatherWhen: 'mid' };
   // The room's weather seed (wxSeed; user 2026-10-24: the lobby shows the forecast of the race that will run). The server
   // draws it (a new one at each race start and on the host's SHUFFLE, never from a client's settings); the race seed is
@@ -24823,7 +24839,7 @@ const NetCore = (() => {
     const pick = (k, list) => (list.includes(s[k]) ? s[k] : DEF[k]);
     if (s.difficulty === 'ultra') s = Object.assign({}, s, { difficulty: 'extreme' });   // (an older client: ULTRA is Extreme now)
     const o = {};
-    for (const k of ['mode', 'weather', 'timeOfDay', 'todTo', 'todMins', 'difficulty', 'tyreWear', 'contact', 'grid', 'qualiLen', 'qualiDay', 'damage']) o[k] = pick(k, OPT[k]);
+    for (const k of ['mode', 'weather', 'timeOfDay', 'todTo', 'todMins', 'difficulty', 'tyreWear', 'contact', 'grid', 'qualiLen', 'qualiDay', 'damage', 'boostMode']) o[k] = pick(k, OPT[k]);
     const qc = s.qualiCustom && typeof s.qualiCustom === 'object' ? s.qualiCustom : {}, qa = Array.isArray(qc) ? { q1: qc[0], q2: qc[1], q3: qc[2] } : qc;
     o.qualiCustom = {}; for (const k in Q_CUSTOM) o.qualiCustom[k] = clamp(Math.round(+qa[k]) || Q_CUSTOM[k], 3, 30);   // (grid 'qfull': Q1 / Q2 / Q3)
     o.trackId = trackIds.includes(s.trackId) || (typeof U !== 'undefined' && U.layoutBase && s.trackId !== U.layoutBase(s.trackId) && trackIds.includes(U.layoutBase(s.trackId))) ? s.trackId : trackIds.includes(DEF.trackId) ? DEF.trackId : trackIds[0];   // (a circuit's layout: its circuit listed, U.layoutBase)
@@ -24871,6 +24887,7 @@ const NetCore = (() => {
       mode: setup.mode === 'timetrial' ? (setup.free ? 'freeroam' : 'timetrial') : 'race', trackId: S.trackId, laps: S.laps, lapPct: 0, difficulty: S.difficulty, weather: S.weather,   // (lapPct 0: the server's laps as they are - not main's own % RACE from a single-player setting in base)
       timeOfDay: S.timeOfDay, todTo: OPT.todTo.includes(S.todTo) ? S.todTo : 'none', todMins: OPT.todMins.includes(+S.todMins) ? +S.todMins : 20, tyreWear: S.tyreWear, twoCompound: !!S.twoCompound, penalties: S.penalties !== false,
       penaltyLevel: OPT.penaltyLevel.includes(S.penaltyLevel) ? S.penaltyLevel : S.penalties === false ? 'off' : DEF.penaltyLevel,
+      boostMode: S.boostMode === 'f1' ? 'f1' : 'standard',   // (the room's boost rules)
       grassSlip: grassOf(S.grassSlip),   // (the room's: main puts it in G.world for this car's physics)
       raceControl: rcOf(S.raceControl),   // (the room's race control: the server decides, this client only draws)
       damage: OPT.damage.includes(S.damage) ? S.damage : 'none',   // (the room's contact damage: the server decides, main's world reports wall hits)
@@ -24887,13 +24904,14 @@ const NetCore = (() => {
   // (raceControl: the room's, as the server's Race.create has it. Without it the browser's Race.create took the player's own
   // Settings > Rules (main.js G.settings): a guest with race control on in a room without it had the medical car waiting
   // behind the grid all race, never moved by the server - user 2026-10-22)
-  const raceOpts = setup => (setup.mode === 'timetrial' ? { seed: setup.seed } : { field: setup.field.slice(), seed: setup.seed, aiSetups: false, raceControl: rcOf(setup.settings && setup.settings.raceControl) });
+  const boostOf = setup => (setup.settings && setup.settings.boostMode === 'f1' ? 'f1' : 'standard');
+  const raceOpts = setup => (setup.mode === 'timetrial' ? { seed: setup.seed, boostMode: boostOf(setup) } : { boostMode: boostOf(setup), field: setup.field.slice(), seed: setup.seed, aiSetups: false, raceControl: rcOf(setup.settings && setup.settings.raceControl) });
   // the room rules (Settings > Rules) as a race + world apply them: tests compare the server's race with a local race
   // (tools/mp_rules_test.mjs; the server answers 'rulesq' with this under --rules-test)
   function rulesOf(G) {
     const r = (G && G.race) || {}, w = (G && G.world) || {}, rc = r.rc, a = r.aiCrash || {}, cf = (rc && rc.cfg) || {};
     return { tyreWear: r.tyreWear, wearScale: r.wearScale, wearPerMetre: w.wearPerMetre, twoCompound: !!r.twoCompound, twoCompoundActive: !!r.twoCompoundActive,
-      penaltyLevel: r.penaltyLevel, penalties: !!r.penalties, grassSlip: w.grassSlip, damage: w.damage ? w.damage.level : 'none', damageK: w.damage ? w.damage.k : 0,
+      boostMode: r.boostMode, penaltyLevel: r.penaltyLevel, penalties: !!r.penalties, grassSlip: w.grassSlip, damage: w.damage ? w.damage.level : 'none', damageK: w.damage ? w.damage.k : 0,
       rc: !!(rc && rc.on), yellow: cf.yellow, vsc: cf.vsc, sc: cf.sc, red: cf.red, freq: cf.freq, fail: cf.fail, mechFail: r.mechFail, crash: a.lvl, avoid: a.avoid };
   }
   // after Race.create: names, numbers, grid slots and tyres exactly as on the server; remote cars are moved by snapshots
