@@ -56832,7 +56832,7 @@ const TRACK_DATA = {
     lineMarginX: 1.2,   // (the Extreme AI's racing-line margin, m: the quickest clean one, 2026-10-26 sweep; others 1.6)
     name: 'Serrano GP Circuit',
     country: 'Austria (fictional)',
-    climate: { when: 'early July (Vienna)', wetDay: 0.30, rain: 0.21, start: 0.25 },   // (summer storms: rarely at the lights)
+    snow: 0.02, climate: { when: 'early July (Vienna)', wetDay: 0.30, rain: 0.21, start: 0.25 },   // (summer storms: rarely at the lights)
     lapRecordHint: '1:28',
     description: 'Austrian parkland and forest: a long pit straight into T1, a climb up the west side through a tight hairpin, flowing esses up to the crest at the T9 hairpin, a Straight-mode blast along the top, then a winding descent through the woods back to the grandstands.',
     character: 'technical',
@@ -56936,7 +56936,7 @@ const TRACK_DATA = {
     lineMarginX: 1.2,   // (the Extreme AI's racing-line margin, m: the quickest clean one, 2026-10-26 sweep; others 1.6)
     name: 'Circuit du Léman',
     country: 'Switzerland (fictional)',
-    climate: { when: 'mid June (Geneva)', wetDay: 0.37, rain: 0.26, start: 0.4 },
+    snow: 0.02, climate: { when: 'mid June (Geneva)', wetDay: 0.37, rain: 0.26, start: 0.4 },
     lapRecordHint: '1:30',
     description: 'Swiss lakeside parkland, crossing the river four times: a tight S at T1, a climb up the west side and a steep ascent to the T8 hairpin, a lakeshore Straight-mode blast down to T9, a downhill middle loop and a sweeping climb to the north-east hairpin before the run back to the grandstands.',
     character: 'flowing',
@@ -57320,6 +57320,7 @@ const TRACK_DATA = {
       { at: [25, 0], side: 1, len: 60, w: 16 },    // T8, up to the wall at the top
       { at: [27, 0], side: -1, len: 60, w: 15 },   // T9, down the hill
     ],
+    snow: 0.08,   // the SNOW weather choice is offered here (weather.js snowOk: flurries, driven as damp) + the chance that a DYNAMIC session is a snow one (true: only when chosen)
     climate: { when: 'early November (Boston area)', wetDay: 0.26, rain: 0.18, start: 0.5 },   // Weather Spark: 26 % wet days early Nov; frontal rain: often already falling at the lights
     lapRecordHint: '1:20',
     description: 'Closed-off streets in a small American town in late autumn: walls inches away, a gentle climb through the crowned esses past white clapboard houses to the hairpin at the top of the hill, then a 1.2 km plunge back down through the maple woods to the Turn 9 stop and a tight, flat twist through town onto the main street.',
@@ -57570,7 +57571,7 @@ const TRACK_DATA = {
     wallSmooth: { angle: 60 },
     // the island inside T2 ended in a thin spike between the two legs' run-off walls: cut back to a rounded nose (paved bay)
     openAreas: [{ from: 280, to: 420, side: 1, round: 6 }],
-    climate: { when: 'late May (Montreal; the 2026 race was on 24 May)', wetDay: 0.36, rain: 0.25, start: 0.4 },   // Weather Spark (Montreal): 10.5 wet days in May, 11.4 in June -> ~36 % on 24 May; afternoon showers / storms; rain = 0.7 x wetDay
+    snow: 0.02, climate: { when: 'late May (Montreal; the 2026 race was on 24 May)', wetDay: 0.36, rain: 0.25, start: 0.4 },   // Weather Spark (Montreal): 10.5 wet days in May, 11.4 in June -> ~36 % on 24 May; afternoon showers / storms; rain = 0.7 x wetDay
     lapRecordHint: '1:13',   // race lap record 1:13.078 (2019)
     description: 'A fast stop-go lap round Île Notre-Dame in the St Lawrence: the T1-T2 hairpin, quick chicanes between the walls, the L\'Épingle hairpin, the long Casino straight beside the Olympic rowing basin and the final chicane past the Wall of Champions. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // late-spring day on the island: clear blue sky, fresh greens, river water
@@ -58435,7 +58436,7 @@ const TRACK_DATA = {
       { from: 6596, to: 6612, side: 1, surf: 'paved' }, { from: 6612, to: 6700, side: 1, surf: 'grass' }, { from: 6700, to: 6740, side: 1, surf: 'grass' },
       { from: 6740, to: 6812, side: 1, surf: 'paved' }, { from: 6812, to: 6996, side: 1, surf: 'grass' },
     ],
-    climate: { when: '19 July (the 2026 Belgian Grand Prix, Spa-Francorchamps)', wetDay: 0.34, rain: 0.24, start: 0.4 },   // Weather Spark (Spa, July: weatherspark.com/m/52366/7): the chance of a wet day ~34 % all month (34 % on 1 July, 33 % on 31 July); rain = 0.7 x wetDay (the Ardennes' summer showers and storms come at any hour, the afternoon included: no time-of-day factor); start 0.4
+    snow: 0.02, climate: { when: '19 July (the 2026 Belgian Grand Prix, Spa-Francorchamps)', wetDay: 0.34, rain: 0.24, start: 0.4 },   // Weather Spark (Spa, July: weatherspark.com/m/52366/7): the chance of a wet day ~34 % all month (34 % on 1 July, 33 % on 31 July); rain = 0.7 x wetDay (the Ardennes' summer showers and storms come at any hour, the afternoon included: no time-of-day factor); start 0.4
     lapRecordHint: '1:45',   // race lap record 1:44.701 (2024)
     description: 'The old road course in the Ardennes forest between Francorchamps, Malmedy and Stavelot: the start below La Source, the plunge to Eau Rouge and the climb of Raidillon, the long Kemmel Straight to Les Combes, Malmedy, Bruxelles, the double left of Pouhon, Fagnes, Campus, Paul Frere, flat-out Blanchimont and the Bus Stop chicane. The weather can differ from one end of the lap to the other. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // the race-time look: an Ardennes summer afternoon
@@ -58607,7 +58608,7 @@ const TRACK_DATA = {
     escapes: [{at: 1469.5, side: -1, len: 62, w: 14}, {at: 2144.1, side: 1, len: 75, w: 13}, {at: 3130.9, side: 1, len: 70, w: 15}, {at: 5099.6, side: 1, len: 90, w: 16}, {at: 5979.1, side: 1, len: 55, w: 14}],   // straight-on escape roads (plan): T5, T9, T12, T14, T17
     openAreas: [{from: 178.5, to: 299.5, side: 1, surf: "paved", fillet: 1, pts: [[555.03, 701.1], [556.07, 699.34], [557.01, 697.49], [558.3, 695.92], [559.52, 694.23], [560.9, 692.62], [562.34, 691.01], [563.91, 689.44], [565.55, 687.85], [567.24, 686.22], [568.98, 684.54], [570.83, 682.82], [572.88, 681.07], [574.97, 679.19], [577, 677.1], [578.96, 674.79], [580.83, 672.25], [582.56, 669.47], [584.12, 666.43], [585.48, 663.2], [586.6, 659.81], [587.49, 656.31], [588.12, 652.72], [588.52, 649.07], [588.66, 645.38], [588.57, 641.66], [588.24, 637.94], [587.68, 634.24], [586.9, 630.57], [585.91, 626.94], [584.72, 623.36], [583.34, 619.86], [581.79, 616.43], [579.11, 614.02], [575.92, 612.28], [572.72, 610.75], [569.54, 609.43], [566.37, 608.3], [563.24, 607.35], [560.14, 606.57], [557.09, 605.96], [554.09, 605.49], [551.15, 605.15], [548.26, 604.94], [545.43, 604.85], [542.66, 604.86], [539.95, 604.97], [537.3, 605.16], [534.74, 605.35], [532.25, 605.51], [529.82, 605.67], [527.45, 605.81], [525.11, 605.95], [522.78, 606.12], [520.46, 606.32], [518.14, 606.59], [515.84, 606.89], [513.55, 607.26], [511.28, 607.65], [509.03, 608.03]]},
       {from: 452.6, to: 615.6, side: -1, surf: "paved", fillet: 1, pts: [[381.93, 704.93], [380.09, 706.76], [378.18, 708.57], [376.19, 710.27], [374.14, 711.96], [372.04, 713.6], [369.88, 715.18], [367.68, 716.7], [365.43, 718.16], [363.14, 719.57], [360.81, 720.92], [358.41, 722.22], [355.96, 723.47], [353.46, 724.66], [350.91, 725.79], [348.31, 726.85], [345.66, 727.86], [342.96, 728.8], [340.21, 729.68], [337.42, 730.48], [334.59, 731.22], [331.72, 731.89], [328.83, 732.49], [325.93, 733.02], [323.01, 733.49], [320.1, 733.89], [317.17, 734.24], [314.44, 733.8], [311.91, 732.72], [309.47, 731.5], [307.1, 730.18], [304.8, 728.8], [302.55, 727.4], [300.36, 725.99], [298.2, 724.59], [296.07, 723.22], [293.95, 721.84], [291.85, 720.41], [289.79, 718.92], [287.75, 717.37], [285.74, 715.77], [283.74, 714.18], [281.72, 712.62], [279.69, 711.09], [277.65, 709.57], [275.62, 708.03], [273.63, 706.42], [271.68, 704.74], [269.8, 702.97], [268, 701.11], [266.24, 699.19], [264.5, 697.26], [262.77, 695.33], [261.06, 693.39], [259.39, 691.41], [257.79, 689.36], [256.29, 687.24], [254.87, 685.07], [253.54, 682.88], [252.3, 680.67], [251.1, 678.48], [249.94, 676.31], [248.82, 674.16], [247.76, 672.01], [246.75, 669.86], [245.81, 667.71], [244.93, 665.55], [244.1, 663.39], [243.31, 661.25], [242.55, 659.13], [241.84, 656.99], [241.18, 654.87], [240.52, 652.77], [239.88, 650.68], [239.27, 648.54], [238.69, 646.34], [238.16, 644.08], [237.68, 641.76], [237.28, 639.38], [236.95, 636.96], [236.65, 634.53]]}],   // the user's T1-T2 / T3-T4 run-offs (review 2026-10-24): open paved bays out to the user's walls
-    climate: { when: 'Nov 21 20:00 (the 2026 Las Vegas Grand Prix, a night race)', wetDay: 0.05, rain: 0.035, start: 0.4 },   // Weather Spark (Las Vegas, November): ~5 % wet days all month, rain the only form
+    snow: 0.01, climate: { when: 'Nov 21 20:00 (the 2026 Las Vegas Grand Prix, a night race)', wetDay: 0.05, rain: 0.035, start: 0.4 },   // Weather Spark (Las Vegas, November): ~5 % wet days all month, rain the only form
     lapRecordHint: '1:33',   // race lap record 1:33.365 (2025)
     description: 'A night race on the Strip: the paddock straight by the pit building, the hairpin and the double right through the lot, Koval Lane, round the Sphere and its screen, Sands Avenue, then flat out down Las Vegas Boulevard past the casinos, the Bellagio fountains and the Eiffel tower, Harmon Avenue and back into the paddock. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // a November night on the Strip (the race starts at 20:00 local)
@@ -59092,7 +59093,7 @@ const TRACK_DATA = {
     // Weather Spark (Tokyo, weatherspark.com/m/143809/4): a wet day 33 % on 1 April and 33 % on the 11th, so 33 % on the 5th
     // (31 % by the month's end); rain (some days mixed); rain = 0.7 x wetDay. (Notional site: the hills west of Tokyo, ~35.40 N
     // 139.25 E - its far views below; the shown location stays the country only)
-    climate: { when: '5 April 14:00 (the hills west of Tokyo)', wetDay: 0.33, rain: 0.23, start: 0.4 },
+    snow: 0.02, climate: { when: '5 April 14:00 (the hills west of Tokyo)', wetDay: 0.33, rain: 0.23, start: 0.4 },
     lapRecordHint: '1:22',
     description: 'A spring day race in Japan under the cherry blossoms: a figure-8 in wooded hills that crosses a river four times, down to the low point at T22 and up the long straight over the viaduct, above the T17 road and the river.',
     // the junction mouths with the Short layout's roads (v3): open paved bays walled by the alt road's outer wall up to its closure (gate: the
@@ -59171,7 +59172,7 @@ const TRACK_DATA = {
     gates: [{"a":[251.22,-155.53],"b":[229.89,-165.62],"kind":"a","wall":1},{"a":[198.7,-48.29],"b":[179.59,-57.33],"kind":"a","wall":1}],
     pavedPolys: [[[260.59,-189.94],[259.39,-188.79],[258.26,-187.6],[257.16,-186.32],[256.11,-184.97],[255.09,-183.56],[254.1,-182.08],[253.15,-180.54],[252.24,-178.94],[251.37,-177.28],[250.52,-175.58],[249.67,-173.84],[248.83,-172.07],[247.98,-170.27],[247.15,-168.46],[246.32,-166.65],[245.49,-164.85],[244.65,-163.04],[243.82,-161.23],[242.97,-159.43],[242.12,-157.63],[241.27,-155.83],[240.42,-154.04],[239.56,-152.24],[238.7,-150.45],[237.83,-148.65],[236.97,-146.86],[236.11,-145.07],[235.24,-143.28],[234.38,-141.48],[233.51,-139.69],[232.65,-137.9],[231.79,-136.1],[230.92,-134.31],[230.06,-132.52],[229.19,-130.73],[228.33,-128.93],[227.47,-127.14],[226.6,-125.35],[225.74,-123.56],[224.87,-121.76],[224.01,-119.97],[223.14,-118.18],[222.28,-116.38],[221.42,-114.59],[220.55,-112.8],[219.69,-111.01],[218.82,-109.21],[217.96,-107.42],[217.1,-105.63],[216.23,-103.84],[215.37,-102.04],[214.5,-100.25],[213.64,-98.46],[212.78,-96.67],[211.91,-94.87],[211.05,-93.08],[210.18,-91.29],[209.32,-89.5],[208.45,-87.7],[207.59,-85.91],[206.73,-84.12],[205.86,-82.32],[205.0,-80.53],[204.13,-78.74],[203.27,-76.95],[202.41,-75.15],[201.54,-73.36],[200.68,-71.57],[199.8,-69.78],[198.93,-67.99],[198.06,-66.2],[197.18,-64.41],[196.31,-62.63],[195.44,-60.84],[194.56,-59.05],[193.69,-57.26],[192.82,-55.47],[191.95,-53.68],[191.13,-51.87],[190.31,-50.07],[189.51,-48.28],[188.73,-46.51],[187.99,-44.74],[187.34,-42.95],[186.73,-41.17],[186.16,-39.4],[185.64,-37.64],[185.18,-35.88],[184.84,-34.12],[184.57,-32.37],[184.37,-30.64],[184.23,-28.9],[184.15,-27.15],[184.05,-25.38],[184.0,-23.6],[184.0,-21.79],[169.13,-22.41],[169.34,-24.57],[169.61,-26.75],[169.94,-28.94],[170.43,-31.13],[171.0,-33.31],[171.65,-35.47],[172.37,-37.57],[173.16,-39.63],[173.94,-41.65],[174.76,-43.64],[175.62,-45.58],[176.52,-47.49],[177.43,-49.36],[178.31,-51.22],[179.18,-53.07],[180.07,-54.89],[180.95,-56.68],[181.83,-58.47],[182.66,-60.28],[183.49,-62.09],[184.32,-63.9],[185.15,-65.71],[185.98,-67.51],[186.81,-69.32],[187.64,-71.13],[188.47,-72.94],[189.3,-74.75],[190.13,-76.56],[190.96,-78.37],[191.8,-80.17],[192.64,-81.98],[193.48,-83.78],[194.31,-85.59],[195.15,-87.39],[195.99,-89.2],[196.83,-91.0],[197.67,-92.81],[198.51,-94.61],[199.34,-96.42],[200.18,-98.22],[201.02,-100.03],[201.86,-101.83],[202.7,-103.64],[203.53,-105.44],[204.37,-107.25],[205.21,-109.05],[206.05,-110.86],[206.89,-112.66],[207.73,-114.47],[208.56,-116.27],[209.4,-118.08],[210.24,-119.88],[211.08,-121.69],[211.92,-123.49],[212.75,-125.3],[213.59,-127.1],[214.43,-128.91],[215.27,-130.71],[216.11,-132.52],[216.94,-134.32],[217.78,-136.13],[218.62,-137.93],[219.46,-139.74],[220.3,-141.54],[221.13,-143.34],[221.97,-145.15],[222.81,-146.96],[223.65,-148.76],[224.49,-150.57],[225.33,-152.37],[226.16,-154.18],[227.0,-155.98],[227.84,-157.79],[228.69,-159.59],[229.54,-161.38],[230.39,-163.18],[231.24,-164.98],[232.1,-166.78],[232.96,-168.57],[233.83,-170.36],[234.7,-172.15],[235.57,-173.94],[236.44,-175.73],[237.3,-177.53],[238.16,-179.35],[239.05,-181.2],[239.98,-183.06],[240.94,-184.93],[241.94,-186.82],[242.97,-188.73],[244.08,-190.64],[245.28,-192.53],[246.56,-194.39],[247.95,-196.23],[249.45,-198.02],[251.03,-199.72]]],
     closedRoads: {"track":"kawasemi","parts":[[993.0,1112.4],[1990.0,3990.0]]},
-    climate: {"when":"5 April 14:00 (the hills west of Tokyo)","wetDay":0.33,"rain":0.23,"start":0.4},
+    snow: 0.02, climate: {"when":"5 April 14:00 (the hills west of Tokyo)","wetDay":0.33,"rain":0.23,"start":0.4},
     lapRecordHint: "0:50",
     description: "The short layout of Kawasemi in Japan under the cherry blossoms: the top hairpin, the river, a tight loop instead of the diagonal, the old T7 - T12, and a connector onto the start straight.",
     theme: {"sky":"#a9cde8","skyTop":"#4d86c4","fog":"#c9d9e3","sun":"#fff1d6","grass":"#5e9e40","ground":"#4e8040","runoff":"#80868d","gravel":"#cfbd92","asphalt":"#393c41","line":"#f4f4f4","kerbA":"#d2232a","kerbB":"#f4f4f4","barrier":"#c5c9cf","tyreWall":"#232427","water":"#3f7590","building":"#e6e1d6","timeOfDay":"day","palette":"day","street":false,"fogNear":500,"fogFar":3000,"hill":"#5a7d44","hillDark":"#41603a","sunAzimuth":2.519,"sunElevation":0.83,"concreteWalls":[{"from":125.7,"to":289.8,"side":0},{"from":601,"to":726.5,"side":0},{"from":2076.7,"to":2172.5,"side":0},{"from":3464.1,"to":3755,"side":0}]},
@@ -61400,7 +61401,11 @@ const Weather = (() => {
   const GAMMA = 0.45;               // lap time \u221d grip^-GAMMA (as the AI's pace model)
   const RATE_T = 0.45 / 90;         // max rain-intensity change per second (0 -> 1 in >= 200 s)
   const IDS = ['S', 'M', 'H', 'I', 'W'];
-  const MODES = ['dry', 'damp', 'wet', 'dynamic', 'custom'];
+  const MODES = ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'];
+  // 'snow' (flurries): the damp track in every number (wet, rain: grip, tyres, AI, strategy) + W.snow for the look, the sound
+  // and the words. Only on circuits with TRACK_DATA snow; anywhere else it runs as 'damp'
+  const snowOk = id => { const d = typeof TRACK_DATA !== 'undefined' && id ? TRACK_DATA[id] : null; return !!(d && d.snow); };
+  const snowP = id => { const d = typeof TRACK_DATA !== 'undefined' && id ? TRACK_DATA[id] : null; return d && typeof d.snow === 'number' ? d.snow : 0; };
   const LV = { dry: 0, damp: 0.3, wet: 0.85 };           // custom: rain intensity per condition
   const WHEN = { early: 0.3, mid: 0.5, late: 0.72 };      // custom: change point as a fraction of the race
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -61726,8 +61731,13 @@ const Weather = (() => {
   // ---------- create ----------
   function create(o = {}) {
     tables();
-    const mode = MODES.includes(o.mode) ? o.mode : 'dry';
     const seed = (o.seed != null ? +o.seed : Math.floor(Math.random() * 4294967296)) >>> 0;
+    let mode = MODES.includes(o.mode) ? o.mode : 'dry';
+    if (mode === 'snow' && o.track && !snowOk(o.track.id)) mode = 'damp';
+    // dynamic weather on a circuit with a snow chance (TRACK_DATA snow: 0..1): now and then snow for the whole session, by the seed
+    // on its own draw (every other seed keeps its forecast; the server, the clients and the lobby agree). Never a qualifying
+    // forecast's own draw (createQuali): a snow race qualifies in the snow, any other never does
+    else if (mode === 'dynamic' && o.track && o.clock !== 'time' && !o.model && !o.noSnow && U.rng((seed ^ 0x534e4f57) >>> 0)() < snowP(o.track.id)) mode = 'snow';
     let lapT = +o.lapT || 0;
     if (!(lapT > 20) && o.track && o.track.raceSpeed) { let v = 0; const T = o.track; for (let i = 0; i < T.N; i++) v += T.raceSpeed[i]; lapT = T.length / Math.max(20, v / T.N * 0.92); }
     if (!(lapT > 20)) lapT = 85;
@@ -61742,7 +61752,8 @@ const Weather = (() => {
     };
     W.field = null;
     if (!W.dynamic) {   // fixed conditions (legacy values; physics stays uniform, the field is only for the look)
-      const wet = { dry: 0, damp: 0.5, wet: 1 }[mode] || 0;
+      const wet = { dry: 0, damp: 0.5, snow: 0.5, wet: 1 }[mode] || 0;
+      if (mode === 'snow') W.snow = true;
       W.wet = wet; W.rain = wet >= 1 ? 1 : wet > 0 ? 0.35 : 0; W.peakWet = wet; W.peakRain = W.rain;
       if (wet > 0 && o.track) { W.field = makeField(o.track); if (W.field) fieldInit(W.field, W); }
       return W;
@@ -61908,6 +61919,7 @@ const Weather = (() => {
   function now(W) {
     const r = W ? clamp(+W.rain || 0, 0, 1) : 0, w = W ? clamp(+W.wet || 0, 0, 1) : 0;
     const c = r >= 0.55 ? 3 : r >= RAIN_T ? 2 : w >= 0.1 ? 1 : 0;
+    if (W && W.snow) return { now: true, cond: 'light', label: 'LIGHT SNOW', short: 'SNOW', kind: 'snow', p: 1, r, w };   // (cond 'light': records as the damp's light rain)
     return { now: true, cond: ['dry', 'damp', 'light', 'heavy'][c], label: ['DRY', 'DAMP', 'LIGHT RAIN', 'HEAVY RAIN'][c], short: ['DRY', 'DAMP', 'LIGHT', 'HEAVY'][c],
       kind: c === 3 ? 'heavy' : c === 2 ? 'light' : c === 1 ? 'cloud' : 'sun', p: c >= 2 ? 1 : 0, r, w };   // (the 4 outlook icons)
   }
@@ -62383,6 +62395,7 @@ const Weather = (() => {
     if (kind === 'sun') b = sun;
     else if (kind === 'partly') b = `<g transform="translate(4 -3) scale(.72)">${sun}</g>` + CLOUD('#d9dee6', -1, 1);
     else if (kind === 'cloud') b = CLOUD('#b9c2ce', 0, 1);
+    else if (kind === 'snow') b = CLOUD('#c3cbd6', 0, -2) + [[7.5, 19.4], [12, 21.4], [16.5, 19.4]].map(p => `<g transform="translate(${p[0]} ${p[1]})" stroke="#eaf4ff" stroke-width="1" stroke-linecap="round"><path d="M0-1.7v3.4M-1.5-.85l3 1.7M-1.5.85l3-1.7"/></g>`).join('');
     else if (kind === 'light') b = CLOUD('#b9c2ce', 0, -2) + drops(2, '#5fb2ff');
     else if (kind === 'rain') b = CLOUD('#8f99a8', 0, -2) + drops(3, '#4aa3ff');
     else b = CLOUD('#6c7584', 0, -2) + drops(4, '#3b8cff') + '<path d="M13.2 11.2l-2.4 3.6h2.2l-1.4 3" stroke="#ffd12e" stroke-width="1.3" fill="none" stroke-linejoin="round"/>';
@@ -62512,7 +62525,7 @@ const Weather = (() => {
 
   return {
     todPath, todProgress, todPhase, TOD_PH, TOD_TO, trackTod, trackTodTo, sessionTod, skip,
-    MODES, LV, WHEN, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
+    MODES, LV, WHEN, snowOk, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
     allowed, category, gripAt, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
     rainLabel, trackLabel, nowKind, kindOf, iconSVG, cat, now, winSize, RAIN_T,
     outlook, lapPace, trackLaps, cellAt, tyreWindowHTML, lapFactor: lapF,
@@ -78996,7 +79009,7 @@ const Quali = (() => {
     if (!raceW || !raceW.dynamic || !hasWx() || !Weather.create) return raceW;
     if (raceW.mode === 'custom') return Weather.create({ mode: (raceW.custom && raceW.custom.start) || 'dry', timeOfDay: raceW.timeOfDay, track: o.track });
     const lt = raceW.lapT > 20 ? raceW.lapT : 85;
-    return Weather.create({ mode: 'dynamic', timeOfDay: raceW.timeOfDay, track: o.track, lapT: lt, laps: Math.ceil(o.secs / lt) + 1, seed: (raceW.seed ^ 0x2d51ab1e) >>> 0 });
+    return Weather.create({ mode: 'dynamic', noSnow: true, timeOfDay: raceW.timeOfDay, track: o.track, lapT: lt, laps: Math.ceil(o.secs / lt) + 1, seed: (raceW.seed ^ 0x2d51ab1e) >>> 0 });
   }
   // Race.create opts.quali: {key, len: [s x3], brk: [s x2], day, W}
   function opts(settings, raceW, track) {
@@ -80593,7 +80606,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-22 09:21';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-27 12:13';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -84101,8 +84114,8 @@ const Engineer = (() => {
       }
       case 'weather': {
         const W = q ? race.qs.W : race.wx, wr = W || G.weather || {}, r = +wr.rain || 0, w = +wr.wet || 0;
-        const nowP = r > 0.3 ? 'Heavy rain' : r > 0.05 ? 'Light rain' : w > 0.45 ? 'Dry, but the track is wet' : w > 0.15 ? 'Dry, the track is damp' : 'Dry';
-        const nowT = r > 0.3 ? 'HEAVY RAIN' : r > 0.05 ? 'LIGHT RAIN' : w > 0.45 ? 'WET TRACK' : w > 0.15 ? 'DAMP TRACK' : 'DRY';
+        const nowP = wr.snow ? 'Light snow, melting on a damp track' : r > 0.3 ? 'Heavy rain' : r > 0.05 ? 'Light rain' : w > 0.45 ? 'Dry, but the track is wet' : w > 0.15 ? 'Dry, the track is damp' : 'Dry';
+        const nowT = wr.snow ? 'LIGHT SNOW' : r > 0.3 ? 'HEAVY RAIN' : r > 0.05 ? 'LIGHT RAIN' : w > 0.45 ? 'WET TRACK' : w > 0.15 ? 'DAMP TRACK' : 'DRY';
         const card = [['NOW', nowT + ' · TRACK ' + Math.round(w * 100) + '% WET']], parts = [nowP, '.'];
         const ol = W && W.dynamic && !q && race.phase === 'racing' && typeof Weather !== 'undefined' && Weather.outlook ? Weather.outlook(W, G) : null, h = ol && ol.head;
         let short = nowT, sub = '';
@@ -85662,7 +85675,7 @@ const NetCore = (() => {
     ['ty', 'THANKS'], ['wd', 'WELL DRIVEN'], ['close', 'CLOSE ONE!'], ['oops', 'OOPS'], ['wow', 'WOW'], ['lol', 'HAHA'],
     ['again', 'REMATCH?'], ['ready', 'READY?'], ['brb', 'BE RIGHT BACK'], ['bye', 'GOTTA GO']];
   const OPT = {
-    mode: ['race', 'timetrial', 'freeroam'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
+    mode: ['race', 'timetrial', 'freeroam'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
     wxCond: ['dry', 'damp', 'wet'], wxWhen: ['early', 'mid', 'late'],   // (weather 'custom': weatherStart / weatherEnd, weatherWhen - as single player's)
     difficulty: ['easy', 'medium', 'hard', 'extreme'], tyreWear: ['off', 'normal', 'high'], contact: ['contact', 'ghost'],
     damage: ['none', 'off', 'visual', 'reduced', 'full'],   // contact damage (damage.js; 'none' = the feature off: old contacts)
@@ -85701,6 +85714,7 @@ const NetCore = (() => {
     const qc = s.qualiCustom && typeof s.qualiCustom === 'object' ? s.qualiCustom : {}, qa = Array.isArray(qc) ? { q1: qc[0], q2: qc[1], q3: qc[2] } : qc;
     o.qualiCustom = {}; for (const k in Q_CUSTOM) o.qualiCustom[k] = clamp(Math.round(+qa[k]) || Q_CUSTOM[k], 3, 30);   // (grid 'qfull': Q1 / Q2 / Q3)
     o.trackId = trackIds.includes(s.trackId) || (typeof U !== 'undefined' && U.layoutBase && s.trackId !== U.layoutBase(s.trackId) && trackIds.includes(U.layoutBase(s.trackId))) ? s.trackId : trackIds.includes(DEF.trackId) ? DEF.trackId : trackIds[0];   // (a circuit's layout: its circuit listed, U.layoutBase)
+    if (o.weather === 'snow' && typeof Weather !== 'undefined' && Weather.snowOk && !Weather.snowOk(o.trackId)) o.weather = 'dry';   // (snow: only on the circuits that have it)
     o.laps = clamp(Math.round(+s.laps) || DEF.laps, 1, 120);   // (a 100 % race: up to 93 laps)
     o.lapPct = [25, 50, 100].includes(+s.lapPct) ? +s.lapPct : 0;   // (the lobby's 25 / 50 / 100 % RACE: laps = that share on the circuit, set by the host's client; 0 = a fixed count)
     const hs = Math.round(+s.humanSlots);
@@ -88729,7 +88743,7 @@ diffuseColor.rgb *= vDb.x > 0.5 ? mix(uStone, uGrey, vDb.y) * (1.0 - 0.4 * uWet)
     function updateRain(car, dt) {
       const GG = typeof window !== 'undefined' ? window.G : null, W = GG && GG.weather, tr = GG && GG.track;
       if (!RS.hold && dt > 0) {
-        let rain = W ? clamp01((W.rain || 0) * 1.15) : 0;
+        let rain = W ? clamp01((W.rain || 0) * (W.snow ? 0.45 : 1.15)) : 0;   // (snow: a few melted beads)
         const tn = tr && tr.scenery && tr.scenery.tunnel, L = tr && tr.length;
         if (rain > 0 && tn && tn.s0 != null && L && isFinite(car.s)) { const w = v => ((v % L) + L) % L; if (w(car.s - tn.s0 + 4) < w(tn.s1 - tn.s0) + 8) rain = 0; }
         RS.cover += (rain - RS.cover) * Math.min(1, dt / (rain > RS.cover ? 5 : 20));
@@ -92619,7 +92633,7 @@ const Render3D = (() => {
   const clamp = U.clamp, lerp = U.lerp;
   let SHADOW_EXT = 50;                 // half size (m) of the sun shadow box that follows the player
   let SHADOW_SIZE = 2048;
-  const MAX_SMOKE = 640, MAX_SPARK = 160, N_STREAK = 44, N_RAIN = 280;
+  const MAX_SMOKE = 640, MAX_SPARK = 160, N_STREAK = 44, N_RAIN = 280, N_SNOW = 900;
   const WATER_Y = -0.7;
 
   const DEF_THEME = {
@@ -92678,7 +92692,7 @@ const Render3D = (() => {
   // environment (time of day + weather) from G.weather, falling back to the track theme
   // dynamic weather (G.weather.dynamic): wet / rain / overcast change every frame without a rebuild; the build uses the
   // session's peak (capWet / lampsCap) to choose wet-capable road materials and lit structures
-  const ENV = { tod: 'day', ph: 0, trans: false, rise: false, phMin: 0, wet: 0, rain: 0, oc: 0, lamps: false, dyn: false, capWet: 0, capOc: 0, lampsCap: false, cov: 0.2, dk: 0.05, rainVis: 0 };
+  const ENV = { tod: 'day', ph: 0, trans: false, rise: false, phMin: 0, wet: 0, rain: 0, oc: 0, lamps: false, dyn: false, capWet: 0, capOc: 0, lampsCap: false, snow: false, cov: 0.2, dk: 0.05, rainVis: 0 };
   const wetU = { value: 0 };               // shader uniform: current wetness (dynamic wet road materials)
   let wetMats = [], atm = null;
   let mirrorOn = true, mirror = null, frameNo = 0, playerView = null, crowdMat = null;
@@ -92952,6 +92966,7 @@ const Render3D = (() => {
       // traffic lights: [axis x, axis z] x [red, amber, green]; on / off by the cycle (owTick)
       lamp: [0, 1].map(() => [col('#ff2a1a'), col('#ffb000'), col('#22e06a')].map(lampM)), lampC: [col('#ff2a1a'), col('#ffb000'), col('#22e06a')],
     };
+    if (ENV.snow) for (const k of ['ground', 'crop', 'fac', 'facG', 'solid', 'tree']) snowMat(OW.M[k], true);
     // the ring road round the circuit grounds (always there: a few km of strip)
     const g = new Geo(false), mk = new Geo(false), rg = R.ring, hw = Roam.W_RING;
     for (const P of Roam.ringPieces(R)) owStrip(g, mk, P[0], P[1], P[2], P[3], hw, 2, false); void rg;
@@ -94500,7 +94515,7 @@ const Render3D = (() => {
     ENV.rain = w ? clamp(+w.rain || 0, 0, 1) : 0;
     ENV.oc = clamp(Math.max(ENV.wet * 0.75, ENV.rain), 0, 1);
     ENV.lamps = ENV.ph >= 1.5 || ENV.oc > 0.2;
-    ENV.dyn = !!(w && w.dynamic);
+    ENV.dyn = !!(w && w.dynamic); ENV.snow = !!(w && w.snow);
     ENV.capWet = ENV.dyn ? clamp(Math.max(+w.peakWet || 0, ENV.wet), 0, 1) : ENV.wet;
     ENV.capOc = ENV.dyn ? clamp(Math.max((+w.peakWet || 0) * 0.75, +w.peakRain || 0, ENV.oc), 0, 1) : ENV.oc;
     ENV.lampsCap = ENV.tod === 'night' || ENV.capOc > 0.2;
@@ -94531,6 +94546,7 @@ const Render3D = (() => {
     const covT = base + (0.32 + 0.5 * thr - base) * sm01((thr - 0.05) / 0.35);
     SKY.tc = Math.max(base, covT, tR * (0.76 + 0.24 * sm01(r / 0.6)));
     SKY.td = Math.max(0.12 * base, thr * (0.2 + 0.45 * rh), tR * (0.4 + 0.6 * sm01((r - 0.05) / 0.8)));
+    if (w && w.snow) { SKY.tc = 0.96; SKY.td = 0.3; }   // (snow: a full, pale deck)
   }
   function skyDerive() {
     ENV.cov = SKY.cov; ENV.dk = SKY.dk;
@@ -94559,7 +94575,7 @@ const Render3D = (() => {
       wetU.value = ENV.wet;
     }
     if (FT && (FT.t -= dt) <= 0) { FT.t = 0.3; uploadField(false); }
-    FU.uRain.value = ENV.rainVis != null ? ENV.rainVis : ENV.rain;
+    FU.uRain.value = ENV.snow ? 0 : ENV.rainVis != null ? ENV.rainVis : ENV.rain;
     FU.uSunK.value = skyU.sunVis.value * (1 - 0.8 * (ENV.oc || 0));
   }
 
@@ -94621,6 +94637,11 @@ float agpPm = smoothstep(1.0 - agpE, 1.0 + agpE, agpLv + 0.55 * (agpNz - 0.5)) *
 float agpWk = smoothstep(0.05, 0.6, agpLv * (0.8 + 0.4 * agpNz)) * vWm;   // (damp asphalt already looks wet: the dry line shows once it is ~dry)
 diffuseColor.rgb *= (1.0 - 0.42 * agpWk) * (1.0 - 0.5 * agpPm);
 vec2 agpRip = vec2(0.0);`;
+  // snow: a thin, patchy dusting on the grass and gravel beside the track only (their wet mask is 0.3: asphalt 1, paved run-off 0.6,
+  // painted lines 0.25, tunnels 0), thinner than beyond the barriers (snowMat) so the white edge lines still read
+  const WET_FS_SNOW = `
+if (abs(vWm - 0.3) < 0.02) { float sN = texture2D(uNoise, vWp.xz * 0.031).r * 0.6 + texture2D(uNoise, vWp.xz * 0.0043).g * 0.4;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.7, 0.76), 0.25 + 0.5 * smoothstep(0.25, 0.65, sN)); }`;
   // puddles: wind ripples + raindrop rings while it rains (view-space normal)
   const WET_FS_NORMAL = `#ifndef AGP_LITE
 if (agpPm > 0.002) {
@@ -94665,14 +94686,14 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const m = own(new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, map, roughness: roughDry, metalness: 0, envMap: shared.env || null, envMapIntensity: 1 }, extra || {})));
     const fmax = ((typeof Weather !== 'undefined' && Weather.FIELD && Weather.FIELD.MAX) || 2).toFixed(2);
     FU.uNoise.value = noiseTex();
-    const lite = quality === 'low' || isTouch();   // (phones / low: no ripples or rings, the planar pass is off there anyway)
+    const snow = ENV.snow, lite = quality === 'low' || isTouch();   // (phones / low: no ripples or rings, the planar pass is off there anyway)
     m.onBeforeCompile = sh => {
       sh.uniforms.uWet = wetU; Object.assign(sh.uniforms, FU);
       if (lite) sh.fragmentShader = '#define AGP_LITE\n' + sh.fragmentShader;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WET_VS_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WET_VS);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_FS_PARS)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + WET_FS_COLOR.replace('FMAX', fmax))
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + WET_FS_COLOR.replace('FMAX', fmax) + (snow ? WET_FS_SNOW : ''))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, ' + roughWet.toFixed(3) + ', agpWk), 0.06, agpPm);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WET_FS_NORMAL)
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.1), agpPm);')   // (water reads as a mirror)
@@ -94680,9 +94701,35 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = mix(reflectedLight.directSpecular, min(reflectedLight.directSpecular * uSunK, vec3(3.0)), max(agpPm, agpWk));')
         .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + WET_FS_REFL.replace(/ENVMAX/g, envMax.toFixed(3)).replace(/ENVK/g, envK.toFixed(3)));
     };
-    m.customProgramCacheKey = () => 'agpWet2' + (lite ? 'L' : '') + roughWet.toFixed(3) + envK.toFixed(3) + envMax.toFixed(3);
+    m.customProgramCacheKey = () => 'agpWet2' + (lite ? 'L' : '') + (snow ? 'S' : '') + roughWet.toFixed(3) + envK.toFixed(3) + envMax.toFixed(3);
     wetMats.push(m);
     return m;
+  }
+  // snow (G.weather.snow): a dusting on whatever faces up in the built world - grass, roofs, tree tops, walls - patched into
+  // the opaque Lambert materials after the build (per pixel from the normal; patchy by world-space noise). Not on the road, kerbs
+  // (wetMaterial: only its grass / gravel, WET_FS_SNOW), water / glass (Standard), the layers painted on the road (polygonOffset), fences (transparent) or the crowd: the track stays dark
+  const SNOWN = '#include <normal_fragment_maps>';
+  function snowMat(m, ground) {   // (ground: a polygon-offset layer that is ground, not paint)
+    if (!m || !m.isMeshLambertMaterial || m.transparent || (m.polygonOffset && !ground) || m === crowdMat || m.userData.snow) return;
+    m.userData.snow = true;
+    const base = m.onBeforeCompile, key = m.customProgramCacheKey(), k = m.fog === false ? 0.3 : 0.86;   // (fog-less far scenery: its haze is baked in, so less)
+    m.onBeforeCompile = function (sh, r) {
+      base.call(m, sh, r);
+      sh.uniforms.uSnowN = FU.uNoise;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSnowN;')
+        .replace(SNOWN, SNOWN + `
+{ mat3 sV = mat3(viewMatrix); float sUp = dot(normal, sV * vec3(0.0, 1.0, 0.0));
+  if (sUp > 0.2) { vec2 sP = cameraPosition.xz + (-vViewPosition * sV).xz;
+    float sN = texture2D(uSnowN, sP * 0.031).r * 0.6 + texture2D(uSnowN, sP * 0.0043).g * 0.4;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.78, 0.84), ${k.toFixed(2)} * smoothstep(0.2, 0.75, sUp) * smoothstep(0.22, 0.58, sN)); } }`);
+    };
+    m.customProgramCacheKey = () => 'agpSnow' + k + '|' + key;
+    m.needsUpdate = true;
+  }
+  function snowCover(root) {
+    if (!ENV.snow || !root) return;
+    FU.uNoise.value = noiseTex();
+    root.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) snowMat(m); });
   }
   // wet sessions (dynamic or fixed: the session's peak wetness) build every road surface with the wet material
   const wetRoads = () => ENV.capWet > 0.02;
@@ -94763,6 +94810,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const cov = ENV.cov != null ? ENV.cov : oc, dk = ENV.dk != null ? ENV.dk : oc, deck = sm01((cov - 0.5) / 0.5);
     A.oc = oc; A.cov = cov; A.dk = dk;
     const grey = A.dGrey.copy(A.grey).multiplyScalar(1 - 0.4 * dk);   // heavy rain: darker greys
+    if (ENV.snow) grey.lerp(_cA.set('#b4bec9'), 0.75 * w[0]);   // (snow by day: a cold, pale grey)
     const skyC = _cSky.copy(A.sky).lerp(grey, oc2), fogC = _cFog.copy(A.fog).lerp(grey, oc2);
     sun.intensity = A.sunI * (1 - 0.72 * oc) * (1 - 0.4 * deck);   // weaker, fainter shadows under a deck
     // hemisphere: day / dusk from the sky colour, night a fixed cool fill (the night look's lit track); weighted by the time of day
@@ -94774,11 +94822,11 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       else { if (V_(k).fillCol) _cA.set(V_(k).fillCol).lerp(grey, oc2); else _cA.copy(skyC).lerp(A.white, V_(k).hk); _cB.copy(A.grass).lerp(V_(k).gTint, 0.55); ik = V_(k).hi * V_(k).fill * (1 + 0.3 * oc); }
       hemi.color.add(_cA.multiplyScalar(wh[k])); hemi.groundColor.add(_cB.multiplyScalar(wh[k])); hi += ik * wh[k];
     }
-    hemi.intensity = hi;
+    hemi.intensity = hi * (ENV.snow ? 1.25 : 1);   // (snow: the white ground lifts the shade)
     if (blobs) blobs.material.opacity = 0.45 + 0.18 * deck;   // soft contact shadows carry the cars under cloud
     scene.fog.color.copy(fogC);
     renderer.setClearColor(fogC, 1);
-    scene.fog.near = A.fn * (1 - 0.6 * oc); scene.fog.far = A.ff * (1 - 0.5 * oc);
+    scene.fog.near = A.fn * (1 - 0.6 * oc); scene.fog.far = A.ff * (1 - 0.5 * oc) * (ENV.snow ? 0.6 : 1);
     srgbVec(fogC, skyU.horizon.value); srgbVec(skyC, skyU.skyMid.value); srgbVec(_cTop.copy(A.top).lerp(grey, oc2), skyU.zenith.value);
     srgbVec(A.sun, skyU.sunCol.value);
     skyU.sunCol.value.multiplyScalar(A.disc * (1 - 0.8 * oc));   // (night: the moon, 0.35)
@@ -95917,6 +95965,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       finally { delete world.add; }
       run([buildPanels, buildRCPark, buildRCActors]);
     }
+    snowCover(world);
     // (land-use worlds bring several materials of their own: compile them now rather than as they first come into view)
     if (AREA) { try { renderer.compile(scene, camera); } catch (e) { /* ignore */ } }
     if (ENV.trans) {   // (time of day changing: the lights' registry, then the look at the session's time now)
@@ -105821,7 +105870,42 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
     rain = { im, mat, d };
     camera.add(im);
   }
+  // snowflakes (G.weather.snow): soft round flakes round the camera, drifting down with a slow sway; each is drawn along its own
+  // path on the screen over a short exposure (drops at a standstill, thin streaks from the vanishing point at speed)
+  let snowF = null;
+  function updateSnow(speed, dt, covered) {
+    const on = ENV.snow && !covered && !!T;
+    if (!on && !snowF) return;
+    if (!snowF) {
+      const tex = canvasTex(32, 32, (g, w, h) => { g.clearRect(0, 0, w, h); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,0.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.85, fog: false });
+      const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, N_SNOW), d = new Float32Array(N_SNOW * 4);
+      im.frustumCulled = false; im.renderOrder = 21; im.layers.set(2);
+      for (let k = 0; k < N_SNOW; k++) { d[k * 4] = (Math.random() - 0.5) * 26; d[k * 4 + 1] = Math.random() * 14 - 5; d[k * 4 + 2] = -1.5 - Math.random() * 34; d[k * 4 + 3] = Math.random(); }
+      snowF = { im, mat, d, t: 0 };
+      camera.add(im);
+    }
+    snowF.im.visible = on;
+    if (!on) return;
+    const d = snowF.d, n = quality === 'low' || isTouch() ? N_SNOW >> 1 : N_SNOW, t = snowF.t += dt, ex = speed * 0.011;
+    snowF.mat.color.set(0xf4f8ff).lerp(_cA.set(0x8f9ab0), atm ? atm.w[2] * 0.6 : 0);
+    snowF.im.count = n;
+    for (let k = 0; k < n; k++) {
+      const j = k * 4, f = d[j + 3];
+      d[j] += (0.5 + 0.7 * Math.sin(t * 1.3 + f * 40)) * dt; d[j + 1] -= (1.1 + 0.8 * f) * dt; d[j + 2] += speed * dt;
+      if (d[j + 2] > -1.5) { d[j] = (Math.random() - 0.5) * 26; d[j + 1] = Math.random() * 14 - 5; d[j + 2] -= 34 * Math.ceil((d[j + 2] + 1.5) / 34); }
+      if (d[j + 1] < -5) d[j + 1] += 14;
+      if (d[j] > 13) d[j] -= 26;
+      const x = d[j], y = d[j + 1], z = -d[j + 2], q = ex / (z + ex), sx = x * q, sy = y * q, L = Math.sqrt(sx * sx + sy * sy), sz = 0.04 + 0.05 * f;   // (screen path over the exposure, at the flake's depth)
+      _q1.setFromAxisAngle(_v3.set(0, 0, 1), L > 1e-4 ? Math.atan2(sy, sx) : 0);
+      _m1.compose(_v1.set(x - sx * 0.5, y - sy * 0.5, -z), _q1, _v2.set(sz + Math.min(L, 0.9), sz * (L > 0.1 ? 0.6 : 1), 1));
+      snowF.im.setMatrixAt(k, _m1);
+    }
+    snowF.im.instanceMatrix.needsUpdate = true;
+  }
   function updateRain(speed, dt, covered) {
+    updateSnow(speed, dt, covered);
+    if (ENV.snow) { if (rain) rain.im.visible = false; return; }
     if (!rain) makeRain();
     const rv = ENV.rainVis != null ? ENV.rainVis : ENV.rain;   // rain needs cloud cover (see skyDerive)
     const on = rv > 0.01 && !covered;
@@ -111337,7 +111421,7 @@ const Menu = (() => {
     // time of day changing over the session (Weather.todPath): only forward, at most day -> dusk -> night; night -> day = sunrise
     todTo: [['none', 'NO CHANGE'], ['dusk', 'TO DUSK'], ['night', 'TO NIGHT'], ['day', 'TO DAY (SUNRISE)']],
     todMins: [[10, '10 MIN'], [20, '20 MIN'], [30, '30 MIN'], [60, '60 MIN']],
-    weather: [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET'], ['dynamic', 'DYNAMIC (FORECAST)'], ['custom', 'CUSTOM']],
+    weather: [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET'], ['snow', 'SNOW'], ['dynamic', 'DYNAMIC (FORECAST)'], ['custom', 'CUSTOM']],
     wxCond: [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET']],
     wxWhen: [['early', 'EARLY'], ['mid', 'MID-RACE'], ['late', 'LATE']],
     view: [['chase', 'CHASE'], ['cockpit', 'COCKPIT'], ['tcam', 'T-CAM'], ['top', 'TOP-DOWN 2D']],
@@ -111380,6 +111464,7 @@ const Menu = (() => {
   const nameHTML = n => (n.first ? esc(n.first) + ' ' : '') + `<b>${esc(String(n.last).toUpperCase())}</b>`;
   // AUTO starting tyre (settings.compound 'A'): the one the conditions call for at the start (Weather.startChoice, as
   // Race.create / the multiplayer server pick it); null = decided from the forecast when the session starts
+  const snowOk = id => typeof Weather !== 'undefined' && !!Weather.snowOk && Weather.snowOk(id);   // (the SNOW choice: TRACK_DATA snow)
   function autoTyre(weather) {
     if (weather === 'dynamic' || weather === 'custom') return null;
     try { return typeof Weather !== 'undefined' && Weather.startChoice ? Weather.startChoice(Weather.create({ mode: weather || 'dry' }), { slick: 'M' }) : 'M'; } catch (e) { return 'M'; }
@@ -111508,6 +111593,7 @@ const Menu = (() => {
     s.timeOfDay = pick(s.timeOfDay, OPT.timeOfDay, 'dynamic');
     s.todTo = pick(s.todTo, OPT.todTo, 'none'); s.todMins = pick(+s.todMins, OPT.todMins, 20);
     s.weather = pick(s.weather, OPT.weather, 'dry');
+    if (s.weather === 'snow' && !snowOk(s.trackId)) s.weather = 'dry';
     s.weatherStart = pick(s.weatherStart, OPT.wxCond, 'dry');
     s.weatherEnd = pick(s.weatherEnd, OPT.wxCond, 'wet');
     s.weatherWhen = pick(s.weatherWhen, OPT.wxWhen, 'mid');
@@ -111549,6 +111635,7 @@ const Menu = (() => {
   // (user 2026-11-10) a picked circuit races at its own time of day with its own change (DYNAMIC: Weather.sessionTod, e.g.
   // Solstice's sunset); day / dusk / night picked after it are fixed (+ an optional change)
   function pickCircuit(id) {
+    if (S.weather === 'snow' && !snowOk(id)) S.weather = 'dry';   // (snow: only on the circuits that have it)
     S.trackId = id; if (U.layoutBase(id) !== id || S.layoutPick) (S.layoutPick || (S.layoutPick = {}))[U.layoutBase(id)] = id; if (S.lapPct) S.laps = pctLaps(S.lapPct) || S.laps;
     if (S.timeOfDay !== 'dynamic') { S.timeOfDay = 'dynamic'; S.todTo = 'none'; }
   }
@@ -111568,7 +111655,7 @@ const Menu = (() => {
     return { weather: CHAMP_WX, timeOfDay: champTod(id) };   // (G.champ.conds of old seasons: ignored, see CHAMP_WX)
   }
   const nextCond = () => { const g = gState(), ch = g && g.champ; return seasonCond(ch, ch ? ch.round : 0); };
-  const WX_TXT = { dry: 'DRY', damp: 'DAMP', wet: 'WET', dynamic: 'DYNAMIC', custom: 'CUSTOM' };
+  const WX_TXT = { dry: 'DRY', damp: 'DAMP', wet: 'WET', snow: 'SNOW', dynamic: 'DYNAMIC', custom: 'CUSTOM' };
   const condTxt = c => (WX_TXT[c.weather] || String(c.weather).toUpperCase()) + ' · ' + String(c.timeOfDay).toUpperCase();
   // "ROUND 3 / 7 · SERRANO · WET · DAY": round i of a season in progress with its conditions
   const roundTxt = (ch, i) => `ROUND ${i + 1} / ${ch.rounds.length} · ${shortName(ch.rounds[i]).toUpperCase()} · ${condTxt(seasonCond(ch, i))}`;
@@ -111588,7 +111675,7 @@ const Menu = (() => {
   const drvName = () => { const d = seasonDrv(); return d ? (d.first ? d.first + ' ' : '') + d.last : S.playerName; };
   const drvNumber = team => { const d = seasonDrv(); return (d && d.number) || S.playerNumber || (team && team.driver.number) || ''; };   // (a custom livery too: your race number from Settings)
   // small condition icons (calendar chips): weather as on the forecast (Weather.iconSVG), time of day sun / low sun / moon
-  const WX_ICON = { dry: 'sun', damp: 'cloud', wet: 'rain', dynamic: 'partly' };
+  const WX_ICON = { dry: 'sun', damp: 'cloud', wet: 'rain', snow: 'snow', dynamic: 'partly' };
   function wxIcon(w, tod) { return typeof Weather !== 'undefined' && Weather.iconSVG ? Weather.iconSVG(WX_ICON[w] || 'sun', tod === 'night') : ''; }
   function todIcon(t) {
     if (t === 'dusk') return '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true"><path d="M5.2 16.5a6.8 6.8 0 0 1 13.6 0z" fill="#ff9a4a"/>' +
@@ -111729,7 +111816,7 @@ const Menu = (() => {
       opts: () => OPT.todTo.filter(o => o[0] === 'none' || todOk(S.timeOfDay, o[0])).map(o => [o[0], o[0] === 'none' ? o[1] : todTxt(S.timeOfDay, o[0])]),
       get: () => (todOk(S.timeOfDay, S.todTo) ? S.todTo : 'none'), set: v => { S.todTo = v; } },
     { k: 'todMins', label: 'Time of day change over', type: 'cycle', opts: OPT.todMins, tab: 'race', showIf: () => (S.mode === 'timetrial' || S.mode === 'freeroam') && !!sesTod().to },
-    { k: 'weather', label: 'Weather', type: 'cycle', opts: OPT.weather, tab: 'race', showIf: () => S.mode !== 'championship' },
+    { k: 'weather', label: 'Weather', type: 'cycle', opts: () => OPT.weather.filter(o => o[0] !== 'snow' || snowOk(S.trackId)), tab: 'race', showIf: () => S.mode !== 'championship' },
     { k: 'weatherStart', label: 'Weather at the start', type: 'cycle', opts: OPT.wxCond, tab: 'race', showIf: () => S.mode !== 'championship' && S.weather === 'custom' },
     { k: 'weatherEnd', label: 'Weather at the end', type: 'cycle', opts: OPT.wxCond, tab: 'race', showIf: () => S.mode !== 'championship' && S.weather === 'custom' },
     { k: 'weatherWhen', label: 'Conditions change', type: 'cycle', opts: OPT.wxWhen, tab: 'race', showIf: () => S.mode !== 'championship' && S.weather === 'custom' },
@@ -113030,7 +113117,7 @@ const Menu = (() => {
     if (!x) return head + '<div class="agp-setup-feel">SETUP UNAVAILABLE</div>';
     const team = teamObjNow(), a = x.a, b = x.b;
     const wx = setupWx(id);   // (championship: that circuit's round)
-    const eng = engineerText(id, ti.track, st, wx === 'wet' ? 1 : wx === 'damp' ? 0.5 : 0, wx === 'dynamic' || wx === 'custom');
+    const eng = engineerText(id, ti.track, st, wx === 'wet' ? 1 : wx === 'damp' || wx === 'snow' ? 0.5 : 0, wx === 'dynamic' || wx === 'custom');
     return head +
       `<div class="agp-setup-car">${carSVG(x, team ? team.primary : '#e10600')}</div>` +
       `<div class="agp-setup-more">` + balanceHTML(x) +   // (phones: this part scrolls under the drawing, mobile.js)
@@ -114541,8 +114628,8 @@ const Menu = (() => {
   function condBadge(G) {
     const w = G && G.weather; if (!w) return '';
     const dyn = !!w.dynamic, lvl = dyn ? (w.wet >= 0.76 ? 2 : w.wet >= 0.27 ? 1 : w.wet >= 0.1 || w.rain >= 0.05 ? 0.5 : 0) : w.wet >= 1 ? 2 : w.wet > 0 ? 1 : 0;
-    const tod = String(w.timeOfDay || 'day').toUpperCase(), wet = lvl >= 2 ? 'WET' : lvl >= 1 ? 'DAMP' : lvl > 0 ? 'DRYING' : 'DRY';
-    const icon = lvl >= 2 ? '\u{1F327}' : lvl > 0 ? '\u{1F326}' : tod === 'NIGHT' ? '\u{1F319}' : tod === 'DUSK' ? '\u{1F307}' : '\u2600';
+    const tod = String(w.timeOfDay || 'day').toUpperCase(), wet = w.snow ? 'SNOW' : lvl >= 2 ? 'WET' : lvl >= 1 ? 'DAMP' : lvl > 0 ? 'DRYING' : 'DRY';
+    const icon = w.snow ? '\u{1F328}' : lvl >= 2 ? '\u{1F327}' : lvl > 0 ? '\u{1F326}' : tod === 'NIGHT' ? '\u{1F319}' : tod === 'DUSK' ? '\u{1F307}' : '\u2600';
     const col = lvl >= 2 ? '#1e6fd9' : lvl >= 1 ? '#43b02a' : '#ffd12e';
     return `<em style="font-style:normal;display:inline-flex;align-items:center;gap:.5em;margin:0 1em;padding:.35em .9em;border-radius:.35em;background:rgba(255,255,255,.08);border:2px solid ${col};color:#fff;font:800 1.15em/1 var(--agp-fd, Arial);letter-spacing:.1em"><span style="font-size:1.35em">${icon}</span>CONDITIONS: ${tod} \u00b7 ${wet}${dyn ? ' \u00b7 CHANGEABLE' : ''}</em>`;
   }
@@ -114553,7 +114640,7 @@ const Menu = (() => {
   // Menu.forecastHTML; the single-player screens keep showing it for dynamic weather only); fo.sub: the head's last words
   function fcHTML(G, fo = {}) {
     const W = G && G.weather, Wx = typeof Weather !== 'undefined' && Weather.outlook ? Weather : null, race = (G && G.race) || {};
-    if (!W || !(W.dynamic || fo.fixed) || !Wx || !(race.laps > 0 && race.laps < 999)) return '';
+    if (!W || !(W.dynamic || W.snow || fo.fixed) || !Wx || !(race.laps > 0 && race.laps < 999)) return '';
     const grp = Math.max(1, Math.ceil(race.laps / 10)), o = W.dynamic ? Wx.outlook(W, G, { n: 0, group: grp }) : fixedOutlook(W, race.laps, grp);
     if (!o || !o.windows) return '';
     const night = W.timeOfDay === 'night', nw = o.now, lbl = x => (x.a === x.b ? 'L' + x.a : 'L' + x.a + '\u2013' + x.b);
@@ -114561,12 +114648,12 @@ const Menu = (() => {
     const cells = cell(' is-now' + (nw.p > 0 ? ' is-rain' : ''), nw.icon, nw.short, 'NOW')
       + o.windows.map(x => cell((x.kind === 'light' || x.kind === 'heavy' ? ' is-rain' : x.cond === 'showers' ? ' is-maybe' : '') + (x.final ? ' is-final' : ''), x.kind, x.pct != null ? x.pct + '%' : '', lbl(x))).join('');
     const PL = { S: 'SOFTS', M: 'SLICKS', H: 'SLICKS', I: 'INTERS', W: 'WETS' }, sg = race.suggestedCompound;
-    return `<div class="agp-fc"><div class="agp-fc-head"><b>RACE FORECAST</b><em>${esc(o.head.main)}</em><span>${sg ? 'ENGINEER: START ON ' + (PL[sg] || sg) + ' \u00b7 ' : ''}${fo.sub != null ? esc(fo.sub) : 'UPDATES LIVE IN THE RACE'}</span></div><div class="agp-fc-row">${cells}</div>${Wx.tyreWindowHTML ? `<div class="agp-fc-trk agp-wx-trk">${Wx.tyreWindowHTML(o.track)}</div>` : ''}</div>`;
+    return `<div class="agp-fc"><div class="agp-fc-head"><b>RACE FORECAST</b><em>${esc(o.head.main)}</em><span>${sg ? 'ENGINEER: START ON ' + (PL[sg] || sg) + ' \u00b7 ' : ''}${fo.sub != null ? esc(fo.sub) : W.dynamic ? 'UPDATES LIVE IN THE RACE' : 'THE SAME ALL RACE'}</span></div><div class="agp-fc-row">${cells}</div>${Wx.tyreWindowHTML ? `<div class="agp-fc-trk agp-wx-trk">${Wx.tyreWindowHTML(o.track)}</div>` : ''}</div>`;
   }
   // fixed weather in the outlook's shape: the conditions now (Weather.now: dry = sun, damp = light rain on a damp track,
   // wet = heavy rain) in every window to the flag, no %, the NOW box named after the setting
   function fixedOutlook(W, laps, grp, from) {
-    const nw = Weather.now(W), k = nw.kind, rain = k === 'light' || k === 'heavy', windows = [];
+    const nw = Weather.now(W), k = nw.kind, rain = k === 'light' || k === 'heavy' || k === 'snow', windows = [];
     for (let a = from || 1; a <= laps; a += grp) { const b = Math.min(laps, a + grp - 1); windows.push({ a, b, kind: k, cond: nw.cond, pct: null, final: b === laps }); }
     const c = Weather.category(W.wet), best = c === 'W' ? 'WETS' : c === 'I' ? 'INTERS' : 'SLICKS', tl = Weather.trackLabel(W.wet);
     return { now: { icon: k, short: String(W.mode || 'dry').toUpperCase(), p: rain ? 1 : 0 }, windows, head: { main: rain ? nw.label + ' TO THE FLAG' : 'DRY TO THE FLAG' },
@@ -117175,9 +117262,9 @@ const SFX = (() => {
       return d <= len + 6;
     }
     function rainFx(G, c, dt) {
-      const W = G.weather, r = W ? clamp(num(W.rain, 0), 0, 1) : 0, w = W ? clamp(num(W.wet, 0), 0, 1) : 0;
+      const W = G.weather, r = W && !W.snow ? clamp(num(W.rain, 0), 0, 1) : 0, w = W ? clamp(num(W.wet, 0), 0, 1) : 0;
       const cov = r > 0 || w > 0 ? inTunnel(G, c) : false, k = cov ? 0.15 : 1, helmet = viewName === 'cockpit' ? 0.7 : 1;
-      sm.rH.set(0.15 * Math.sqrt(r) * k * helmet, 0.5);
+      sm.rH.set((W && W.snow ? 0.012 : 0.15 * Math.sqrt(r)) * k * helmet, 0.5);   // (snow: hardly a whisper, no patter)
       sm.rP.set(0.2 * r * k * helmet, 0.5);
       sm.rR.set(0.12 * clamp((r - 0.45) / 0.55, 0, 1) * k, 0.8);
       const sp = clamp(num(c.speed, 0), 0, 100) / 80;
@@ -118524,7 +118611,7 @@ const Net = (() => {
     const legacy = roomSettings && roomSettings.fieldSize && roomSettings.aiCount == null;
     const ai = h.aiCount != null ? h.aiCount : Math.max(0, Math.min((NC.MAX_CARS || 20) - hs, ((s.fieldSize | 0) || 10) - hs));
     delete h.fieldSize; delete h.penalties;
-    const base = Object.assign({ mode: 'race', trackId: s.trackId, laps: s.laps, weather: ['dry', 'damp', 'wet', 'dynamic', 'custom'].includes(s.weather) ? s.weather : 'dry',
+    const base = Object.assign({ mode: 'race', trackId: s.trackId, laps: s.laps, weather: ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'].includes(s.weather) ? s.weather : 'dry',
       weatherStart: s.weatherStart, weatherEnd: s.weatherEnd, weatherWhen: s.weatherWhen,   // (custom weather: the host's own, as in single player)
       timeOfDay: s.timeOfDay, todTo: s.todTo || 'none', todMins: +s.todMins || 20, difficulty: s.difficulty === 'adaptive' ? 'medium' : s.difficulty, penaltyLevel: penLevel(s), pitExitPen: s.pitExitPen === true, investigations: s.investigations !== false, tyreWear: s.tyreWear, twoCompound: !!s.twoCompound, contact: 'contact', grassSlip: s.grassSlip,
       damage: typeof Damage !== 'undefined' && Damage.enabled ? s.damage || 'reduced' : 'none', raceControl: s.raceControl }, h,
@@ -119091,7 +119178,7 @@ const Net = (() => {
     rcRow('fail', 'MECHANICAL FAILURES', ONOFF),
     rcRow('crash', 'AI CRASHES', [['off', 'OFF'], ['low', 'LOW'], ['normal', 'NORMAL'], ['high', 'HIGH']]),
     rcRow('avoid', 'AI MISTAKES AVOID YOU', ONOFF, st => rcGet(st).crash !== 'off'),
-    { k: 'weather', label: 'WEATHER', opts: () => [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET'], ['dynamic', 'DYNAMIC (FORECAST)'], ['custom', 'CUSTOM']] },
+    { k: 'weather', label: 'WEATHER', opts: () => [['dry', 'DRY'], ['damp', 'DAMP'], ['wet', 'WET'], ['snow', 'SNOW'], ['dynamic', 'DYNAMIC (FORECAST)'], ['custom', 'CUSTOM']].filter(o => o[0] !== 'snow' || (typeof Weather !== 'undefined' && !!Weather.snowOk && Weather.snowOk(C.room && C.room.settings.trackId))) },
     // custom weather (as single player's Race Options): the conditions at the start and at the end, when they change
     { k: 'weatherStart', label: 'WEATHER AT THE START', show: st => st.weather === 'custom', opts: () => WXC },
     { k: 'weatherEnd', label: 'WEATHER AT THE END', show: st => st.weather === 'custom', opts: () => WXC },
@@ -119119,7 +119206,7 @@ const Net = (() => {
   const TYRES = { S: 'SOFTS', M: 'MEDIUMS', H: 'HARDS', I: 'INTERS', W: 'WETS' };
   const tyreLabel = (c, w) => (c === 'A' || !c ? 'AUTO · ' + (autoTyre(w) ? TYRES[autoTyre(w)] : 'FROM THE FORECAST') : (COMPS.find(x => x[0] === c) || COMPS[0])[1]);
   // START TYRE is fitted exactly as picked (race and time trial): a note when it doesn't suit the room's weather
-  const tyreWarn = (c, w) => { if (c === 'A' || !c) return ''; const wetT = c === 'I' || c === 'W', msg = !wetT && (w === 'wet' || w === 'damp') ? `SLICKS ON A ${w.toUpperCase()} TRACK` : wetT && w === 'dry' ? 'WET-WEATHER TYRES ON A DRY TRACK' : '';
+  const tyreWarn = (c, w) => { if (c === 'A' || !c) return ''; const wetT = c === 'I' || c === 'W', msg = !wetT && (w === 'wet' || w === 'damp' || w === 'snow') ? `SLICKS ON A ${w === 'snow' ? 'DAMP' : w.toUpperCase()} TRACK` : wetT && w === 'dry' ? 'WET-WEATHER TYRES ON A DRY TRACK' : '';
     return msg ? `<p class="agp-net-tyw">${msg} · YOU START ON WHAT YOU PICK</p>` : ''; };
   // names as everywhere else: first name(s) normal weight, the surname (last word) bold; one word = just that, bold
   const splitName = n => (typeof NAMES !== 'undefined' && NAMES.split ? NAMES.split(n) : { first: '', last: String(n || '') });
@@ -119359,7 +119446,7 @@ const Net = (() => {
     if (el._tid !== tid) { el._tid = tid; el._k = ''; el.innerHTML = mb.html(esc(((TRACK_DATA[tid] && TRACK_DATA[tid].name) || tid).toUpperCase())); }
     if (el._k === key && !now) return;
     el._k = key;
-    const go = () => { try { mb.paint(el.firstElementChild, tid, { wet: w === 'wet' ? 1 : w === 'damp' ? 0.5 : 0, dynamic: w0 === 'dynamic' || w0 === 'custom' }); } catch (e) { console.error(e); } };
+    const go = () => { try { mb.paint(el.firstElementChild, tid, { wet: w === 'wet' ? 1 : w === 'damp' || w === 'snow' ? 0.5 : 0, dynamic: w0 === 'dynamic' || w0 === 'custom' }); } catch (e) { console.error(e); } };
     if (now) go(); else setTimeout(go, 30);   // (the first estimate on a circuit takes a moment: the lobby shows first)
   }
   function setupClick(e) {
@@ -119495,8 +119582,8 @@ const Net = (() => {
     const host = isHost() && C.room.phase === 'lobby';
     return `<div class="agp-net-lay${host ? ' is-host' : ''}">${host ? '<b data-a="layprev" role="button" title="Previous layout (the room gets it)">\u2039</b>' : ''}<em>${nm}</em>${host ? '<b data-a="laynext" role="button" title="Next layout (the room gets it)">\u203a</b>' : ''}</div>`;
   }
-  const WXI = { dry: 'sun', damp: 'light', wet: 'heavy', dynamic: 'partly', custom: 'partly' };
-  const WXD = { dry: ['DRY', 'A DRY TRACK FROM START TO FINISH'], damp: ['DAMP', 'A DAMP TRACK AND LIGHT RAIN ALL RACE'], wet: ['WET', 'HEAVY RAIN ALL RACE: INTERS OR WETS'],
+  const WXI = { dry: 'sun', damp: 'light', snow: 'snow', wet: 'heavy', dynamic: 'partly', custom: 'partly' };
+  const WXD = { dry: ['DRY', 'A DRY TRACK FROM START TO FINISH'], damp: ['DAMP', 'A DAMP TRACK AND LIGHT RAIN ALL RACE'], wet: ['WET', 'HEAVY RAIN ALL RACE: INTERS OR WETS'], snow: ['SNOW', 'LIGHT SNOW ALL RACE, MELTING ON A DAMP TRACK'],
     dynamic: ['DYNAMIC', 'CHANGEABLE: RAIN CAN COME AND GO'], custom: ['CUSTOM', ''] };
   // the weather panel (RACE OVERVIEW for everyone; the host's WEATHER tab: hostTab, with SHUFFLE for dynamic weather): the
   // setting, then the race's forecast strip
@@ -121331,7 +121418,7 @@ const Game = (() => {
     let ws = wxSeedNext != null ? wxSeedNext : (seed ^ 0x5bd1e995) >>> 0;
     wxSeedNext = null;
     if (typeof Weather === 'undefined' || !Weather.create) {
-      const wet = { dry: 0, damp: 0.5, wet: 1 }[mode] || 0;
+      const wet = { dry: 0, damp: 0.5, snow: 0.5, wet: 1 }[mode] || 0;
       return { wet, rain: wet >= 1 ? 1 : wet > 0 ? 0.35 : 0, timeOfDay: tod };
     }
     if (params.has('wxseed')) ws = (+params.get('wxseed')) >>> 0;
@@ -122081,6 +122168,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-22 09:21 -->
+<!-- Apex GP build 2026-12-27 12:13 -->
 </body>
 </html>

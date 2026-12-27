@@ -1491,7 +1491,7 @@ const TRACK_DATA = {
     lineMarginX: 1.2,   // (the Extreme AI's racing-line margin, m: the quickest clean one, 2026-10-26 sweep; others 1.6)
     name: 'Serrano GP Circuit',
     country: 'Austria (fictional)',
-    climate: { when: 'early July (Vienna)', wetDay: 0.30, rain: 0.21, start: 0.25 },   // (summer storms: rarely at the lights)
+    snow: 0.02, climate: { when: 'early July (Vienna)', wetDay: 0.30, rain: 0.21, start: 0.25 },   // (summer storms: rarely at the lights)
     lapRecordHint: '1:28',
     description: 'Austrian parkland and forest: a long pit straight into T1, a climb up the west side through a tight hairpin, flowing esses up to the crest at the T9 hairpin, a Straight-mode blast along the top, then a winding descent through the woods back to the grandstands.',
     character: 'technical',
@@ -1595,7 +1595,7 @@ const TRACK_DATA = {
     lineMarginX: 1.2,   // (the Extreme AI's racing-line margin, m: the quickest clean one, 2026-10-26 sweep; others 1.6)
     name: 'Circuit du Léman',
     country: 'Switzerland (fictional)',
-    climate: { when: 'mid June (Geneva)', wetDay: 0.37, rain: 0.26, start: 0.4 },
+    snow: 0.02, climate: { when: 'mid June (Geneva)', wetDay: 0.37, rain: 0.26, start: 0.4 },
     lapRecordHint: '1:30',
     description: 'Swiss lakeside parkland, crossing the river four times: a tight S at T1, a climb up the west side and a steep ascent to the T8 hairpin, a lakeshore Straight-mode blast down to T9, a downhill middle loop and a sweeping climb to the north-east hairpin before the run back to the grandstands.',
     character: 'flowing',
@@ -1979,6 +1979,7 @@ const TRACK_DATA = {
       { at: [25, 0], side: 1, len: 60, w: 16 },    // T8, up to the wall at the top
       { at: [27, 0], side: -1, len: 60, w: 15 },   // T9, down the hill
     ],
+    snow: 0.08,   // the SNOW weather choice is offered here (weather.js snowOk: flurries, driven as damp) + the chance that a DYNAMIC session is a snow one (true: only when chosen)
     climate: { when: 'early November (Boston area)', wetDay: 0.26, rain: 0.18, start: 0.5 },   // Weather Spark: 26 % wet days early Nov; frontal rain: often already falling at the lights
     lapRecordHint: '1:20',
     description: 'Closed-off streets in a small American town in late autumn: walls inches away, a gentle climb through the crowned esses past white clapboard houses to the hairpin at the top of the hill, then a 1.2 km plunge back down through the maple woods to the Turn 9 stop and a tight, flat twist through town onto the main street.',
@@ -2229,7 +2230,7 @@ const TRACK_DATA = {
     wallSmooth: { angle: 60 },
     // the island inside T2 ended in a thin spike between the two legs' run-off walls: cut back to a rounded nose (paved bay)
     openAreas: [{ from: 280, to: 420, side: 1, round: 6 }],
-    climate: { when: 'late May (Montreal; the 2026 race was on 24 May)', wetDay: 0.36, rain: 0.25, start: 0.4 },   // Weather Spark (Montreal): 10.5 wet days in May, 11.4 in June -> ~36 % on 24 May; afternoon showers / storms; rain = 0.7 x wetDay
+    snow: 0.02, climate: { when: 'late May (Montreal; the 2026 race was on 24 May)', wetDay: 0.36, rain: 0.25, start: 0.4 },   // Weather Spark (Montreal): 10.5 wet days in May, 11.4 in June -> ~36 % on 24 May; afternoon showers / storms; rain = 0.7 x wetDay
     lapRecordHint: '1:13',   // race lap record 1:13.078 (2019)
     description: 'A fast stop-go lap round Île Notre-Dame in the St Lawrence: the T1-T2 hairpin, quick chicanes between the walls, the L\'Épingle hairpin, the long Casino straight beside the Olympic rowing basin and the final chicane past the Wall of Champions. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // late-spring day on the island: clear blue sky, fresh greens, river water
@@ -3094,7 +3095,7 @@ const TRACK_DATA = {
       { from: 6596, to: 6612, side: 1, surf: 'paved' }, { from: 6612, to: 6700, side: 1, surf: 'grass' }, { from: 6700, to: 6740, side: 1, surf: 'grass' },
       { from: 6740, to: 6812, side: 1, surf: 'paved' }, { from: 6812, to: 6996, side: 1, surf: 'grass' },
     ],
-    climate: { when: '19 July (the 2026 Belgian Grand Prix, Spa-Francorchamps)', wetDay: 0.34, rain: 0.24, start: 0.4 },   // Weather Spark (Spa, July: weatherspark.com/m/52366/7): the chance of a wet day ~34 % all month (34 % on 1 July, 33 % on 31 July); rain = 0.7 x wetDay (the Ardennes' summer showers and storms come at any hour, the afternoon included: no time-of-day factor); start 0.4
+    snow: 0.02, climate: { when: '19 July (the 2026 Belgian Grand Prix, Spa-Francorchamps)', wetDay: 0.34, rain: 0.24, start: 0.4 },   // Weather Spark (Spa, July: weatherspark.com/m/52366/7): the chance of a wet day ~34 % all month (34 % on 1 July, 33 % on 31 July); rain = 0.7 x wetDay (the Ardennes' summer showers and storms come at any hour, the afternoon included: no time-of-day factor); start 0.4
     lapRecordHint: '1:45',   // race lap record 1:44.701 (2024)
     description: 'The old road course in the Ardennes forest between Francorchamps, Malmedy and Stavelot: the start below La Source, the plunge to Eau Rouge and the climb of Raidillon, the long Kemmel Straight to Les Combes, Malmedy, Bruxelles, the double left of Pouhon, Fagnes, Campus, Paul Frere, flat-out Blanchimont and the Bus Stop chicane. The weather can differ from one end of the lap to the other. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // the race-time look: an Ardennes summer afternoon
@@ -3266,7 +3267,7 @@ const TRACK_DATA = {
     escapes: [{at: 1469.5, side: -1, len: 62, w: 14}, {at: 2144.1, side: 1, len: 75, w: 13}, {at: 3130.9, side: 1, len: 70, w: 15}, {at: 5099.6, side: 1, len: 90, w: 16}, {at: 5979.1, side: 1, len: 55, w: 14}],   // straight-on escape roads (plan): T5, T9, T12, T14, T17
     openAreas: [{from: 178.5, to: 299.5, side: 1, surf: "paved", fillet: 1, pts: [[555.03, 701.1], [556.07, 699.34], [557.01, 697.49], [558.3, 695.92], [559.52, 694.23], [560.9, 692.62], [562.34, 691.01], [563.91, 689.44], [565.55, 687.85], [567.24, 686.22], [568.98, 684.54], [570.83, 682.82], [572.88, 681.07], [574.97, 679.19], [577, 677.1], [578.96, 674.79], [580.83, 672.25], [582.56, 669.47], [584.12, 666.43], [585.48, 663.2], [586.6, 659.81], [587.49, 656.31], [588.12, 652.72], [588.52, 649.07], [588.66, 645.38], [588.57, 641.66], [588.24, 637.94], [587.68, 634.24], [586.9, 630.57], [585.91, 626.94], [584.72, 623.36], [583.34, 619.86], [581.79, 616.43], [579.11, 614.02], [575.92, 612.28], [572.72, 610.75], [569.54, 609.43], [566.37, 608.3], [563.24, 607.35], [560.14, 606.57], [557.09, 605.96], [554.09, 605.49], [551.15, 605.15], [548.26, 604.94], [545.43, 604.85], [542.66, 604.86], [539.95, 604.97], [537.3, 605.16], [534.74, 605.35], [532.25, 605.51], [529.82, 605.67], [527.45, 605.81], [525.11, 605.95], [522.78, 606.12], [520.46, 606.32], [518.14, 606.59], [515.84, 606.89], [513.55, 607.26], [511.28, 607.65], [509.03, 608.03]]},
       {from: 452.6, to: 615.6, side: -1, surf: "paved", fillet: 1, pts: [[381.93, 704.93], [380.09, 706.76], [378.18, 708.57], [376.19, 710.27], [374.14, 711.96], [372.04, 713.6], [369.88, 715.18], [367.68, 716.7], [365.43, 718.16], [363.14, 719.57], [360.81, 720.92], [358.41, 722.22], [355.96, 723.47], [353.46, 724.66], [350.91, 725.79], [348.31, 726.85], [345.66, 727.86], [342.96, 728.8], [340.21, 729.68], [337.42, 730.48], [334.59, 731.22], [331.72, 731.89], [328.83, 732.49], [325.93, 733.02], [323.01, 733.49], [320.1, 733.89], [317.17, 734.24], [314.44, 733.8], [311.91, 732.72], [309.47, 731.5], [307.1, 730.18], [304.8, 728.8], [302.55, 727.4], [300.36, 725.99], [298.2, 724.59], [296.07, 723.22], [293.95, 721.84], [291.85, 720.41], [289.79, 718.92], [287.75, 717.37], [285.74, 715.77], [283.74, 714.18], [281.72, 712.62], [279.69, 711.09], [277.65, 709.57], [275.62, 708.03], [273.63, 706.42], [271.68, 704.74], [269.8, 702.97], [268, 701.11], [266.24, 699.19], [264.5, 697.26], [262.77, 695.33], [261.06, 693.39], [259.39, 691.41], [257.79, 689.36], [256.29, 687.24], [254.87, 685.07], [253.54, 682.88], [252.3, 680.67], [251.1, 678.48], [249.94, 676.31], [248.82, 674.16], [247.76, 672.01], [246.75, 669.86], [245.81, 667.71], [244.93, 665.55], [244.1, 663.39], [243.31, 661.25], [242.55, 659.13], [241.84, 656.99], [241.18, 654.87], [240.52, 652.77], [239.88, 650.68], [239.27, 648.54], [238.69, 646.34], [238.16, 644.08], [237.68, 641.76], [237.28, 639.38], [236.95, 636.96], [236.65, 634.53]]}],   // the user's T1-T2 / T3-T4 run-offs (review 2026-10-24): open paved bays out to the user's walls
-    climate: { when: 'Nov 21 20:00 (the 2026 Las Vegas Grand Prix, a night race)', wetDay: 0.05, rain: 0.035, start: 0.4 },   // Weather Spark (Las Vegas, November): ~5 % wet days all month, rain the only form
+    snow: 0.01, climate: { when: 'Nov 21 20:00 (the 2026 Las Vegas Grand Prix, a night race)', wetDay: 0.05, rain: 0.035, start: 0.4 },   // Weather Spark (Las Vegas, November): ~5 % wet days all month, rain the only form
     lapRecordHint: '1:33',   // race lap record 1:33.365 (2025)
     description: 'A night race on the Strip: the paddock straight by the pit building, the hairpin and the double right through the lot, Koval Lane, round the Sphere and its screen, Sands Avenue, then flat out down Las Vegas Boulevard past the casinos, the Bellagio fountains and the Eiffel tower, Harmon Avenue and back into the paddock. Layout: map data (c) OpenStreetMap contributors (ODbL).',
     theme: {   // a November night on the Strip (the race starts at 20:00 local)
@@ -3751,7 +3752,7 @@ const TRACK_DATA = {
     // Weather Spark (Tokyo, weatherspark.com/m/143809/4): a wet day 33 % on 1 April and 33 % on the 11th, so 33 % on the 5th
     // (31 % by the month's end); rain (some days mixed); rain = 0.7 x wetDay. (Notional site: the hills west of Tokyo, ~35.40 N
     // 139.25 E - its far views below; the shown location stays the country only)
-    climate: { when: '5 April 14:00 (the hills west of Tokyo)', wetDay: 0.33, rain: 0.23, start: 0.4 },
+    snow: 0.02, climate: { when: '5 April 14:00 (the hills west of Tokyo)', wetDay: 0.33, rain: 0.23, start: 0.4 },
     lapRecordHint: '1:22',
     description: 'A spring day race in Japan under the cherry blossoms: a figure-8 in wooded hills that crosses a river four times, down to the low point at T22 and up the long straight over the viaduct, above the T17 road and the river.',
     // the junction mouths with the Short layout's roads (v3): open paved bays walled by the alt road's outer wall up to its closure (gate: the
@@ -3830,7 +3831,7 @@ const TRACK_DATA = {
     gates: [{"a":[251.22,-155.53],"b":[229.89,-165.62],"kind":"a","wall":1},{"a":[198.7,-48.29],"b":[179.59,-57.33],"kind":"a","wall":1}],
     pavedPolys: [[[260.59,-189.94],[259.39,-188.79],[258.26,-187.6],[257.16,-186.32],[256.11,-184.97],[255.09,-183.56],[254.1,-182.08],[253.15,-180.54],[252.24,-178.94],[251.37,-177.28],[250.52,-175.58],[249.67,-173.84],[248.83,-172.07],[247.98,-170.27],[247.15,-168.46],[246.32,-166.65],[245.49,-164.85],[244.65,-163.04],[243.82,-161.23],[242.97,-159.43],[242.12,-157.63],[241.27,-155.83],[240.42,-154.04],[239.56,-152.24],[238.7,-150.45],[237.83,-148.65],[236.97,-146.86],[236.11,-145.07],[235.24,-143.28],[234.38,-141.48],[233.51,-139.69],[232.65,-137.9],[231.79,-136.1],[230.92,-134.31],[230.06,-132.52],[229.19,-130.73],[228.33,-128.93],[227.47,-127.14],[226.6,-125.35],[225.74,-123.56],[224.87,-121.76],[224.01,-119.97],[223.14,-118.18],[222.28,-116.38],[221.42,-114.59],[220.55,-112.8],[219.69,-111.01],[218.82,-109.21],[217.96,-107.42],[217.1,-105.63],[216.23,-103.84],[215.37,-102.04],[214.5,-100.25],[213.64,-98.46],[212.78,-96.67],[211.91,-94.87],[211.05,-93.08],[210.18,-91.29],[209.32,-89.5],[208.45,-87.7],[207.59,-85.91],[206.73,-84.12],[205.86,-82.32],[205.0,-80.53],[204.13,-78.74],[203.27,-76.95],[202.41,-75.15],[201.54,-73.36],[200.68,-71.57],[199.8,-69.78],[198.93,-67.99],[198.06,-66.2],[197.18,-64.41],[196.31,-62.63],[195.44,-60.84],[194.56,-59.05],[193.69,-57.26],[192.82,-55.47],[191.95,-53.68],[191.13,-51.87],[190.31,-50.07],[189.51,-48.28],[188.73,-46.51],[187.99,-44.74],[187.34,-42.95],[186.73,-41.17],[186.16,-39.4],[185.64,-37.64],[185.18,-35.88],[184.84,-34.12],[184.57,-32.37],[184.37,-30.64],[184.23,-28.9],[184.15,-27.15],[184.05,-25.38],[184.0,-23.6],[184.0,-21.79],[169.13,-22.41],[169.34,-24.57],[169.61,-26.75],[169.94,-28.94],[170.43,-31.13],[171.0,-33.31],[171.65,-35.47],[172.37,-37.57],[173.16,-39.63],[173.94,-41.65],[174.76,-43.64],[175.62,-45.58],[176.52,-47.49],[177.43,-49.36],[178.31,-51.22],[179.18,-53.07],[180.07,-54.89],[180.95,-56.68],[181.83,-58.47],[182.66,-60.28],[183.49,-62.09],[184.32,-63.9],[185.15,-65.71],[185.98,-67.51],[186.81,-69.32],[187.64,-71.13],[188.47,-72.94],[189.3,-74.75],[190.13,-76.56],[190.96,-78.37],[191.8,-80.17],[192.64,-81.98],[193.48,-83.78],[194.31,-85.59],[195.15,-87.39],[195.99,-89.2],[196.83,-91.0],[197.67,-92.81],[198.51,-94.61],[199.34,-96.42],[200.18,-98.22],[201.02,-100.03],[201.86,-101.83],[202.7,-103.64],[203.53,-105.44],[204.37,-107.25],[205.21,-109.05],[206.05,-110.86],[206.89,-112.66],[207.73,-114.47],[208.56,-116.27],[209.4,-118.08],[210.24,-119.88],[211.08,-121.69],[211.92,-123.49],[212.75,-125.3],[213.59,-127.1],[214.43,-128.91],[215.27,-130.71],[216.11,-132.52],[216.94,-134.32],[217.78,-136.13],[218.62,-137.93],[219.46,-139.74],[220.3,-141.54],[221.13,-143.34],[221.97,-145.15],[222.81,-146.96],[223.65,-148.76],[224.49,-150.57],[225.33,-152.37],[226.16,-154.18],[227.0,-155.98],[227.84,-157.79],[228.69,-159.59],[229.54,-161.38],[230.39,-163.18],[231.24,-164.98],[232.1,-166.78],[232.96,-168.57],[233.83,-170.36],[234.7,-172.15],[235.57,-173.94],[236.44,-175.73],[237.3,-177.53],[238.16,-179.35],[239.05,-181.2],[239.98,-183.06],[240.94,-184.93],[241.94,-186.82],[242.97,-188.73],[244.08,-190.64],[245.28,-192.53],[246.56,-194.39],[247.95,-196.23],[249.45,-198.02],[251.03,-199.72]]],
     closedRoads: {"track":"kawasemi","parts":[[993.0,1112.4],[1990.0,3990.0]]},
-    climate: {"when":"5 April 14:00 (the hills west of Tokyo)","wetDay":0.33,"rain":0.23,"start":0.4},
+    snow: 0.02, climate: {"when":"5 April 14:00 (the hills west of Tokyo)","wetDay":0.33,"rain":0.23,"start":0.4},
     lapRecordHint: "0:50",
     description: "The short layout of Kawasemi in Japan under the cherry blossoms: the top hairpin, the river, a tight loop instead of the diagonal, the old T7 - T12, and a connector onto the start straight.",
     theme: {"sky":"#a9cde8","skyTop":"#4d86c4","fog":"#c9d9e3","sun":"#fff1d6","grass":"#5e9e40","ground":"#4e8040","runoff":"#80868d","gravel":"#cfbd92","asphalt":"#393c41","line":"#f4f4f4","kerbA":"#d2232a","kerbB":"#f4f4f4","barrier":"#c5c9cf","tyreWall":"#232427","water":"#3f7590","building":"#e6e1d6","timeOfDay":"day","palette":"day","street":false,"fogNear":500,"fogFar":3000,"hill":"#5a7d44","hillDark":"#41603a","sunAzimuth":2.519,"sunElevation":0.83,"concreteWalls":[{"from":125.7,"to":289.8,"side":0},{"from":601,"to":726.5,"side":0},{"from":2076.7,"to":2172.5,"side":0},{"from":3464.1,"to":3755,"side":0}]},
@@ -6059,7 +6060,11 @@ const Weather = (() => {
   const GAMMA = 0.45;               // lap time ∝ grip^-GAMMA (as the AI's pace model)
   const RATE_T = 0.45 / 90;         // max rain-intensity change per second (0 -> 1 in >= 200 s)
   const IDS = ['S', 'M', 'H', 'I', 'W'];
-  const MODES = ['dry', 'damp', 'wet', 'dynamic', 'custom'];
+  const MODES = ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'];
+  // 'snow' (flurries): the damp track in every number (wet, rain: grip, tyres, AI, strategy) + W.snow for the look, the sound
+  // and the words. Only on circuits with TRACK_DATA snow; anywhere else it runs as 'damp'
+  const snowOk = id => { const d = typeof TRACK_DATA !== 'undefined' && id ? TRACK_DATA[id] : null; return !!(d && d.snow); };
+  const snowP = id => { const d = typeof TRACK_DATA !== 'undefined' && id ? TRACK_DATA[id] : null; return d && typeof d.snow === 'number' ? d.snow : 0; };
   const LV = { dry: 0, damp: 0.3, wet: 0.85 };           // custom: rain intensity per condition
   const WHEN = { early: 0.3, mid: 0.5, late: 0.72 };      // custom: change point as a fraction of the race
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -6385,8 +6390,13 @@ const Weather = (() => {
   // ---------- create ----------
   function create(o = {}) {
     tables();
-    const mode = MODES.includes(o.mode) ? o.mode : 'dry';
     const seed = (o.seed != null ? +o.seed : Math.floor(Math.random() * 4294967296)) >>> 0;
+    let mode = MODES.includes(o.mode) ? o.mode : 'dry';
+    if (mode === 'snow' && o.track && !snowOk(o.track.id)) mode = 'damp';
+    // dynamic weather on a circuit with a snow chance (TRACK_DATA snow: 0..1): now and then snow for the whole session, by the seed
+    // on its own draw (every other seed keeps its forecast; the server, the clients and the lobby agree). Never a qualifying
+    // forecast's own draw (createQuali): a snow race qualifies in the snow, any other never does
+    else if (mode === 'dynamic' && o.track && o.clock !== 'time' && !o.model && !o.noSnow && U.rng((seed ^ 0x534e4f57) >>> 0)() < snowP(o.track.id)) mode = 'snow';
     let lapT = +o.lapT || 0;
     if (!(lapT > 20) && o.track && o.track.raceSpeed) { let v = 0; const T = o.track; for (let i = 0; i < T.N; i++) v += T.raceSpeed[i]; lapT = T.length / Math.max(20, v / T.N * 0.92); }
     if (!(lapT > 20)) lapT = 85;
@@ -6401,7 +6411,8 @@ const Weather = (() => {
     };
     W.field = null;
     if (!W.dynamic) {   // fixed conditions (legacy values; physics stays uniform, the field is only for the look)
-      const wet = { dry: 0, damp: 0.5, wet: 1 }[mode] || 0;
+      const wet = { dry: 0, damp: 0.5, snow: 0.5, wet: 1 }[mode] || 0;
+      if (mode === 'snow') W.snow = true;
       W.wet = wet; W.rain = wet >= 1 ? 1 : wet > 0 ? 0.35 : 0; W.peakWet = wet; W.peakRain = W.rain;
       if (wet > 0 && o.track) { W.field = makeField(o.track); if (W.field) fieldInit(W.field, W); }
       return W;
@@ -6567,6 +6578,7 @@ const Weather = (() => {
   function now(W) {
     const r = W ? clamp(+W.rain || 0, 0, 1) : 0, w = W ? clamp(+W.wet || 0, 0, 1) : 0;
     const c = r >= 0.55 ? 3 : r >= RAIN_T ? 2 : w >= 0.1 ? 1 : 0;
+    if (W && W.snow) return { now: true, cond: 'light', label: 'LIGHT SNOW', short: 'SNOW', kind: 'snow', p: 1, r, w };   // (cond 'light': records as the damp's light rain)
     return { now: true, cond: ['dry', 'damp', 'light', 'heavy'][c], label: ['DRY', 'DAMP', 'LIGHT RAIN', 'HEAVY RAIN'][c], short: ['DRY', 'DAMP', 'LIGHT', 'HEAVY'][c],
       kind: c === 3 ? 'heavy' : c === 2 ? 'light' : c === 1 ? 'cloud' : 'sun', p: c >= 2 ? 1 : 0, r, w };   // (the 4 outlook icons)
   }
@@ -7042,6 +7054,7 @@ const Weather = (() => {
     if (kind === 'sun') b = sun;
     else if (kind === 'partly') b = `<g transform="translate(4 -3) scale(.72)">${sun}</g>` + CLOUD('#d9dee6', -1, 1);
     else if (kind === 'cloud') b = CLOUD('#b9c2ce', 0, 1);
+    else if (kind === 'snow') b = CLOUD('#c3cbd6', 0, -2) + [[7.5, 19.4], [12, 21.4], [16.5, 19.4]].map(p => `<g transform="translate(${p[0]} ${p[1]})" stroke="#eaf4ff" stroke-width="1" stroke-linecap="round"><path d="M0-1.7v3.4M-1.5-.85l3 1.7M-1.5.85l3-1.7"/></g>`).join('');
     else if (kind === 'light') b = CLOUD('#b9c2ce', 0, -2) + drops(2, '#5fb2ff');
     else if (kind === 'rain') b = CLOUD('#8f99a8', 0, -2) + drops(3, '#4aa3ff');
     else b = CLOUD('#6c7584', 0, -2) + drops(4, '#3b8cff') + '<path d="M13.2 11.2l-2.4 3.6h2.2l-1.4 3" stroke="#ffd12e" stroke-width="1.3" fill="none" stroke-linejoin="round"/>';
@@ -7171,7 +7184,7 @@ const Weather = (() => {
 
   return {
     todPath, todProgress, todPhase, TOD_PH, TOD_TO, trackTod, trackTodTo, sessionTod, skip,
-    MODES, LV, WHEN, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
+    MODES, LV, WHEN, snowOk, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
     allowed, category, gripAt, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
     rainLabel, trackLabel, nowKind, kindOf, iconSVG, cat, now, winSize, RAIN_T,
     outlook, lapPace, trackLaps, cellAt, tyreWindowHTML, lapFactor: lapF,
@@ -22842,7 +22855,7 @@ const Quali = (() => {
     if (!raceW || !raceW.dynamic || !hasWx() || !Weather.create) return raceW;
     if (raceW.mode === 'custom') return Weather.create({ mode: (raceW.custom && raceW.custom.start) || 'dry', timeOfDay: raceW.timeOfDay, track: o.track });
     const lt = raceW.lapT > 20 ? raceW.lapT : 85;
-    return Weather.create({ mode: 'dynamic', timeOfDay: raceW.timeOfDay, track: o.track, lapT: lt, laps: Math.ceil(o.secs / lt) + 1, seed: (raceW.seed ^ 0x2d51ab1e) >>> 0 });
+    return Weather.create({ mode: 'dynamic', noSnow: true, timeOfDay: raceW.timeOfDay, track: o.track, lapT: lt, laps: Math.ceil(o.secs / lt) + 1, seed: (raceW.seed ^ 0x2d51ab1e) >>> 0 });
   }
   // Race.create opts.quali: {key, len: [s x3], brk: [s x2], day, W}
   function opts(settings, raceW, track) {
@@ -24775,7 +24788,7 @@ const NetCore = (() => {
     ['ty', 'THANKS'], ['wd', 'WELL DRIVEN'], ['close', 'CLOSE ONE!'], ['oops', 'OOPS'], ['wow', 'WOW'], ['lol', 'HAHA'],
     ['again', 'REMATCH?'], ['ready', 'READY?'], ['brb', 'BE RIGHT BACK'], ['bye', 'GOTTA GO']];
   const OPT = {
-    mode: ['race', 'timetrial', 'freeroam'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
+    mode: ['race', 'timetrial', 'freeroam'], laps: [1, 2, 3, 5, 8, 10, 15, 20, 30], weather: ['dry', 'damp', 'wet', 'snow', 'dynamic', 'custom'], timeOfDay: ['dynamic', 'day', 'dusk', 'night'], todTo: ['none', 'dusk', 'night', 'day'], todMins: [10, 20, 30, 60],   // (todTo: Weather.todPath; an invalid pair = no change)
     wxCond: ['dry', 'damp', 'wet'], wxWhen: ['early', 'mid', 'late'],   // (weather 'custom': weatherStart / weatherEnd, weatherWhen - as single player's)
     difficulty: ['easy', 'medium', 'hard', 'extreme'], tyreWear: ['off', 'normal', 'high'], contact: ['contact', 'ghost'],
     damage: ['none', 'off', 'visual', 'reduced', 'full'],   // contact damage (damage.js; 'none' = the feature off: old contacts)
@@ -24814,6 +24827,7 @@ const NetCore = (() => {
     const qc = s.qualiCustom && typeof s.qualiCustom === 'object' ? s.qualiCustom : {}, qa = Array.isArray(qc) ? { q1: qc[0], q2: qc[1], q3: qc[2] } : qc;
     o.qualiCustom = {}; for (const k in Q_CUSTOM) o.qualiCustom[k] = clamp(Math.round(+qa[k]) || Q_CUSTOM[k], 3, 30);   // (grid 'qfull': Q1 / Q2 / Q3)
     o.trackId = trackIds.includes(s.trackId) || (typeof U !== 'undefined' && U.layoutBase && s.trackId !== U.layoutBase(s.trackId) && trackIds.includes(U.layoutBase(s.trackId))) ? s.trackId : trackIds.includes(DEF.trackId) ? DEF.trackId : trackIds[0];   // (a circuit's layout: its circuit listed, U.layoutBase)
+    if (o.weather === 'snow' && typeof Weather !== 'undefined' && Weather.snowOk && !Weather.snowOk(o.trackId)) o.weather = 'dry';   // (snow: only on the circuits that have it)
     o.laps = clamp(Math.round(+s.laps) || DEF.laps, 1, 120);   // (a 100 % race: up to 93 laps)
     o.lapPct = [25, 50, 100].includes(+s.lapPct) ? +s.lapPct : 0;   // (the lobby's 25 / 50 / 100 % RACE: laps = that share on the circuit, set by the host's client; 0 = a fixed count)
     const hs = Math.round(+s.humanSlots);

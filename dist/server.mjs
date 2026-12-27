@@ -308,7 +308,7 @@ function splitName(n) {
 }
 function makeWeather(S, track, seed) {
   const mode = S.weather || 'dry', tq = Weather && Weather.sessionTod ? Weather.sessionTod(S, track && track.id || S.trackId) : null, tod = tq ? tq.tod : ['day', 'dusk', 'night'].includes(S.timeOfDay) ? S.timeOfDay : 'day';   // ('dynamic': the circuit's own time)
-  if (!Weather || !Weather.create) { const wet = { dry: 0, damp: 0.5, wet: 1 }[mode] || 0; return { wet, rain: wet >= 1 ? 1 : wet > 0 ? 0.35 : 0, timeOfDay: tod }; }
+  if (!Weather || !Weather.create) { const wet = { dry: 0, damp: 0.5, snow: 0.5, wet: 1 }[mode] || 0; return { wet, rain: wet >= 1 ? 1 : wet > 0 ? 0.35 : 0, timeOfDay: tod }; }
   // (a race's seed comes from the room's wxSeed: this seed is then exactly wxSeed, the lobby's forecast - netcore raceSeed)
   return Weather.create({ mode, timeOfDay: tod, track, laps: S.mode === 'timetrial' ? 0 : S.laps, seed: (seed ^ N.WX_K) >>> 0,
     custom: { start: S.weatherStart || 'dry', end: S.weatherEnd || 'wet', when: S.weatherWhen || 'mid' } });
