@@ -80606,7 +80606,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-27 12:13';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-27 12:22';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -94642,6 +94642,22 @@ vec2 agpRip = vec2(0.0);`;
   const WET_FS_SNOW = `
 if (abs(vWm - 0.3) < 0.02) { float sN = texture2D(uNoise, vWp.xz * 0.031).r * 0.6 + texture2D(uNoise, vWp.xz * 0.0043).g * 0.4;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.7, 0.76), 0.25 + 0.5 * smoothstep(0.25, 0.65, sN)); }`;
+  // snow: where the rain would leave puddles (the same field: low spots, off the driven line) lie low heaps of snow instead: white and
+  // matte (agpPm = 0: no mirror, no ripples), domed by their height's slope (agpSg; two more taps 0.3 m along x / z, outside any
+  // branch so the mipmaps hold at the rim), lit crests, blue-grey lee sides, a soft shade on the road round the foot
+  const PILE_B = p => '\n#ifdef AGP_LITE\n' + p + ' = @.gbar;\n#else\n' + p + ' = texture2D(uNoise, vec2(pQ.x * 0.0198 - pQ.y * 0.0124, pQ.x * 0.0124 + pQ.y * 0.0198) + 0.37);\n#endif\n';
+  const pileTap = (v, off) => 'pQ = vWp.xz + ' + off + '; pA = texture2D(uNoise, pQ * 0.03125);' + PILE_B('pB').replace('@', 'pA') + 'float ' + v + ' = agpPile(agpLv, pA, pB);\n';
+  const WET_FS_PILE_PARS = `
+float agpPile(float lv, vec4 a, vec4 b) { float v = lv + 0.55 * (a.r * 0.5 + b.g * 0.32 + a.b * 0.18 - 0.5) - 1.0; return 0.42 * smoothstep(-0.06, 0.3, v) + 0.16 * b.g + 0.05 * a.b; }`;
+  const WET_FS_PILE = `
+float agpSv = agpLv + 0.55 * (agpNz - 0.5) - 1.0, agpSk = smoothstep(0.1, 0.2, vWm);
+float agpSn = smoothstep(-0.02 - agpE, 0.02 + agpE, agpSv) * agpSk;
+vec2 pQ; vec4 pA, pB; float pH = agpPile(agpLv, agpA, agpB);
+` + pileTap('pHx', 'vec2(0.3, 0.0)') + pileTap('pHz', 'vec2(0.0, 0.3)') + `vec2 agpSg = clamp(vec2(pHx - pH, pHz - pH) / 0.3, -0.9, 0.9) * agpSn * (1.0 - smoothstep(50.0, 140.0, agpCam));
+diffuseColor.rgb /= 1.0 - 0.5 * agpPm; agpPm = 0.0;
+diffuseColor.rgb *= 1.0 - 0.4 * smoothstep(-0.14, -0.02, agpSv) * agpSk;
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.42, 0.48, 0.58), vec3(0.8, 0.83, 0.87), clamp(0.3 + 1.0 * pH - 0.9 * (agpSg.x * 0.8 + agpSg.y * 0.6), 0.0, 1.0)), agpSn); agpWk *= 1.0 - agpSn;`;
+  const WET_FS_PILE_N = 'normal = normalize(normal - mat3(viewMatrix) * vec3(agpSg.x, 0.0, agpSg.y));';
   // puddles: wind ripples + raindrop rings while it rains (view-space normal)
   const WET_FS_NORMAL = `#ifndef AGP_LITE
 if (agpPm > 0.002) {
@@ -94692,10 +94708,10 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       if (lite) sh.fragmentShader = '#define AGP_LITE\n' + sh.fragmentShader;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WET_VS_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + WET_VS);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_FS_PARS)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n' + WET_FS_COLOR.replace('FMAX', fmax) + (snow ? WET_FS_SNOW : ''))
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, ' + roughWet.toFixed(3) + ', agpWk), 0.06, agpPm);')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + WET_FS_NORMAL)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + WET_FS_PARS + (snow ? WET_FS_PILE_PARS : ''))
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + WET_FS_COLOR.replace('FMAX', fmax) + (snow ? WET_FS_SNOW + WET_FS_PILE : ''))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, ' + roughWet.toFixed(3) + ', agpWk), 0.06, agpPm);' + (snow ? '\nroughnessFactor = mix(roughnessFactor, 0.95, agpSn);' : ''))
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (snow ? WET_FS_PILE_N : WET_FS_NORMAL))
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor, vec3(0.1), agpPm);')   // (water reads as a mirror)
         // (sun glare on wet asphalt / puddles: only as much as the sun shows through the clouds, never a blinding bloom)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular = mix(reflectedLight.directSpecular, min(reflectedLight.directSpecular * uSunK, vec3(3.0)), max(agpPm, agpWk));')
@@ -106851,7 +106867,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
   }
   function renderRefl(G, player, dt) {
     FU.uRefOn.value = 0; RF.on = false;
-    if (!T || !reflMode(G) || !puddlesNear(dt)) { RF.valid = false; return; }
+    if (!T || ENV.snow || !reflMode(G) || !puddlesNear(dt)) { RF.valid = false; return; }
     const q = quality, sc = RF.slow ? 0.22 : q === 'ultra' ? 0.4 : q === 'high' ? 0.3 : 0.25, every = RF.slow ? 3 : 2;   // (every other frame: the image + its own matrix stay world-anchored)
     renderer.getDrawingBufferSize(_v2d);
     const w = Math.max(64, Math.round(_v2d.x * sc)), h = Math.max(36, Math.round(_v2d.y * sc));
@@ -122168,6 +122184,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-27 12:13 -->
+<!-- Apex GP build 2026-12-27 12:22 -->
 </body>
 </html>
