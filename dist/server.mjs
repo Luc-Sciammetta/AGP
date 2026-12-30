@@ -610,6 +610,7 @@ class RaceSim {
     if (W) sendAll(this.room, { t: 'wx', x: W.x || 0, wet: W.wet, rain: W.rain, trend: W.trend || 0 });
     log(`room ${this.room.code}: dev ${op}${car ? ' #' + car.id : ''} (host #${p.id})`);
   }
+  onPgo(p) { const car = this.byPid.get(p.id); if (car && car.pitHold) car.pitGo = true; }   // (held in the box for traffic: the player goes anyway, Race releaseStep)
   onPitc(p, m) { const car = this.byPid.get(p.id); if (car && N.COMP.includes(m.c)) { car.nextCompound = m.c; car.wxStop = true; } }
   onPitw(p, m) { const car = this.byPid.get(p.id); if (car && (m.w === 0 || m.w === 1 || m.w === 2)) car.fwCall = m.w; }   // (the front-wing call changed in the lane)
   // ---- control hand-over (epochs): the client ignores / the server rejects everything from an older epoch
@@ -1212,6 +1213,7 @@ function onText(p, raw) {
     case 'reclaim': if (sim) sim.onReclaim(p); break;
     case 'away': if (sim && sim.onAway) sim.onAway(p, m); break;   // (m.lobby: went back to the lobby)
     case 'pitc': if (sim && sim.onPitc) sim.onPitc(p, m); break;
+    case 'pgo': if (sim && sim.onPgo) sim.onPgo(p); break;
     case 'pitw': if (sim && sim.onPitw) sim.onPitw(p, m); break;
     case 'retire': if (sim && sim.onRetire) sim.onRetire(p); break;   // (the pause menu's RETIRE)
     case 'rft': if (sim && sim.onRft) sim.onRft(p, m); break;   // (the red flag: a tyre choice for the restart)
