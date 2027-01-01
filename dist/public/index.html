@@ -56336,7 +56336,7 @@ const Livery = (() => {
   const champTeam = (champ, ti) => (champ && champ.livery && isNum(champ.team) && (ti | 0) === (champ.team | 0) ? team(champ.livery)
     : (typeof TEAMS !== 'undefined' && TEAMS[ti]) || null);
 
-  return { KEY, MAX, NAME_MAX, PATTERNS, IDS, PRESETS, SPOTS, SPOT_IDS, SP_N, SP_D, SP_Z, cleanSp, clean, hex, team, list, get, save, remove, duplicate, create, freeName, forSession, patch, champTeam, pickSlot,
+  return { KEY, MAX, NAME_MAX, PATTERNS, IDS, PRESETS, SPOTS, SPOT_IDS, SP_N, cleanSp, clean, hex, team, list, get, save, remove, duplicate, create, forSession, patch, champTeam, pickSlot,
     reload: () => { mem = null; return list(); } };   // (tests: re-read storage)
 })();
 
@@ -59790,11 +59790,11 @@ const Weather = (() => {
   }
 
   return {
-    todPath, todProgress, todPhase, TOD_PH, TOD_TO, trackTod, trackTodTo, sessionTod, skip,
-    MODES, LV, WHEN, snowAt, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
-    allowed, category, gripAt, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
+    todPath, todProgress, todPhase, TOD_PH, TOD_TO, sessionTod, skip,
+    LV, WHEN, snowAt, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
+    allowed, category, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
     rainLabel, trackLabel, nowKind, kindOf, iconSVG, cat, now, winSize, RAIN_T,
-    outlook, lapPace, trackLaps, cellAt, tyreWindowHTML, lapFactor: lapF,
+    outlook, lapPace, cellAt, tyreWindowHTML, lapFactor: lapF,
     wetAt, wetAxle, waterAt, lookAt, fieldResync, fieldReset, FIELD: { C: FC, MAX: F_MAX, UPD: F_UPD },
     advance, createQuali, outlookT,   // qualifying (quali.js): time clock, break skip / instant simulation, the session strip
   };
@@ -61919,7 +61919,7 @@ const Roam = (() => {
       for (const [vert, F, A, B, dir] of sides) {
         const st = streetAt(R, !!vert, vert ? (F === X0 ? k : k + 1) : (F === Z0 ? l : l + 1), vert ? F : (A + B) / 2, vert ? (A + B) / 2 : F);
         if (!st) continue;
-        const hw = hwOf(st) + 2.4, inset = (vert ? SZ : SX) * 0 + 14;
+        const hw = hwOf(st) + 2.4;
         const depthMax = (vert ? (X1 - X0) : (Z1 - Z0)) / 2 - hw - 1;
         let u = A + hw + (vert ? 16 : 18);   // (corner lots left to the other side's houses)
         const uEnd = B - hw - (vert ? 16 : 18);
@@ -62058,7 +62058,6 @@ const Roam = (() => {
         res.push([ax, az, bx, bz, (RHW[c] || 3) * 2, c <= 2 ? 0 : 1]); }
       return res;
     }
-    const rg = R.ring;
     for (const P of ringPieces(R)) out.push(P[0], P[1], P[2], P[3], W_RING * 2, 0);
     const span = Math.max(x1 - x0, z1 - z0), major = span > 5000;   // (a wide view: main roads only - every MAJ-th line, where they are)
     const ka = kOf(R, x0), kb = kOf(R, x1), la = lOf(R, z0), lb = lOf(R, z1), step = 20;
@@ -62135,7 +62134,7 @@ const Roam = (() => {
       painted: R.surf ? R.surf.reduce((a, v) => a + (v !== 255 ? 1 : 0), 0) : 0, hashKB: R.ids ? Math.round((R.ids.byteLength + R.cellStart.byteLength + R.S.byteLength + R.C.byteLength + R.surf.byteLength) / 1024) : 0 };
   }
 
-  return { demAt, bridgeY, deckAt, nearRail, setDyn, inner, create, clear, collecting, clip, addSeg, addCircle, setGround, paint, finish, gapAt, groundH, groundAt, surfAt, near, edge, edgeDir, edgeShape, stats,
+  return { demAt, bridgeY, setDyn, inner, create, clear, collecting, clip, addSeg, addCircle, setGround, paint, finish, gapAt, groundH, groundAt, surfAt, near, edge, edgeDir, edgeShape, stats,
     packsNear, chunksNear, outChunk, mapRoads, ringPieces, realRoad, RHW, lcAt, LC, KB, W_MAJ, W_MIN, W_RING, OUT_R,
     CODE, WATER, CS, SC, MARGIN, get cur() { return cur; } };
 })();
@@ -62143,7 +62142,7 @@ const Roam = (() => {
 
 // ===== src/damage.js =====
 // Apex GP \u2014 contact damage (logic, DOM-free: runs in Node, the browser and the multiplayer server). Declares only `Damage`.
-// Behind a feature flag (Damage.enabled, default false; main: ?damage / localStorage apexgp.damage). Off: world.damage is
+// Behind a feature flag (Damage.enabled: false in this file, main turns it on; ?damage=0 / localStorage apexgp.damage hide it). Off: world.damage is
 // null, Physics keeps its old two-circle contacts and nothing here runs (race_mock identical).
 // On: world.damage = Damage.world(level) (settings.damage 'off' | 'visual' | 'reduced' | 'full', races and qualifying: Q1 / Q2 / Q3
 // and one-shot, HANDOFF "Damage in qualifying"; not time trial). Physics then
@@ -62708,7 +62707,7 @@ const Damage = (() => {
 
   return {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; },
-    P, VIS, LEVELS, TH, TERM, CAR, DEBRIS, STAGE, BEND, SNAP, OFF, WH, stageOf, cornerStage, csOf, wheelFly, world, worldFor, live, ensure, any, major, derive, fx, hit, carStep,
+    P, VIS, LEVELS, TH, CAR, DEBRIS, STAGE, BEND, SNAP, OFF, WH, stageOf, cornerStage, csOf, wheelFly, world, worldFor, live, ensure, any, major, derive, fx, hit, carStep,
     seen, raceStep, dropDebris, clearDebris, pitRepair, repair, fixAll, wantPit, retireInput, pack, unpack, packDebris, unpackDebris, list, rnd,
   };
 })();
@@ -62760,7 +62759,7 @@ const RaceControl = (() => {
   // phase 2: posts <= POST_MAX m apart (>= POST_MIN), a GAP_W m gap in the wall GAP_OFF m past each post; vehicle depots
   // >= DEP_GAP m apart per side; speeds (m/s): marshals running / pushing a car, vehicles on the service road / off it /
   // towing, crane truck, sweeper; job phase modes (M)
-  const POST_MAX = 135, POST_MIN = 70, GAP_W = 5, GAP_OFF = 6, DEP_GAP = 800, DEP_MAX = 700, ROAD = 4.5;
+  const POST_MAX = 135, POST_MIN = 70, GAP_W = 5, GAP_OFF = 6, DEP_MAX = 700, ROAD = 4.5;
   // a post: POST_OUT m behind the barrier, then out by POST_EX m / along by POST_DS m until clear of every run-off
   const POST_OUT = 1.2, POST_EX = [0, 1, 2.5, 5, 8, 12, 18, 25], POST_DS = [0, 3, -3, 6, -6, 10, -10, 15, -15];
   // (user 2026-10-25, faster marshal work: was run 4.5, push 2.0, road 11, off 6, tow 4, crane 9, sweep 4, sweepRoad 15)
@@ -64614,7 +64613,7 @@ const RaceControl = (() => {
   // every step under the VSC: each car's delta cs.vD (s; + = slower than the minimum: fine), cs.vU (the same, never capped:
   // tests), a human under -DTOL at a zone end: an offence (then its delta from 0 again); the green at the end
   function vscStep(G, race, rc, Lo, H, dt) {
-    const T = G.track, t = race.t;
+    const t = race.t;
     if (rc.vs === 2 && t >= rc.vsEnd) {
       rc.vs = 0; rc.vsEnd = 0; rc.rev++;
       for (let z = 0; z < rc.n; z++) rc.gT[z] = t + 8;
@@ -65189,8 +65188,8 @@ const RaceControl = (() => {
     }
   }
 
-  function leaderOf(race) {
-    for (const c of race.order) if (c._race && !c.finished && !c.dnf && !c.retired && !c.kinematic && !c.inPitLane && !c._race.pit) return c;
+  function leaderOf(race, G) {
+    for (const c of race.order) if (c._race && !c.finished && !c.dnf && !c.retired && !c.kinematic && !c.inPitLane && !c._race.pit && !exitRoad(G, c)) return c;
     return null;
   }
   // the race level reached the SC (rc.lvl >= LV.sc): deploy it (a VSC running turns into it); the level dropped: the track
@@ -65234,7 +65233,7 @@ const RaceControl = (() => {
   // after SC_HL laps of it
   const SC_M = 3, SC_HW = 3, SC_HL = 1.3, SDK_MIN = 0.6, SC_BTW = 150;
   function scCall(G, race, rc, Lo) {
-    const T = G.track, L = T.length, lp = leaderOf(race);
+    const T = G.track, L = T.length, lp = leaderOf(race, G);
     if (!lp) return 1;
     const tr = refLap(T, Infinity), vq = tr / Math.max(20, race.lapTimeEst || tr), vc = vscCap(T, tr);
     const X = Lo.deploy, dL = T.wrapS(X - lp.s), ref = refTo(T, vc, vq, lp.s, X), bank = D0 - 0.2, need = scLaneT(T, Lo) + SC_M + bank;
@@ -65282,7 +65281,7 @@ const RaceControl = (() => {
     return e;
   }
   const byId = [];
-  const _ch = [];
+  const _ch = [], _cn = [];
   // one step of a car's SC delta (the SC on its way out / an incident zone while catching it): cs.dE counts its starts (a
   // client's own follower restarts with it)
   function scDelta(G, race, rc, Lo, H, dt, c, cs) { if (cs.vN !== rc.vsN) cs.dE = (cs.dE | 0) + 1; deltaCar(G, race, rc, Lo, H, dt, c, cs, false, 'scd'); }
@@ -65321,7 +65320,7 @@ const RaceControl = (() => {
     for (const c of G.cars) byId[c.id] = c;
     // 1. the SC left its spot when it was called (scDeploy; user 2026-10-20: at once, never held at the exit); on the track
     // the delta's share is back to 1
-    const lp = leaderOf(race);
+    const lp = leaderOf(race, G);
     if (rc.sp === 1 && V.st === 0 && !rc.inL) { vehOut(T, Lo, V); rc.rev++; rc.log.push([+t.toFixed(2), 'scOut', -1, lp ? lp.id : -1]); }   // (a fallback: a state restored)
     if (V.st === 2 && rc.sdk !== 1) { rc.sdk = 1; rc.vf = VC_K * rc.vq; rc.rev++; }
     if (race.leaderLap > rc.scLp) { if (rc.sp <= 2) rc.scL += race.leaderLap - rc.scLp; rc.scLp = race.leaderLap; }
@@ -65343,38 +65342,43 @@ const RaceControl = (() => {
     _ch.sort((a, b) => a._scB - b._scB);
     let prevB = 0, prevId = -1, first = true;
     rc.lg = 0;
+    _cn.length = 0;   // (the cars counted as ahead so far, in road order)
     for (const c of _ch) {
-      const cs = rc.cs[c.id], b = c._scB, R = c._race;
+      const cs = rc.cs[c.id], b = c._scB, R = c._race, px = exitRoad(G, c);
+      // (user 2026-12-31) the car it follows: the nearest ahead on the track - not one still on the pit exit road (that one joins
+      // the queue at the pit exit line), nor one that owes it the place (it goes by it and closes up on the next)
+      prevB = 0; prevId = -1; first = true;
+      for (let k = _cn.length - 1; k >= 0 && first; k--) if (!owes(rc, _cn[k], c)) { prevB = _cn[k]._scB; prevId = _cn[k].id; first = false; }
       // passing (waved past the SC / a lapped car): until PASSED m ahead of the SC, then catching up
       if (cs.sx === N) {
         if (on && cs.pb < 200 && b > L - 200) cs.sxA = 1;
         cs.pb = b;
         if (cs.sxA && L - b >= PASSED) { cs.sx = 0; cs.sm = 5; cs.pdT = t; rc.log.push([+t.toFixed(2), 'passed', -1, c.id]); }
-        else { cs.sm = 3; scZone(G, race, rc, Lo, H, dt, c, cs, 3); if (!first) { prevB = b; prevId = c.id; } continue; }   // (the cars behind follow it: they don't pass it)
+        else { cs.sm = 3; scZone(G, race, rc, Lo, H, dt, c, cs, 3); if (_cn.length) _cn.push(c); continue; }   // (the cars behind follow it: they don't pass it)
       }
       cs.pb = b;
       // (the SC on its way out, user 2026-10-20: everyone runs to the SC delta - shown on the HUD as the VSC's, judged - until
       // it is on the track; this gives it the time to come out ahead of the leader. Before: no delta (2026-10-20 a.m.), and
       // before that a hidden one)
       if (!on && rc.sp === 1) { cs.sm = 1; cs.sa = -2; if (cs.iz) izSet(G, rc, H, c, cs, 0); scDelta(G, race, rc, Lo, H, dt, c, cs); continue; }
-      if (rc.sp === 1 && !rc.pick && first && lp && c !== lp && b < WAVE_R && R.dist < lp._race.dist - 30) {   // (before the pick-up: not the leader right behind the SC, waved past)
+      if (rc.sp === 1 && !px && !rc.pick && first && lp && c !== lp && b < WAVE_R && R.dist < lp._race.dist - 30) {   // (before the pick-up: not the leader right behind the SC, waved past)
         cs.sx = N; cs.sxA = 0; cs.sm = 3;
         rc.log.push([+t.toFixed(2), 'wave', -1, c.id]);
         H.emit(G, { type: 'rcWave', car: c });
         continue;
       }
-      const gap = b - prevB;
+      const gap = b - prevB, gapQ = _cn.length ? b - _cn[_cn.length - 1]._scB : b;   // (gapQ: to the queue's last car, one that owes it the place too: in the queue)
       let m;
       if (rc.sp === 3) m = c.lap > cs.rL || (lp && c === lp && cs.rx) ? 0 : 6;
-      else if (rc.sp === 2 && first) m = 4;
-      else if (gap <= Q_JOIN || (cs.sm === 2 && gap <= Q_LEAVE) || cs.sq === N) m = 2;   // (in the queue: it follows, however far back)
+      else if (rc.sp === 2 && first && !px) m = 4;
+      else if (gapQ <= Q_JOIN || (cs.sm === 2 && gapQ <= Q_LEAVE) || cs.sq === N) m = 2;   // (in the queue: it follows, however far back)
       else if (cs.sm === 5 || rc.sp === 2) m = 5;   // (the restart: no delta for anyone)
       else m = 1;
       if (rc.sp === 1 && first && c === lp && m === 2 && !rc.pick) { rc.pick = 1; rc.pkT = t; rc.log.push([+t.toFixed(2), 'pick', -1, c.id]); }
       cs.gT = (prevId === -1 ? 3 + 2 * rnd(race, c.id, 90 + N) : 2 + 1.5 * rnd(race, c.id, 80 + N)) * CL;   // (behind the SC: a longer gap; + 0.3 s of travel: aiSc)
       scZone(G, race, rc, Lo, H, dt, c, cs, m);
       if (m === 2) {
-        cs.sq = N; cs.wq += dt;
+        if (!px) cs.sq = N; cs.wq += dt;
         if (Math.abs((c.d || 0) - T.raceLine[c.idx >= 0 ? c.idx : T.idxAt(c.s)] - cs.pd) / dt > 0.7) cs.ww += dt;   // (weaving: off the racing line, side to side)
         // (a human more than 10 car lengths behind the car / SC ahead, not closing: a warning, then 5 s)
         const av = prevId === -1 ? V.v : byId[prevId] ? byId[prevId].speed || 0 : 0;
@@ -65384,18 +65388,18 @@ const RaceControl = (() => {
         // player got repeated 5 s: the window ran on whatever held the car back)
         const zq = zoneAt(Lo, c.s), Zi = rc.zi, izq = Zi && ((Zi[zq] | Zi[(zq + 1) % rc.n]) & YY);
         // (2026-10-30: not while lapped cars go through - lapW 1, the queue told not to surge: aiSc's cap)
-        const free = isHuman(c) && rc.sp === 1 && rc.pick && rc.lapW !== 1 && t - (rc.pkT || 0) > Q_F && !izq && !cs.iz && gap > Q_MAX && (c.speed || 0) < av + 1
+        const free = isHuman(c) && !px && !owesNow(c, t) && rc.sp === 1 && rc.pick && rc.lapW !== 1 && t - (rc.pkT || 0) > Q_F && !izq && !cs.iz && gap > Q_MAX && (c.speed || 0) < av + 1
           && (prevId === -1 || (rc.cs[prevId] && rc.cs[prevId].sm === 2 && rc.cs[prevId].sg <= Q_MAX)) && !passerNear(G, c);
         if (!free) { if (cs.qT > 0) cs.qT = 0; cs.qG = gap; }
         else if (gap < (cs.qG == null ? gap : cs.qG) - 3) { cs.qT = Math.min(cs.qT, 0); cs.qG = gap; }   // (closing: a new window)
         else if ((cs.qT += dt) > Q_T) { cs.qT = -Q_RE; cs.qG = gap; offence(G, race, rc, Lo, H, c, zq, 'scq', gap / CL); }
       }
       cs.pd = (c.d || 0) - T.raceLine[c.idx >= 0 ? c.idx : T.idxAt(c.s)];
-      if (prevId === -1) rc.lg = gap;   // (the SC waits for a car falling back behind it)
+      if (prevId === -1 && !px) rc.lg = gap;   // (the SC waits for a car falling back behind it)
       cs.sm = m; cs.sa = prevId; cs.sg = gap;
       // (m 1, catching the SC: no delta, full speed up to the queue - user 2026-10-19; no overtaking still)
       if (rc.sp === 1 && H.vscPit && cs.vp !== rc.vsN && !isHuman(c)) cheapTry(G, race, rc, H, c, cs, R, 'sc');   // (the AI: a cheaper stop? decided once, before its pit entry)
-      prevB = b; prevId = c.id; first = false;
+      if (!px) _cn.push(c);
     }
     // (the SC's lights green while a car is being waved past it)
     if (on && V.li) { let w = 0; for (const c of _ch) { const q = rc.cs[c.id]; if (q.sx === N && !q.sxA) { w = 1; break; } } V.li = w ? 2 : 1; }
@@ -65537,11 +65541,11 @@ const RaceControl = (() => {
   }
   // the SC in the pit lane: the restart (rc.sp 2); the leader goes between the pit entry and 150 m before the line
   function restart(G, race, rc, H) {
-    const T = G.track, L = T.length, P = T.pit, span = T.wrapS(-P.entryS);
+    const T = G.track, L = T.length;
     rc.sp = 2; rc.go = 0; rc.rsLap = race.leaderLap | 0; rc.rev++;
     // (user 2026-10-19: the leader picks its moment - usually in the last sector, by its own personality (p); now and then
     // soon after the lights go out)
-    const lp = leaderOf(race), s3 = T.sectorS && T.sectorS[1] != null ? T.sectorS[1] : 2 * L / 3, u = rnd(race, rc.scN, 73), p = rnd(race, (lp ? lp.id : 0) * 31 + rc.scN, 74);
+    const lp = leaderOf(race, G), s3 = T.sectorS && T.sectorS[1] != null ? T.sectorS[1] : 2 * L / 3, u = rnd(race, rc.scN, 73), p = rnd(race, (lp ? lp.id : 0) * 31 + rc.scN, 74);
     const ls = lp ? lp.s : s3, a0 = Math.min(L - 200, Math.max(s3, ls + 80)), b0 = L - 150;
     rc.goS = rc.fin ? -1 : u < 0.15 ? T.wrapS(ls + 80 + 150 * p) : a0 + (b0 - a0) * Math.pow(p, 0.8) * (0.4 + 0.6 * u);
     for (const c of G.cars) { const cs = rc.cs[c.id]; if (cs) { cs.rL = c.lap | 0; cs.rx = 0; cs.kb = 0; cs.kbM = 0; cs.kbE = 0; if (cs.lpd === rc.scN) { cs.lw = 0; if (cs.sx === rc.scN && !cs.sxA) cs.sx = 0; } } }   // (a lapped car still waiting / not past the SC yet: back in the order, user 2026-10-30)
@@ -65553,7 +65557,7 @@ const RaceControl = (() => {
     const t = race.t, L = G.track.length;
     rc.sp = 3; rc.rsT = t; rc.rev++;
     for (let z = 0; z < rc.n; z++) rc.gT[z] = t + 8;
-    const lp = leaderOf(race);
+    const lp = leaderOf(race, G);
     if (lp) rc.cs[lp.id].rx = 1;
     if (rc.scL >= 2) for (const c of G.cars) {
       const cs = rc.cs[c.id], R = c._race;
@@ -65634,7 +65638,7 @@ const RaceControl = (() => {
     rc.log.push([+race.t.toFixed(2), 'scTgt', k, Math.round(best)]);
   }
   function scWait(G, race, rc, Lo, V, r, dt) {
-    const T = G.track, L = T.length, lp = leaderOf(race);
+    const T = G.track, L = T.length, lp = leaderOf(race, G);
     if (!lp) { V.wS = 0; return; }
     const vq = Math.max(0.5, rc.vq || 1), vr = Math.max(8, T.raceSpeed[lp.idx >= 0 ? lp.idx : T.idxAt(lp.s)] * vq), e = Math.min(1, dt / SW_E);
     if (rc.scPN !== rc.scN) { scTarget(G, race, rc, Lo, V, false); rc.lpK = 1; rc.lpV = lp.speed || 0; }
@@ -66057,11 +66061,36 @@ const RaceControl = (() => {
   // every pass in a yellow zone is logged ('rcPass'); a human driver gets a give-the-place-back order (then 5 s). The AI does
   // not attack there (ai.js); an AI pass that still happens (the start, a mistake ahead) is not penalised.
   // a car may pass one that has a problem: stopped / slow / off / spinning / in the pit lane / retired / in an incident
+  // (user 2026-12-31) a car let go at the limiter's end but not yet across the pit exit line (track.pit.exitS; R.pxEnd: Race.release)
+  function exitRoad(G, c) {
+    const R = c._race, P = G.track.pit;
+    if (!R || !P || R.pit || R.pxEnd == null || R.lastPitExitDist == null) return false;
+    return R.dist < R.pxEnd && R.dist > R.lastPitExitDist - 5 && R.pxEnd - R.lastPitExitDist < G.track.wrapS(P.exitS - P.entryS) + 5;
+  }
+  const pitSide = (G, c) => { const R = c._race; return !!(c.inPitLane || (R && (R.pit || R.preLane)) || exitRoad(G, c)); };   // (anywhere from the entry road to the pit exit line)
+  // places a human took under the VSC / SC and still holds: rc.np = { his id: [ids of the cars he passed] } (judgePasses; also with
+  // the penalties off, and after the give-back's time ran out): those cars may go by again whenever he is slower than they may be
+  const YIELD_T = 10;   // (s after a give-back order: slow on purpose, not judged for falling back in the queue)
+  const owesNow = (Y, t) => !!(Y._race && Y._race.gb && Y._race.gb.some(o => o.kind === 'place' && t - o.t0 < YIELD_T));
+  function owes(rc, Y, by) {
+    const L = rc && rc.np && rc.np[Y.id], g = Y._race && Y._race.gb;
+    return !!((L && L.indexOf(by.id) >= 0) || (g && g.length && g.some(o => o.kind === 'place' && o.to === by)));
+  }
+  function owedStep(G, race, rc) {   // (given back, one of the two in the pits / out, or green: forgotten)
+    if (!rc.np) return;
+    if (!(rc.vs || rc.sp)) { rc.np = null; return; }
+    for (const id in rc.np) {
+      const Y = G.cars.find(c => c.id === +id);
+      const L = !Y || Y.dnf || Y.finished || pitSide(G, Y) ? [] : rc.np[id].filter(k => { const c = G.cars.find(x => x.id === k); return c && !c.dnf && !c.finished && !pitSide(G, c) && c._race.dist < Y._race.dist + 0.3; });
+      if (L.length) rc.np[id] = L; else delete rc.np[id];
+    }
+  }
   function passOK(G, Y, rc, by) {
     const T = G.track, R = Y._race;
     rc = rc || (G.race && G.race.rc);
     const sc = !!(rc && rc.sp && rc.sp < 3);   // (user 2026-10-20, the SC: no passing a car just out of the pits once it is back on the track, nor one slowing for the pit entry before it is in it (SC line 1))
-    if (!R || Y.dnf || Y.retired || Y.kinematic || Y.finished || Y.inPitLane || R.pit || R.preLane || Y.aiPitOut || (!sc && R.lastPitExitDist != null && R.dist - R.lastPitExitDist < 300)) return true;   // (just out of the pits: may be passed)
+    if (!R || Y.dnf || Y.retired || Y.kinematic || Y.finished || pitSide(G, Y)) return true;   // (user 2026-12-31, VSC and SC, every car: ahead of the cars on the track only from the pit exit line on, not from the limiter's end; before: the VSC 300 m from the limiter, the SC at once from it)
+    if (by && owes(rc, Y, by)) return true;   // (it passed this car under the VSC / SC: the place is there to be taken back)
     if (Y.wantPit && R.nextEntry - R.dist < (sc ? 25 : 500)) return true;   // (slowing for the pit entry)
     const i = Y.idx >= 0 ? Y.idx : T.idxAt(Y.s);
     if (by && rc && rc.sp && scFree(G, rc, by)) return true;   // (the SC: waved / lapped through, pitting before SC line 1, across the restart line)
@@ -66080,26 +66109,29 @@ const RaceControl = (() => {
     if (R && (R.preLane || by.wantPit) && Lo.sc1 != null) { const to = G.track.deltaS(by.s, Lo.sc1); if (to > 0 && to < 600) return true; }
     return false;
   }
+  const MERGE_M = 60;
   function yellowAt(rc, Lo, s) { return rc.zf[zoneAt(Lo, s)] & 3; }
   function prevPos(race, pp) { const o = race.order; for (let k = 0; k < o.length; k++) pp[o[k].id] = k; }
   function judgePasses(G, race, rc, Lo, H) {
     const ev = G.events, pp = rc.pp || (rc.pp = {});
+    owedStep(G, race, rc);
     if (!ev || !(rc.vs || rc.sp)) { prevPos(race, pp); return; }   // (the VSC / SC: no overtaking anywhere; under yellow overtaking is allowed, user 2026-10-18)
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
       if (e.type !== 'posChange' || e._rc || !(e.to < e.from)) continue;
       e._rc = true;
       const c = e.car;
-      if (!c || !c._race || c.inPitLane || c._race.pit || c.finished || c.aiPitOut || (rc.cs[c.id] && rc.cs[c.id].ic) || (c._race.lastPitExitDist != null && c._race.dist - c._race.lastPitExitDist < 150)) continue;   // (out of the pits: the merge)
+      if (!c || !c._race || c.inPitLane || c._race.pit || c.finished || c.aiPitOut || (rc.cs[c.id] && rc.cs[c.id].ic) || exitRoad(G, c) || (c._race.pxEnd != null && c._race.dist >= c._race.pxEnd && c._race.dist - c._race.pxEnd < MERGE_M)) continue;   // (on the exit road, and MERGE_M m past its line: two cars level there sort themselves out)
       for (let q = e.to; q < e.from && q < race.order.length; q++) {
         const Yc = race.order[q];
         if (!Yc || Yc === c || (Yc.dnf && !Yc.finished) || !(pp[Yc.id] < pp[c.id]) || passOK(G, Yc, rc, c)) continue;   // (a retired car keeps its place until passed, Race aheadOf: no pass)   // (it was ahead of c a step ago: a car ahead retiring / pitting moves c up, no pass)
         const sc = rc.sp && (rc.sp < 3 || (rc.cs[c.id] && rc.cs[c.id].sm === 6));   // (the SC; after the green: not across the line yet)
         if (!rc.vs && !sc) continue;
-        if ((Yc.giveBack && Yc.giveBack.to === c) || (c._race.gb || []).some(o => o.to === Yc)) continue;   // (a place handed back / owed already)
+        if (owes(rc, Yc, c) || (c._race.gb || []).some(o => o.to === Yc)) continue;   // (a place handed back / owed already)
         const z = zoneAt(Lo, c.s);
         rc.log.push([+race.t.toFixed(2), 'pass', z, c.id * 100 + Yc.id]);
         H.emit(G, { type: 'rcPass', car: c, other: Yc, zone: z, turn: Lo.zones[z].turn });
+        if (isHuman(c)) { const N = rc.np || (rc.np = {}), q = N[c.id] || (N[c.id] = []); if (q.indexOf(Yc.id) < 0) q.push(Yc.id); }
         if (race.pen && race.pen.adv && isHuman(c)) H.giveBack(G, race, c, { kind: 'place', to: Yc, turn: Lo.zones[z].turn, win: race.pen.adv.passWin, sec: 5, reason: rc.vs && !rc.scH ? 'Overtaking under the VSC' : rc.vs ? 'Overtaking under the safety car' : rc.sp >= 2 ? 'Overtaking before the restart line' : 'Overtaking under the safety car' });
       }
     }
@@ -66751,7 +66783,7 @@ const RaceControl = (() => {
   // wrecked) s a segment, by the barrier crew + a truck (KJ.fix) -> the incident's VSC / SC / red flag (BAR_RED s). (user 2026-10-30:
   // no repair in the race any more - barScan only drops tiny dents; a red flag for another reason repairs them all: suspend / qGreen)
   const BK = { none: 0, concrete: 1, armco: 2, tyres: 3, tecpro: 4 };
-  const BAR_SEG = 4, BAR_TAU = 0.35, BAR_SETTLE = 1, BAR_RED = 300, BAR_NEAR = 40, BAR_MIN = 0.03;
+  const BAR_SEG = 4, BAR_TAU = 0.35, BAR_RED = 300, BAR_NEAR = 40, BAR_MIN = 0.03;
   const BP = [null, null,
     { A: 1200, dmax: 0.35, keep: 0.85, ab: 0.8, v0: 6, rep: 0.1, w0: 40, wk: 350, wb: 90 },   // armco: bends a little, stays bent
     { A: 420, dmax: 0.7, keep: 0.5, ab: 0.55, v0: 5, rep: 0.2, w0: 15, wk: 110, wb: 60 },     // tyre wall
@@ -66871,58 +66903,10 @@ const RaceControl = (() => {
   }
   // scan: a dent too small to see goes. (user 2026-10-30: a damaged / wrecked barrier is no race-control event - no incident,
   // no flag, no VSC / SC / red flag, no repair job: it stays pushed back until a red flag for another reason (suspend / qGreen
-  // repair every barrier). Before: a settled stretch keeping >= BP.rep m -> incident 'barrier' + the barrier crew's job (barFix))
+  // repair every barrier))
   function barScan(G, race, rc, Lo, H, fk) {
     const t = race.t;
     for (let j = rc.bar.length - 1; j >= 0; j--) { const e = rc.bar[j]; if ((e.r1 && t >= e.r1) || (!e.o && e.k < BAR_MIN && t - e.t >= 3)) { rc.bar.splice(j, 1); rc.brv++; rc.rev++; } }   // (repaired / a dent too small to see)
-  }
-  function barFix(G, race, rc, Lo, H, fk) {   // (unused since 2026-10-30: the old repair incident + job)
-    const T = G.track, t = race.t, B = bars(T);
-    const need = x => !x.o && t - x.t >= BAR_SETTLE && (x.k >= BP[B.seg[x.g].k].rep || x.b);
-    for (const e of rc.bar) {
-      if (!need(e)) continue;
-      const S = B.seg[e.g], E = rc.bar.filter(x => need(x) && B.seg[x.g].side === S.side && Math.abs(T.deltaS(S.c, B.seg[x.g].c)) <= BAR_NEAR);
-      let sm = 0; for (const x of E) sm += T.deltaS(S.c, B.seg[x.g].c);
-      const s = T.wrapS(S.c + sm / E.length);
-      let lo = 0, hi = 0; for (const x of E) { const u = T.deltaS(s, B.seg[x.g].c), h = B.seg[x.g].len / 2; lo = Math.min(lo, u - h); hi = Math.max(hi, u + h); }
-      const o = { id: ++rc.seq, car: null, kind: 'barrier', zone: zoneAt(Lo, s), s, d: S.side * wallD(T, s, S.side), side: S.side, lvl: LV.yy, want: LV.vsc,
-        why: W.barrier, white: false, slip: false, t0: t, until: null, est: 0, by: e.c != null ? e.c : -1 };   // (by: the car that hit it)
-      rc.inc.push(o);
-      for (const x of E) x.o = o.id;
-      let work = 0; for (const x of E) { const P = BP[B.seg[x.g].k]; work += P.w0 + P.wk * x.k + (x.b ? P.wb : 0); }
-      work *= 0.85 + 0.3 * rnd(race, o.id, 42);
-      const J = fixJob(G, race, rc, Lo, o, work, hi - lo);
-      if (J) { o.est = J.clr - t; o.clr = J.clr; o.job = J.id; }
-      else { o.est = 60 + work; o.clr = t + o.est; }
-      for (const x of E) { x.r0 = o.clr - work; x.r1 = o.clr; }
-      // (2026-10-19, AI crashes: a stretch well clear of the track - ESC[3], the old VSC distance - is repaired under a double yellow)
-      o.want = barFar(T, Lo, s, S.side, fk) ? LV.yy : o.est > BAR_RED + 60 / fk - 60 ? LV.red : o.est >= 100 + 20 / fk ? LV.sc : LV.vsc;
-      rc.brv++; rc.rev++;
-      rc.log.push([+t.toFixed(2), 'barrier', o.zone, o.want]);
-    }
-  }
-  // the barrier crew's truck from its depot: the service road behind the wall to the stretch, the repair (the crew at the
-  // barrier: n 4), back; it starts after a car's job at the same place (the car out of the barrier first)
-  function planFix(T, Lo, race, rc, o, di, work, span) {
-    const D = Lo.dep[di], sd = o.side, s = o.s, r = rnd(race, o.id, 43 + di);
-    const J = newJob(race, rc, o, KJ.fix, null, sd, -1, di, 0);
-    J.n = 4; J.cs = s; J.cd = o.d; J.fs = span;
-    ph(J, M.WAIT, 8 + 6 * r, D.s, D.d);
-    if (D.side !== sd) go(T, J, M.GO, MV.off, 3, D.s, D.d, D.s, sd * (gwAt(T, D.s, sd) + ROAD));   // (the depot across the track: over it)
-    ph(J, M.ROAD, Math.abs(T.deltaS(D.s, s)) / MV.road + 2, D.s, ROAD, s, ROAD);
-    ph(J, M.WORK, work, s, sd * (gwAt(T, s, sd) + ROAD));
-    J.ci = J.P.length - 1;
-    ph(J, M.ROAD, Math.abs(T.deltaS(s, D.s)) / MV.road + 2, s, ROAD, D.s, ROAD);
-    return J;
-  }
-  function fixJob(G, race, rc, Lo, o, work, span) {
-    const T = G.track, seq = rc.jseq, C = [];
-    Lo.dep.forEach((D, k) => { if (D.kind === 'truck') C.push(planFix(T, Lo, race, rc, o, k, work, span)); });
-    for (const J of C) J.id = seq + 1;
-    rc.jseq = seq;
-    let after = race.t;
-    for (const J of rc.jobs) if (J.car >= 0 && J.side === o.side && Math.abs(T.deltaS(J.cs, o.s)) < BAR_NEAR + 10) after = Math.max(after, J.clr);
-    return assign(rc, C, after);
   }
   // multiplayer: [brv, [g, p, k, t, b, o, r0, r1, ...]] | 0; a client keeps its own pushes of the last 1.5 s until the server has them
   function barPack(rc) {
@@ -67020,7 +67004,7 @@ const RaceControl = (() => {
       h0: a[9], hf: a[10], vh: a[11], cs: a[12], cd: a[13], fs: a[14], fd: a[15], end: a[16], clr: a[17], P: a[18] || [], hw: a[19] != null ? a[19] : -1, pk: 1e9, parked: 2, inc: 0 }));   // (drawn only: the server moves the cars)
   }
 
-  return { create, step, preRain, preRed, PRE_T, force, endNow, devYellow, layout, zoneAt, turnAt, clean, effLevel, aiFlag, passOK, ahead, panelState, pack, unpack,
+  return { create, step, preRain, preRed, force, endNow, devYellow, layout, zoneAt, turnAt, clean, effLevel, aiFlag, passOK, pitSide, exitRoad, owes, ahead, panelState, pack, unpack,
     actors, stopInput, jobInfo, obstacles, bluePanels, aiVsc, vscV, delta, deltaView, ownStep, F: { Y, YY, SLIP, WHITE, GREEN }, LV, BUILT, DEF, WHY, AI_SLOW, KJ, GAP_W, carWhy, hitWatch, isMech: mechWhy,
     VSC_K, VSC_PIT, OB_V, OB_LAT, OB_T0, DY_V,
     aiSc, scOb, inQueue, passerNear, scInfo, vehicles, doctor, mcGrid, mcOut, MC_VMAX, solidLocal, gripLocal, setPark, parkSpot: T => (T && T.pit ? layout(T).spot : null), postClear, contactK, restartPh, vprof, scLine, CL, Q_MAX, PASS_K, PASS_K3, SC_K, SC_PIT, GRIP_DROP, RS_K,
@@ -67678,7 +67662,7 @@ const AI = (() => {
       return false;
     }
     wetSet(car); wxSet(G, car);
-    const V = pfSpeeds(Q, car, G), u = clamp(pf.x / Math.max(0.5, j + 1 < Q.n ? Q.D[j + 1] - Q.D[j] : 2), 0, 1), jn = Math.min(Q.n - 1, j + 1), jv = Math.min(Q.n - 1, j + Math.round(v * 0.05 / PF.step));
+    const V = pfSpeeds(Q, car, G), jv = Math.min(Q.n - 1, j + Math.round(v * 0.05 / PF.step));
     let vT = V[jv], aFF = jv + 1 < Q.n && V[jv + 1] < V[jv] ? (V[jv] * V[jv] - V[jv + 1] * V[jv + 1]) / (2 * Math.max(0.5, Q.D[jv + 1] - Q.D[jv])) : 0;
     if (!pf.out && car._race && car._race.pitSpd && Q.U[j] > Q.uE - 60) vT = Math.max(vT, CFG.race.pitSpeedLimit + PF.spd);   // (the rare speeding at the line, Race's draw)
     if (b.rcV > 0 && !pf.out && Q.U[j] < 0) vT = Math.min(vT, b.rcV * RaceControl.vscV(G, car.idx >= 0 ? car.idx : 0));
@@ -69169,6 +69153,7 @@ const AI = (() => {
     const onStr = toBrk > 0 && Math.abs(A.lk[idx]) < 1 / 450;
     b.strOpen = onStr && toBrk > 40; b.vLimAdd = 0;
     let ah = null, ahDs = 1e9, bh = null, bhDs = -1e9, lapper = null, lapDs = -1e9, near = false, lapAh = null, lapAhDs = 1e9;
+    const neuOn = !!(b.rcF & 1) && !!(G.race.rc.vs || G.race.rc.sp) && !b.pitIn && !b.pitOut && !car.inPitLane;   // (no overtaking, the VSC / SC - not the red flag, everyone into the lane)
     let tgDs = null, bkDs = null;   // (blue flags: m to the car I am unlapping / backing off from, null = out of sight)
     // (cut: m before the braking point an unlap is clear by; ub: m to that braking point - the corner list's or the plan's
     // first real slowdown, not its straight-line cap: an unlapping car is above that on the tow / boost)
@@ -69220,7 +69205,9 @@ const AI = (() => {
         }
       }
       // (an AI car still on the pit exit road behind its white line is nobody to attack, defend against or yield to)
-      const inLane = o.aiPitRoad && behindLine(A, o.s, o.d);
+      // (user 2026-12-31: under the VSC / SC the same for any car, the player's too, from the entry road to the pit exit line: only
+      // there is it ahead of me on the track - before, the field queued behind the player as soon as the limiter let him go)
+      const inLane = (o.aiPitRoad && behindLine(A, o.s, o.d)) || (neuOn && RaceControl.pitSide(G, o));
       if (ds > 0 && ds < ahDs && !inLane) { ah = o; ahDs = ds; }
       if (ds < 0 && ds > bhDs && !inLane) { bh = o; bhDs = ds; }
       // (not the car I am unlapping, nor the one I just unlapped: half a lap without blue flags for it)
@@ -69285,6 +69272,9 @@ const AI = (() => {
           if (stl && v > lim + 0.3) b.stBr = 1;   // (a real stop behind it: the coasting below rolled on into its tail at walking pace)
           // only a car that is really braking hands its deceleration on (one merely lifting = follow by coasting)
           if (lim < b.vLim) { b.vLim = lim; b.vLimA = o.aLong < (b.rsPh ? -2.5 : -6) || (o.brake || 0) >= 0.15 ? -o.aLong : 0; b.vLimCar = o; b.vLimAdd = add; b.vLimDs = ds; }
+          // (user 2026-12-31: a car coming out of the pits under the VSC / SC, slow, across my line - I don't queue behind it before the
+          // pit exit line, so a real brake down to the limit, no coasting: ran into the player at 14 km/h more, Singapore)
+          if (neuOn && inLane && b.vLimCar === o && v > b.vLim) b.vLimA = Math.max(b.vLimA, 1);
           // (P.emBrk: about to run into it - in my path, closing, under emBrk s to its tail: full braking (the friction circle's),
           // no coasting. Following close, a car lifting into a hairpin / braking zone was followed by a coast and a soft brake
           // and run into at 40-90 km/h more: Montreal's hairpin, Silverstone)
@@ -69452,14 +69442,15 @@ const AI = (() => {
       if (b.atk && b.atk !== ah) { b.atk = null; b.atkEnd = 5; }
       // race control (racecontrol.js): no overtaking under yellow flags (a car with a problem may be passed); an attack not
       // yet alongside is called off
-      const rcNo = (b.rcF & 1) && (!RaceControl.passOK(G, ah, null, car) || (P.rcAtkEnd && !(ah.offTrack || ah.speed < 8)));   // (P.rcAtkEnd: under the VSC / SC / red flag only a car really in trouble - stopped / spinning / off / crawling - is attacked: race control's 'slow' (a car braking hard for the SC queue) let one be attacked from 60 m at +90 km/h, rc_test)   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
+      // (it owes me the place, Race: car.giveBack - it is letting me by: go for it wherever, no backing out; under the VSC / SC every
+      // car it passed there, RaceControl.owes: before 2026-12-31 the 'no overtaking' rule won and the place was never taken back)
+      const owed = !!(ah.giveBack && ah.giveBack.kind === 'place' && ah.giveBack.to === car) || !!((b.rcF & 1) && RaceControl.owes(G.race.rc, ah, car));
+      const rcNo = (b.rcF & 1) && !owed && (!RaceControl.passOK(G, ah, null, car) || (P.rcAtkEnd && !(ah.offTrack || ah.speed < 8)));   // (P.rcAtkEnd: under the VSC / SC / red flag only a car really in trouble - stopped / spinning / off / crawling - is attacked: race control's 'slow' (a car braking hard for the SC queue) let one be attacked from 60 m at +90 km/h, rc_test)   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
       // (P.rcAtkEnd: any attack, level or not - back in behind (no passing under the VSC / SC / red flag); before (to 2026-12-12)
       // only one still a half-length behind ended: an attack level with its car ran on and passed under the SC - more of them
       // with the closer following / the attack rules of 2026-12-12, rc_test)
       if (rcNo && b.atk === ah && (ahDs > LEN * 0.5 || P.rcAtkEnd)) { if (ahDs <= LEN * 0.5) b.vLim = Math.min(b.vLim, Math.max(6, ah.speed - 2)); b.atk = null; b.atkCool = 1; b.atkEnd = 18; }
       const lappedAhead = !qm && ah.raceDist != null && myRD > ah.raceDist + L * 0.5;
-      // (it owes me the place, Race: car.giveBack - it is letting me by: go for it wherever, no backing out)
-      const owed = !!(ah.giveBack && ah.giveBack.kind === 'place' && ah.giveBack.to === car);
       // blue flags: a car lapping me (stopped / spinning: lapStop, just a car to get round) is never attacked: no late braking,
       // no inside line. Unlapping it (b.ulOK: it has been crawling for 3 s; b.ulFast: genuinely slower, blueWatch): a clean
       // pass on a straight only - both cars on the track and on their lines, from the tow with Straight mode / boost, out a
@@ -69565,7 +69556,13 @@ const AI = (() => {
           const lb = atkCraft(b), defInside = Math.sign(ah.d - car.d) === cn.dir && ahDs > 0 && Math.abs(ah.d - car.d) > 1.2;
           if (toBrk < 160 && !unlisted && !lapsMe && !qm && ahDs < LEN * lb.reach && (b.atkSide === cn.dir || ahDs < LEN * 0.5) && !defInside) { b.lateBrk = 1 + lb.late * clamp((cn.vMin - 18) / 22, 0.35, 1); b.lateCap = lb.cap * (b.adaptive ? 1 : Math.max(1, b.brkP / P.brk)); }   // (hairpins / chicanes: a third; the cap scales with the car's own braking envelope, brkP: before (to 2026-10-11) Extreme's 0.98 sat under the ~1.07 the defender brakes at in clean air)
           const odp = ah.d + ah.speed * Math.sin(wrapA(ah.h - A.th[ah.idx >= 0 ? ah.idx : 0])) * 0.6;
-          const room = b.atkSide > 0 ? (hw - EDGE) - (odp + SEP) : (odp - SEP) + (hw - EDGE);
+          let room = b.atkSide > 0 ? (hw - EDGE) - (odp + SEP) : (odp - SEP) + (hw - EDGE);
+          // (user 2026-12-31: a car letting me by moved over to the side I had picked: the open side instead - before, stuck behind
+          // it with nowhere to go, both slower and slower)
+          if (owed && b.atkPh === 2 && ahDs > LEN * 0.8 && room < 0.3) {
+            const r2 = b.atkSide > 0 ? (odp - SEP) + (hw - EDGE) : (hw - EDGE) - (odp + SEP);
+            if (r2 > room + 0.6) { b.atkSide = -b.atkSide; room = r2; offT = oRel + b.atkSide * (SEP + 0.5 + 0.4 * hg); }
+          }
           // its space: still behind its middle and it is coming across (defending / turning in) -> back out, tuck in behind
           const across = b.atkSide * ah.speed * Math.sin(wrapA(ah.h - A.th[ah.idx >= 0 ? ah.idx : 0]));
           // (also squeezed: no room left between it and the edge / wall while not yet ahead)
@@ -70076,7 +70073,7 @@ const AI = (() => {
       return false;
     }
     b.yieldOn = true; b.bfT += dt;
-    const str = toBrk > 0 && Math.abs(A.lk[idx]) < BF.k, ln = lineAt(A, car.s, b.kw), lane = b.bfSide * (A.hw[idx] - BF.m);
+    const str = toBrk > 0 && Math.abs(A.lk[idx]) < BF.k, ln = lineAt(A, car.s, b.kw);
     if (!b.bfMv) {
       const tLift = (-fDs + LEN + 6) / Math.max(0.5, F.speed - BF.lift * v), tB = toBrk / Math.max(v, 10);
       if (scQ || (str && tLift < tB - BF.mv) || fDs > -BF.near || (b.bfT > BF.wait && toBrk > BF.anyB)) {
@@ -71971,7 +71968,7 @@ const AI = (() => {
     b.atk = null; b.stuckT = 0; b.beachT = 0;
   }
   return {
-    create, _pitPath: pitPath, PF, drive, relaunch, anticipate, P, _prep: prep, _mk: { MK, plan: mkPlan, corners: mkCorners }, _sbs: SBS, _sbsOf: sbsOf, _vCorner: vCorner, _lineAt: lineAt, _ersMap: ersMap, _ers: ERS, _xPace: X_PACE, _xl: XL, _xlw: XLW, _xlWet: XL_WET, _xlPort: { segs: xlSegs, feats: xlFeats, net: xlNet, table: xlTable, line: xlLine, auto: xlAuto }, get _xlNet() { return XL_NET; }, set _xlNet(n) { XL_NET = n; XL_VER++; }, _xlTracks: XL_TRACKS,
+    create, _pitPath: pitPath, PF, drive, relaunch, anticipate, P, _prep: prep, _mk: { MK, plan: mkPlan, corners: mkCorners }, _sbs: SBS, _vCorner: vCorner, _lineAt: lineAt, _xPace: X_PACE, _xl: XL, _xlw: XLW, _xlPort: { segs: xlSegs, feats: xlFeats, net: xlNet, table: xlTable, line: xlLine, auto: xlAuto }, get _xlNet() { return XL_NET; }, set _xlNet(n) { XL_NET = n; XL_VER++; }, _xlTracks: XL_TRACKS,
     // adaptive difficulty / skill profile (CONTRACT §6b additions)
     observe,                              // main: once per physics step after Race.update (player timing for the skill profile)
     recordPlayerLap,                      // manual whole-lap feed (ignored while observe() is running)
@@ -72046,7 +72043,7 @@ const Race = (() => {
   // causing a collision (collisionFault), track limits / corner cuts (trackLimitsStep), pit speeding and jump starts.
   // Track limits: all four wheels off (kerbs = track) and time gained vs the car's own pace -> a strike; tl.warn warnings,
   // the next one is a tl.sec penalty; a clear cut (gain > tl.cut s) is an immediate one
-  const TL_WARN = CFG.penalties.standard.tl.warn, TYRE_HALF_W = 0.2, TL_WIDE = 2;
+  const TYRE_HALF_W = 0.2, TL_WIDE = 2;
   // the level from the session options: opts.penaltyLevel, else a level name in opts.penalties, else the legacy boolean
   // (false = 'off', default CFG.penalties.def); penalties false (the old switch) always means off
   function penaltyLevel(o) {
@@ -72918,7 +72915,7 @@ const Race = (() => {
       t: 0, phaseT: 0, holdT: U.lerp(R.holdMin, R.holdMax, rnd()),
       order: [], grid: [], leaderLap: 0, fastestLap: null, sessionBestSectors: [null, null, null],
       results: null, resultsFinal: false, resultsT: 0, messages: [],
-      debris: [], debrisN: 0, debrisRev: 0, incidents: [],   // contact damage (damage.js, flag off): pieces on the track; crashes / retirements (race-control hook)
+      debris: [], debrisN: 0, debrisRev: 0, incidents: [],   // contact damage (damage.js): pieces on the track; crashes / retirements (race-control hook)
       wearRefK: track.wearRefDist > 0 && track.raceLaps > 0 && track.length > 0 ? track.wearRefDist / (track.raceLaps * track.length) : 1,
       difficulty, tyreWear, wearScale: WEAR_SCALE[tyreWear], twoCompound: !!opts.twoCompound, twoCompoundActive: false,
       penalties: true, penaltyLevel: 'standard', pen: null, pitTolKmh: PIT_TOL_KMH, wet, gridMode, quali: null, driverNames: null,
@@ -73857,7 +73854,6 @@ const Race = (() => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   const invActive = race => !!(race && race.inv && race.inv.on) && race.mode !== 'timetrial' && !qLike(race) && race.phase !== 'quali' && race.phase !== 'finished' && !race.attract;
-  const secN = car => (car._race && car._race.secN) | 0;
   // sectors driven, with the part of the one it is in (user 2026-10-30: a case opens / is decided anywhere in a sector, not
   // on its lines): the lines crossed + the share of the current sector from its last line to the next
   function secF(G, car) {
@@ -76614,10 +76610,10 @@ const Race = (() => {
       try { return { lapTimeEst: track.length / Math.max(20, vAvg * diff.pace * 0.97), pitLossEst: estimatePitLoss(track, diff.pace * 0.97, pitGeometry(track)) }; }
       finally { CFG.race.pitLimTrack = was; }
     },
-    REL, _startPit: (G, car, u) => startPit(G, G.race, car, u, car.isPlayer), _releaseRisk: (G, car) => { const ps = car._race && car._race.pit; return ps ? Object.assign({}, releaseRisk(G, car, ps)) : null; },   // (tests; HUD: car.pitHold / pitHoldBy / pitHoldT)
+    REL, _startPit: (G, car, u) => startPit(G, G.race, car, u, car.isPlayer),   // (tests; HUD: car.pitHold / pitHoldBy / pitHoldT)
     invPack, invUnpack,   // investigations (penalise): the open cases for multiplayer clients (server -> info r.inv)
     INV: { OVER: INV_OVER, LAPS: INV_LAPS, SLOW: INV_SLOW, rnd: invRnd, active: invActive, secF, pen: (G, car, ev, sub, oth, o) => penalise(G, G.race, car, ev, sub, oth, o), BT_SEC },   // (tests: a penalty through penalise)
-    PIT_TOL_KMH, TL_WARN, collisionFault, turnLabel, wheelsOff,   // (HUD pit-speed colour; tests; wheelsOff(track, car): all four wheels beyond the white line)
+    PIT_TOL_KMH, collisionFault, turnLabel, wheelsOff,   // (HUD pit-speed colour; tests; wheelsOff(track, car): all four wheels beyond the white line)
     sectorFlag,   // sectorFlag(race, car, i, time, storedFlag) -> 'purple' | 'green' | 'yellow' against the current bests (HUD)
     // fastLaneD(G, s) -> the pit lane's fast lane d at s (the cars' own lateral path, beside the dashed line; pit roads
     // included), null off the lane (race control's safety car / medical car drive it, user 2026-10-20)
@@ -76888,7 +76884,7 @@ const DevTools = (() => {
     return no('?');
   }
 
-  return { OPS, KEY, WXS, apply, local, step, wxSet, wxState, armSpin, get busy() { return armed.length > 0; }, _armed: armed };
+  return { OPS, KEY, apply, local, step, wxSet, wxState, get busy() { return armed.length > 0; } };
 })();
 
 
@@ -76963,7 +76959,7 @@ const Quali = (() => {
   const COL = { off: null, lenient: { places: 0, again: 2, big: 2 }, standard: { places: 3, big: 3 }, strict: { places: 3, big: 5 } };
   const QP = { out: 0.78, cool: 0.7, in: 0.7 };           // AI pace caps on slow laps (car.qPace -> ai.js cool-down speeds)
   const TURN = 30;                                        // s in the garage between two runs (at least; shorter in short sessions)
-  const OUT_GAP = 2.5, SPACE = 6;                         // s to the car ahead at the end of an out lap; s between two cars leaving
+  const SPACE = 6;                         // s between two cars leaving
   // spacing (aiTrack, garage): an out / cool lap before a push lap slows (x gapK) from fr of the lap to the last corner while
   // the car ahead (out / cool / push) is within gap s at full pace (raceSpeed time over the distance: the gap the two will
   // have at the line); the garage release waits (until its deadline) for a gap on track at the pit exit: no car on an out /
@@ -78356,9 +78352,6 @@ const Quali = (() => {
     if (m.out) qs.out[m.i] = m.out.slice();
     return true;
   }
-  // client between 'qs' messages: the clock runs on locally (green / break / wait)
-  function clientTick(G, dt) { const qs = G.race && G.race.qs; if (qs && qs.mirror && qs.st !== 'done' && qs.st !== 'flag') { qs.t += dt; qs.clock += dt; } }
-
   // ---------- rewind ----------
   // snapshot: race.qs (no weather objects; the quali weather's scalars) + every car's quali state. canRewind: live, in a
   // session (not in garage mode, a break, done) and not across a flag / session (st or idx changed since s)
@@ -78386,9 +78379,9 @@ const Quali = (() => {
   }
 
   return {
-    PRESETS, IMP, COL, CAL, SPEEDS, collision, format, opts, start, update, frame, garageMode, setSpeed, speed,
+    PRESETS, IMP, COL, CAL, collision, format, opts, start, update, frame, garageMode, setSpeed, speed,
     goOut, returnToGarage, endInLap, skipBreak, ready, cont, simulateRest, finish, classify, status, remaining, humansIn,
-    stateMsg, applyState, mirror, resMsg, applyRes, clientTick, snapshot, restore, canRewind,
+    stateMsg, applyState, mirror, resMsg, applyRes, snapshot, restore, canRewind,
     _int: { expLap, runLap, projPos, inOf, sampleLap, wearF, plan, tlOf, lapSum, timeBack, toModel, handBack, impeding, advanceW, splits, paceOf, offPace, shareAt, held, coolJudge, compPace, setPick, exitClear, aiTrack, laps, lapCounts },   // (tests)
   };
 })();
@@ -78476,8 +78469,6 @@ const Ghost = (() => {
     rec.qt -= lapTime; rec.pt -= lapTime;   // the last poses now straddle t = 0 of the new lap
     return out;
   }
-  function startLap(rec) { rec.n = 0; rec.overflow = false; rec.has = false; }
-
   function createPlayer(lap) { return { lap, out: { x: 0, z: 0, h: 0 }, done: false }; }
   function sample(p, t) {
     const L = p.lap, o = p.out, n = L.n;
@@ -78668,7 +78659,7 @@ const Ghost = (() => {
     return new Set(keys.map(k => (k.endsWith(F1) ? k.slice(0, -F1.length) : k))).size;
   }
 
-  return { DT, KEY, createRecorder, record, finishLap, startLap, createPlayer, sample, serialize, deserialize,
+  return { DT, KEY, createRecorder, record, finishLap, createPlayer, sample, serialize, deserialize,
     profile, timeAt, splits, save, load, clear };
 })();
 
@@ -78685,7 +78676,7 @@ const Ghost = (() => {
 // at the line (the run-up / out-of-box part is dropped). Retention per track: the last KEEP_LAST laps + the best
 // KEEP_BEST clean laps (all at full resolution).
 const Telemetry = (() => {
-  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2026-12-30 17:53';
+  const FORMAT = 'apexgp-telemetry', VERSION = 1, BUILD = '2027-01-01 10:12';
   const STEP_M = 2, MAX_DT = 0.1, KEEP_LAST = 40, KEEP_BEST = 5, NEAR_BEHIND = 6;
   const W = G => (G && G.weather) || null;
   // [key, scale, unit, meaning, getter(car, G, ctx)] \u2014 stored value = round(v / scale), delta-encoded per lap
@@ -78946,7 +78937,7 @@ const Telemetry = (() => {
     } catch (e) { return { ok: false, note: 'EXPORT FAILED' }; }
   }
 
-  return { step, rewind, exportTrack: exportJSON, exportJSON, download, clear, laps, CHANNELS, get session() { return mem; }, get last() { return lastSaved; } };
+  return { step, rewind, exportJSON, download, clear, laps, CHANNELS, get session() { return mem; }, get last() { return lastSaved; } };
 })();
 
 
@@ -79552,7 +79543,6 @@ const Awards = (() => {
     o = o || {};
     if (!Array.isArray(res) || !res.length) return null;
     res = res.slice().sort((a, b) => (a.pos || 99) - (b.pos || 99));
-    const lead = res[0], leadLaps = lead && lead.laps != null ? lead.laps : histOf(lead && lead.car).length;
     // the fastest lap: the race's final one (o.fl = race.fastestLap at raceEnd), never a lap deleted for track limits
     const flOk = f => { const e = f.lap != null ? histOf(f.car).find(h => h.lap === f.lap && num(h.time) && Math.abs(h.time - f.time) < 1e-3) : null; return !(e && e.invalid); };
     const flCar = o.fl && o.fl.car ? (flOk(o.fl) ? o.fl.car : null) : (res.find(r => r.fastestLap) || {}).car || null;
@@ -79772,7 +79762,7 @@ const Awards = (() => {
     return { left: R, total, avail, maxRound: M, leader: L.ti, rows: out, clinched: clinchedRow ? clinchedRow.ti : null, clinchNext: cn, blurb, counts };
   }
 
-  return { dotd, driverOfDay, titleMaths, roundMax, _passCounts: passCounts, _passTally: passTally, _table: table, BONUS,
+  return { dotd, driverOfDay, titleMaths, _passCounts: passCounts, _passTally: passTally, _table: table, BONUS,
     WEIGHTS: { RESULT, FREE, FAR_WIN, FAR_POD, PACE_UP, PACE_DOWN, PACE_FLOOR, PACE_TIE, FL_FINAL, FL_FAST, FAN_SD } };   // (WEIGHTS: the dev overlay)
 })();
 
@@ -80110,9 +80100,9 @@ OTHER PLAYERS' HONKS: SETTINGS \u203a AUDIO.</div>`;
   const menuSub = () => { const pr = progress(st.pts); return 'LEVEL ' + pr.level + ' · ' + st.pts + ' POINTS · ' + soundsAt(pr.level).length + ' / ' + SOUNDS.length + ' HONKS'; };
 
   return {
-    attach, event, play, toast, remote, honk: honkNow, stats, pagePaint, pageKey, menuSub, _pg: PG,
+    attach, event, play, toast, remote, honk: honkNow, stats, pagePaint, pageKey, menuSub,
     KEY, RATE, SOUNDS, LEVELS, MAX, P,
-    pointsFor, levelOf, progress, soundsAt, unlockedAt, init, award, toastText, allowed, mark, select, setHearOthers,
+    pointsFor, levelOf, progress, init, award, toastText, allowed, mark, select,
     get state() { return st; },
     get decoded() { return A ? Object.keys(A.bufs) : []; },   // (clip ids decoded so far: tests)
     _reset() { st = fresh(); lastT = -1e9; },
@@ -80553,7 +80543,7 @@ const Engineer = (() => {
       case 'BARRIER DAMAGE': return [n ? [who, ' hit the barrier', at, ', it'] : ['The barrier', at], ' needs repairing.'];
       default: {
         if (!e.why) return '';
-        const f = {}, w = n === 1 && S ? incWhat(G, e.why, cs[0].id, null) : null, L = w && w.c ? incNamed(G, w.code, w.c) : null;
+        const w = n === 1 && S ? incWhat(G, e.why, cs[0].id, null) : null, L = w && w.c ? incNamed(G, w.code, w.c) : null;
         return L ? [vary('inc:' + w.code, L), at === '' ? '' : at, vary('rc:redrec', [[', the recovery will take a while.'], [". The recovery needs time."], [', the recovery needs some time.']])] : n ? [who, are, ' stuck', at, ', the recovery will take a while.'] : ['The recovery', at, ' will take a while.'];
       }
     }
@@ -81794,7 +81784,7 @@ const Engineer = (() => {
     if (race.laps && race.phase === 'racing' && race.mode !== 'timetrial' && lapsLeft(race, P) <= 1) return;   // (no lap left to use it on)
     const lapT = P.lastLap || 90;
     // the player's latest run of every segment (all from the lap just completed), vs the field's best
-    let sumP = 0, sumR = 0, cnt = 0;
+    let sumR = 0, cnt = 0;
     const rows = [], mine = [];
     for (let j = 0; j < n; j++) {
       const runs = S.plRuns[j], last = runs[runs.length - 1];
@@ -81803,7 +81793,7 @@ const Engineer = (() => {
       mine.push({ j, last, prev });
       const ref = S.aiBest[last.cat][j];
       if (!ref || !sameCond(ref, last)) continue;
-      sumP += last.t; sumR += ref.t; cnt++;
+      sumR += ref.t; cnt++;
       rows.push({ j, last, prev, ref });
     }
     // overall pace ratio to the field's best: the median over the corners (a couple of bad corners do not hide themselves)
@@ -82705,7 +82695,7 @@ const Engineer = (() => {
 // build(G) scores them and picks clips for 90..180 s of screen time (never more); the director turns each clip into
 // shots (tv / chase / onboard / heli cameras, captions; every shot at 1x, no slow motion). Playback helpers: apply(t) writes the
 // recorded poses (Catmull-Rom between samples) onto the cars, camera() is the camera maths; reel_ui.js drives the page.
-// Everything follows the sim (G.time, seeded picks): the same race gives the same reel. Off unless Reel.enabled.
+// Everything follows the sim (G.time, seeded picks): the same race gives the same reel. Reel.enabled: set by reel_ui.js (on by default).
 const Reel = (() => {
   const HZ = 20, BS = 20, RING = 15, MAX_BYTES = 10 << 20, MAX_MOM = 400, POOL = 16;
   const MIN_DUR = 90, MAX_DUR = 180, MAX_CLIPS = 14;
@@ -83331,7 +83321,7 @@ const Reel = (() => {
   }
   function shotsFor(m, a, b, out, rnd) {
     const t = clamp(m.t, a, b), A = m.cars[0] != null ? m.cars[0] : playerIdx(), B = m.cars[1] != null ? m.cars[1] : -1;
-    const P = playerIdx(), pl = R.cars[A] && R.cars[A].isPlayer ? A : B >= 0 && R.cars[B].isPlayer ? B : -1;
+    const pl = R.cars[A] && R.cars[A].isPlayer ? A : B >= 0 && R.cars[B].isPlayer ? B : -1;
     const sh = (s0, s1, cam, car, o) => { s0 = Math.max(a, s0); s1 = Math.min(b, s1); if (s1 - s0 > 0.4) out.push(Object.assign({ a: s0, b: s1, cam, car, tv: null, cap: null }, o || {})); };
     // (a longer build-up opens on a wide shot of the cars around it; the outcome closes on another angle)
     const wide = (s1, car) => { if (s1 - a > 7.5) { sh(a, s1 - 4, 'heli', car); return s1 - 4; } return a; };
@@ -83481,7 +83471,7 @@ const Reel = (() => {
   }
 
   const api = {
-    enabled: false, HZ, MIN_DUR, MAX_DUR,
+    enabled: false, HZ,
     step, build, apply, camera, pose, wxSave, wxApply,
     // the time-of-day progress (0..1) the race had at G.time t (null: none recorded - a fixed time of day)
     todAt: t => { const L = R && R.tl; if (!L || !L.length) return null; if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (L[i][0] >= t) { const a = L[i - 1], b = L[i], f = (t - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[1] + (b[1] - a[1]) * f; } return L[L.length - 1][1]; },
@@ -84866,14 +84856,13 @@ const NetCore = (() => {
   const cleanName = n => String(n == null ? '' : n).replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
 
   return {
-    VERSION, PORT, HZ, MT, STATE_LEN, SNAP_HEAD, SNAP_CAR, RACE_HEAD, RACE_CAR, NEAR, FAR_EVERY, VEH_ID, INTERP, PRED_NEAR, PRED_FAR, MAX_EXTRAP, COMP, OPT, DEF, EMOTES,
-    newState, stateFromCar, writeState, readState, copyState, writeSnapHead, writeSnapCar, readSnap, writeRace, readRace,
-    infoOf, applyInfo, packEvent, unpackEvent, EV_SKIP,
-    makeClock, clockSample, serverNow, makeBuf, bufPush, bufReset, bufSample, extrap,
+    VERSION, PORT, HZ, MT, STATE_LEN, SNAP_HEAD, SNAP_CAR, RACE_HEAD, RACE_CAR, NEAR, FAR_EVERY, VEH_ID, MAX_EXTRAP, COMP, OPT, DEF, EMOTES,
+    newState, stateFromCar, writeState, readState, copyState, writeSnapHead, writeSnapCar, readSnap, writeRace,
+    infoOf, applyInfo, packEvent, unpackEvent,
+    makeClock, clockSample, serverNow, makeBuf, bufPush, bufSample, extrap,
     roomSettings, gridSize, cleanSetups, MAX_CARS, sessionSettings, raceOpts, rcOf, rulesOf, patchRace, towFor, contactFor, ttStep, SOFT, plausible,
     WX_K, raceSeed, wxSeedOf,   // (the room's weather seed: lobby forecast = race weather)
-    createSession, setRoster, aiInput, sessionTick, sessionFrame, onBinary, onMessage, outState, ttEvents, chaseGhost, adopt, latStats, HOLD,
-    toGridClient,   // (qualifying: 'qgrid')
+    createSession, aiInput, sessionTick, sessionFrame, onBinary, onMessage, outState, ttEvents, chaseGhost, latStats, HOLD,
     fmtCode, cleanCode, cleanName,
   };
 })();
@@ -85117,7 +85106,7 @@ const Sponsors = (() => {
   }
   const randomSet = seed => { const r = rng(seed >>> 0); return makeSet(Math.floor(r() * LIST.length), r); };
 
-  return { LIST, DESIGNS, SIZES, MARKS, draw, aspect, teamSet, randomSet, setSalt, salt: () => SALT, contrast: con, onColour: onCol };
+  return { LIST, DESIGNS, SIZES, MARKS, draw, aspect, teamSet, randomSet, setSalt, salt: () => SALT, contrast: con };
 })();
 
 
@@ -87575,7 +87564,7 @@ const RCModels = (() => {
   // a bar of rectangular section between two points (w across, h the other way: h is vertical for horizontal bars)
   function beam(A, col, p0, p1, w, h) {
     const d = nrm(sub(p1, p0)), s = nrm(crs(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), u = nrm(crs(s, d)), c = [];
-    for (const [p, k] of [[p0, 0], [p1, 1]]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) c.push(add(p, add(mul(s, a * w / 2), mul(u, b * h / 2))));
+    for (const [p] of [[p0, 0], [p1, 1]]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) c.push(add(p, add(mul(s, a * w / 2), mul(u, b * h / 2))));
     const cc = cen3(c);
     for (const f of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) poly(A, col, f.map(k => c[k]), cc);
   }
@@ -87675,8 +87664,6 @@ const RCModels = (() => {
     }
     return st[x > st[0][0] ? 0 : st.length - 1];
   }
-  const topY = (s, z) => { const yc = (s[1] + s[2]) / 2, h = s[2] - yc, q = Math.pow(Math.min(1, Math.abs(z) / s[3]), s[4]); return yc + h * Math.pow(Math.max(0, 1 - q), 1 / s[4]); };
-
   // ------------------------------------------------------------------ materials (shared)
   const canvasTex = (w, h, draw, rep) => {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -87922,7 +87909,7 @@ const RCModels = (() => {
   // the car: body (decal), greenhouse (paint / glass by role(x, j)), wheel arches cut out (quads whose corners lie inside) with
   // lips, liners, wheels
   function carShell(S) {
-    const { body, glass, trim, rim, L, H, tb, ctb, role, wheels, rimCol, spokes, shadeY, hs, lip } = S, prof = carProf(tb, hs), cp = cabProf(ctb, prof), sh = bodyShade(shadeY);
+    const { body, glass, trim, L, H, tb, ctb, role, wheels, rimCol, spokes, shadeY, hs, lip } = S, prof = carProf(tb, hs), cp = cabProf(ctb, prof), sh = bodyShade(shadeY);
     const X = stations(tb, wheels, S.xc.concat(S.xs || [])), K = C('#0b0c0e'), GL = C(GLS), hi = (p, n) => sh(p, n).map(v => v * 1.22);
     // wheel openings: the arch circle (radius 1.16 R) and straight down to the floor; at a station inside one, the side points
     // below its edge are snapped onto the edge, so the quads left after the cut end exactly on it (no remnants in the arch)
@@ -88142,7 +88129,7 @@ const RCModels = (() => {
   const CREW_RIG = { hip: [0, .93], knee: [.03, .51], sh: [0, 1.41], el: [.01, 1.13], hand: [.07, .82], handZ: .245, jackL: 1.32 };
   function defCrew() {
     const P1 = s => [-1, s, 0], P2 = s => [-2, s, 0];
-    const SK = C('#c48d66'), BK = C('#16181b'), VIS = C('#0b0e13');
+    const BK = C('#16181b'), VIS = C('#0b0e13');
     const A = [G(), G(), G(), G(), G(), G(), G(), G(), G()];
     const ringXZ = (y, cx, rx, rz, e, n) => { const o = []; for (let k = 0; k < n; k++) { const a = k / n * TAU, c = Math.cos(a), s = Math.sin(a); o.push([cx + rx * sgn(c) * Math.pow(Math.abs(c), 2 / e), y, rz * sgn(s) * Math.pow(Math.abs(s), 2 / e)]); } return o; };
     const TS = [[.83, .0, .07, .09, 2.2], [.9, .005, .115, .175, 2.4], [1.02, .0, .11, .16, 2.4], [1.16, .01, .12, .17, 2.5], [1.3, .015, .13, .195, 2.6], [1.4, .0, .12, .215, 2.8], [1.46, -.01, .09, .17, 2.4], [1.5, -.01, .06, .07, 2.2]];
@@ -88655,7 +88642,7 @@ const PitCrew = (() => {
   function roles(gs, gd, dm = 3.6) {   // (dm: the doors' reach along the lane, within the garage's opening)
     const R = [], door = (x, i) => [clamp(x * 0.85, -dm, dm) + (i % 2 ? 0.25 : -0.25), gs * (gd + 1)];
     for (let c = 0; c < 4; c++) {
-      const ax = c < 2 ? AXF : AXR, sg = WZ[c] > 0 ? 1 : -1, face = -sg * HPI, far = sg !== gs ? 1 : 0;
+      const ax = c < 2 ? AXF : AXR, sg = WZ[c] > 0 ? 1 : -1, far = sg !== gs ? 1 : 0;
       const hub = [ax, sg * WO];
       for (const [kd, dx, dl] of [['gun', 0, 0], ['off', -0.62, 0.15], ['on', 0.62, 0.3]]) {
         const Kp = [ax + dx, sg * (WO + (kd === 'gun' ? 0.5 : 0.45))], Rd = [ax + dx * 1.4, sg * (WO + (kd === 'gun' ? 1.5 : 1.6))];
@@ -90012,7 +89999,7 @@ const LVFX = (() => {
     const data = new Float32Array(NT * nN * 4);
     const ord = nozzles.map((n, i) => n.u != null ? n.u : i / Math.max(1, nN - 1));   // 0..1 along the front line
     function cmd(n, b) {   // (height fraction, tilt -1..1, light 0..1) for nozzle n at beat b
-      const z = nozzles[n], u = ord[n], ty = z.type, bar = Math.floor(b / 4), ph = b - Math.floor(b);
+      const z = nozzles[n], u = ord[n], ty = z.type, ph = b - Math.floor(b);
       const pulse = Math.exp(-ph * 3.0), seg = Math.floor(b / 16) % 8, sb = b % 16;
       let h = 0, tl = 0;
       if (ty === 4) h = 0.4 + 0.3 * Math.sin(b * 0.8 + u * 12);
@@ -90742,7 +90729,7 @@ const LVFX = (() => {
         fragmentShader: 'varying float vH; varying vec3 vN; varying vec3 vV; void main(){ float e = pow(abs(dot(normalize(vN), vV)), 1.5); float k = exp(-vH / 1400.0) * e; gl_FragColor = vec4(vec3(0.85, 0.9, 1.0) * k * 1.6, 1.0); }' });
       const bg = new THREE.CylinderGeometry(4, 2.5, 6000, 16, 1, true); bg.translate(0, 3000, 0); const beam = new THREE.Mesh(bg, bm); beam.position.set(O.luxor[0], GH(O.luxor[0], O.luxor[1]) + 105, O.luxor[1]); beam.frustumCulled = false; add(beam); reg(bg); reg(bm); }
     // ---- per frame: the playlist, race events, content updates by visibility, the show clock
-    const m4 = new THREE.Matrix4(), fr = new THREE.Frustum(); let lastLap = 0, lastLights = -1, outT = 0, finT = 0, tod0 = ctx.tod;
+    const m4 = new THREE.Matrix4(), fr = new THREE.Frustum(); let lastLap = 0, outT = 0, finT = 0;
     U.update = (t, dt, camera, G) => {
       m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(m4);
       const race = G && G.race, ld = race && race.order && race.order.length ? race.order.find(c => !(c.dnf && !c.finished)) || race.order[0] : null, laps = race && race.laps > 0 ? race.laps : 50, ph = race && race.phase;
@@ -91117,7 +91104,7 @@ const Render3D = (() => {
   const ENV = { tod: 'day', ph: 0, trans: false, rise: false, phMin: 0, wet: 0, rain: 0, oc: 0, lamps: false, dyn: false, capWet: 0, capOc: 0, lampsCap: false, snow: false, snowB: false, snowF: 0, snowC: 0, cov: 0.2, dk: 0.05, rainVis: 0 };
   const wetU = { value: 0 };               // shader uniform: current wetness (dynamic wet road materials)
   let wetMats = [], atm = null;
-  let mirrorOn = true, mirror = null, frameNo = 0, playerView = null, crowdMat = null;
+  let mirrorOn = true, mirror = null, playerView = null, crowdMat = null;
   let lastG = null, envW = null, envTod = null, envWet = -1, envRain = -1, rain = null;
   const cam = { mode: '', yaw: 0, fov: 64, dist: 7, shake: 0, impact: 0, t: 0, lx: 0, lz: 0, init: false, orbitA: 0, y: 0, slope: 0 };
 
@@ -91650,8 +91637,8 @@ const Render3D = (() => {
   // a real (or along-road generated) building: its footprint extruded (walls in one colour, windows a floor at a time along each
   // wall), a flat roof + parapet (big / tall / commercial / hot country) or a pitched roof over its oriented box (houses)
   function owBld(so, wn, wl, b, R, OB) {   // (OB: the facade atlas set {fw, fg, gs, em, bea} - the circuit's own building system)
-    const P = b.P, n = P.length / 2; let y0 = Infinity, ar = 0, per = 0;
-    for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; y0 = Math.min(y0, owG(P[a], P[a + 1])); ar += P[a] * P[c + 1] - P[c] * P[a + 1]; per += Math.hypot(P[c] - P[a], P[c + 1] - P[a + 1]); }
+    const P = b.P, n = P.length / 2; let y0 = Infinity, ar = 0;
+    for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; y0 = Math.min(y0, owG(P[a], P[a + 1])); ar += P[a] * P[c + 1] - P[c] * P[a + 1]; }
     const area = Math.abs(ar) / 2, ccw = ar > 0, r = hash(b.cx * 0.13 + b.cz * 0.71);
     let fl = b.fl; if (!fl) { const u = Roam.lcAt(R, b.cx, b.cz) === Roam.LC.u; fl = area < 90 ? 1 + (r < 0.5 ? 1 : 0) : area < 220 ? 2 : u ? 2 + Math.floor(r * (area > 900 ? 4 : 3)) : 2; }
     const big = b.kind === 1 || b.kind === 3 || fl >= 3 || area > 260 || b.roof === 2 || (b.roof !== 1 && hash(r * 5.3) < (R.flatRoof || 0)), fh = big ? 3.2 : 2.8, H = fl * fh + (big ? 0.6 : 0.3);
@@ -92803,7 +92790,42 @@ const Render3D = (() => {
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     if (mirror) layoutMirror();
-    if (post) { renderer.getDrawingBufferSize(_v2d); sizePost(_v2d.x, _v2d.y); }
+    if (post) { renderer.getDrawingBufferSize(_v2d); sizePost(_v2d.x * AR.k, _v2d.y * AR.k); }
+  }
+
+  // PERF: auto resolution (G.settings.autoRes, off by default: it costs sharpness, but only while the frame rate is short).
+  // The scene target is drawn at AR.k of the canvas size and the final pass scales it up; canvas, HUD and mirrors keep
+  // theirs. Fed by main.js with the frame times of live racing. A step down after 2 s short of the target; at the last
+  // step without a gain the graphics card isn't what is slow: back to full for the session. A step up is tried after
+  // UP s of holding the target (vsync hides the headroom); one that fails doubles the next wait. Not on Low (no post).
+  const AR = { K: [1, 0.85, 0.72, 0.6], i: 0, k: 1, t: 0, n: 0, bad: 0, good: 0, up: 20, tried: false, fps0: 0, off: false };
+  function arSet(i) {
+    AR.i = i; AR.t = AR.n = AR.bad = AR.good = 0;
+    if (AR.k === AR.K[i]) return;
+    AR.k = AR.K[i];
+    if (renderer && post) { renderer.getDrawingBufferSize(_v2d); sizePost(_v2d.x * AR.k, _v2d.y * AR.k); }
+  }
+  function arReset() { AR.up = 20; AR.tried = AR.off = false; AR.fps0 = 0; arSet(0); }
+  function autoRes(on, dt, target) {   // (every drawn frame of live racing; on = the setting)
+    if (!on || !post) { if (AR.i || AR.off) arReset(); return; }
+    if (AR.off || !(dt > 0)) return;
+    if (dt > 0.25) { AR.t = AR.n = 0; return; }   // (a hitch or a hidden tab, not the frame rate)
+    AR.t += dt; AR.n++;
+    if (AR.t < 1) return;
+    const fps = AR.n / AR.t, last = AR.K.length - 1;
+    AR.t = AR.n = 0;
+    if (fps < target * 0.9) {
+      AR.good = 0;
+      if (++AR.bad < 2) return;
+      if (AR.tried) { AR.up = Math.min(320, AR.up * 2); AR.tried = false; }
+      if (AR.i === 0) AR.fps0 = fps;
+      if (AR.i < last) arSet(AR.i + 1);
+      else if (fps < AR.fps0 * 1.08) { arSet(0); AR.off = true; }
+    } else {
+      AR.bad = 0;
+      if (++AR.good >= 5) AR.tried = false;   // (the last step up holds)
+      if (AR.i > 0 && AR.good >= AR.up) { arSet(AR.i - 1); AR.tried = true; }
+    }
   }
 
   function setActive(on) {
@@ -93839,7 +93861,6 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
     return inPoly(P, x, z) ? -m : m;
   }
-  const xOwnI = i => !!XC && XC.own[i] === 1;
   const underDeck = s => !!XC && XC.under[idxOf(s)] >= 0;
   // no trackside props / boards / stands on or under the bridge (as in the tunnel)
   const inTunX = s => inTunnel(s) || (!!XC && (XC.own[idxOf(s)] === 1));
@@ -94307,9 +94328,9 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // the lighthouse: tower, gallery, lantern, keeper's house, boundary wall; the rotating beam + glare (updated every frame by coastFx)
   function coastBeacon(K) {
     const LH = K.C.lh; if (!LH) return;
-    const w = K.toW(LH.x, LH.z), kw = K.toW(LH.kx, LH.kz), base = groundMin(w[0], w[1], 0, 7, 7) - 0.4, g = new Geo(true), rnd = U.rng(77);
+    const w = K.toW(LH.x, LH.z), kw = K.toW(LH.kx, LH.kz), base = groundMin(w[0], w[1], 0, 7, 7) - 0.4, g = new Geo(true);
     g.yR = 0;
-    const white = natural('#f5f3ec', 0.6), stone = natural('#cfc9bb', 0.7), dark = natural('#3b3f46', 0.6), red = natural('#b23a26', 0.8), gl = natural('#9eb7c3', 0.5);
+    const white = natural('#f5f3ec', 0.6), stone = natural('#cfc9bb', 0.7), dark = natural('#3b3f46', 0.6), red = natural('#b23a26', 0.8);
     const x = w[0], z = w[1], th = 24, gy = base + 1.6 + th;
     cgCyl(g, x, z, base, base + 1.6, 6.4, 5.8, 14, stone, stone, true);
     cgCyl(g, x, z, base + 1.6, gy, 4.5, 3.1, 16, white, mixc(white, natural('#e6e0d0', 0.6), 0.6), false);
@@ -94489,6 +94510,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   }
 
   function loadTrack(track) {
+    arReset();   // (auto resolution: each session starts at full size)
     ver++;
     if (!renderer) return;
     disposeWorld();
@@ -94895,7 +94917,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // one side, metres below it on the other - and at Austin it came through the asphalt inside T20). Level across the lane and 7 m beyond it (its barriers stand there),
   // just under the asphalt, then eased into the slope within 10 m; the lap's own asphalt and its edge keep their heights, and near another part of the lap half way
   function pitBench(h, near, x0, z0, cs, nx, nz) {
-    const P = T.pit, L = T.length, PT = [], G2 = new Map(), kk = (a, b) => a * 1e4 + b, pr = {};
+    const P = T.pit, PT = [], G2 = new Map(), kk = (a, b) => a * 1e4 + b, pr = {};
     for (let u = 0; u <= P.length; u += 1.5) { const s = T.wrapS(P.entryS + u), ld = P.laneD(s); if (ld == null) continue; const w = T.toWorld(s, ld), y = T.elevAt(s, ld); T.project(w.x, w.z, -1, pr);
       if (Math.abs(ld) < 1000 && Math.abs(T.elevAt(pr.s, pr.d) - y) < 0.05 && u > 25 && P.wallFrom == null) continue;
       const j = PT.length; PT.push([w.x, w.z, y, Math.abs(ld) >= 1000 ? 1 : 0]); const c = kk(Math.floor((w.x - x0) / 20), Math.floor((w.z - z0) / 20)); let l = G2.get(c); if (!l) G2.set(c, l = []); l.push(j); }
@@ -95136,7 +95158,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const YT = terrainYs(F, S);
     TERR = { x0: F.x0, z0: F.z0, cs: S * F.cs, gx, gz, W1: gx + 1, Y: YT };
     for (let jz = 0; jz <= gz; jz++) for (let jx = 0; jx <= gx; jx++) {
-      const k = jz * S * F.nx + jx * S, x = F.x0 + jx * S * F.cs, z = F.z0 + jz * S * F.cs;
+      const x = F.x0 + jx * S * F.cs, z = F.z0 + jz * S * F.cs;
       // normal from the height field gradient
       const kx0 = jz * S * F.nx + Math.max(0, jx * S - 1), kx1 = jz * S * F.nx + Math.min(F.nx - 1, jx * S + 1);
       const kz0 = Math.max(0, jz * S - 1) * F.nx + jx * S, kz1 = Math.min(F.nz - 1, jz * S + 1) * F.nx + jx * S;
@@ -95172,7 +95194,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       const k = jz * S * F.nx + jx * S, x = F.x0 + jx * S * F.cs, z = F.z0 + jz * S * F.cs;
       const kx0 = jz * S * F.nx + Math.max(0, jx * S - 1), kx1 = jz * S * F.nx + Math.min(F.nx - 1, jx * S + 1);
       const kz0 = Math.max(0, jz * S - 1) * F.nx + jx * S, kz1 = Math.min(F.nz - 1, jz * S + 1) * F.nx + jx * S;
-      const ddx = (F.h[kx1] - F.h[kx0]) / (2 * F.cs), ddz = (F.h[kz1] - F.h[kz0]) / (2 * F.cs), l = Math.hypot(ddx, 1, ddz);
+      const ddx = (F.h[kx1] - F.h[kx0]) / (2 * F.cs), ddz = (F.h[kz1] - F.h[kz0]) / (2 * F.cs);
       const fN = COAST ? 0.3 : 1, lN = Math.hypot(ddx * fN, 1, ddz * fN);   // (the coast's steep faces: their normals eased up, the skin covers them)
       const cv = vc(x, z); if (nf) cv.multiplyScalar(dimK(k));
       if (!COAST && RK && F.near[k] > 3) { const sl = Math.hypot(ddx, ddz);   // (scenery.terrain.rock / .scrub: cliffs; vegetated slopes, where the hillside is no garden / street)
@@ -95828,7 +95850,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // triangles instead gave a 180 m fan sliver 90 x 90 pieces (Monza: 1 M triangles of run-off). No T-junctions: neighbours share the crossing points.
   // P: [x, z, y or null] (y kept along the outline's own edges); vert(x, z, y) -> id, face(a, b, c, d) for a whole cell, tri(a, b, c)
   function gridPoly(P, cs, vert, face, tri) {
-    const n = P.length; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
     // (half-plane clip: axis a, keep s * (v - k) >= 0; a vertex: [x, z, y, 1 if the edge after it is the outline's own])
     const clip = (R, a, k, s) => { const O = [], m = R.length; for (let i = 0; i < m; i++) { const A = R[i], B = R[(i + 1) % m], da = s * (A[a] - k), db = s * (B[a] - k), at = o => { const sw = A[a] > B[a] || (A[a] === B[a] && A[1 - a] > B[1 - a]), U = sw ? B : A, V = sw ? A : B, t = (k - U[a]) / (V[a] - U[a]), p = [0, 0, A[3] && A[2] != null && B[2] != null ? U[2] + (V[2] - U[2]) * t : null, o]; p[a] = k; p[1 - a] = U[1 - a] + (V[1 - a] - U[1 - a]) * t; return p; };
         if (da >= 0) O.push(da === 0 && db < 0 ? [A[0], A[1], A[2], 0] : A); if ((da > 0 && db < 0) || (da < 0 && db > 0)) O.push(at(da > 0 ? 0 : A[3])); } return O; };
@@ -95869,7 +95891,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const cGrass = natural(TH.grass, 0.78), cGravel = natural(TH.gravel, 0.85), cRun = natural(TH.runoff, TH.paintK || 0.85);
     const cPit = scaled(col(TH.pit || TH.asphalt), 1.3);
     const cApron = mixc(col(TH.concrete), cPit, 0.4), pbR = (T.scenery || {}).pitBuilding || {}, PAP = pbR.apron || null;
-    const pit = T.pit, pside = pit ? pit.side : 0, lhw = pit ? pit.laneHalfW || 5 : 0;
+    const pit = T.pit, pside = pit ? pit.side : 0;
     const brk = new Float32Array(N);
     for (let i = 0; i < N; i++) { const a = T.raceSpeed[i], b = T.raceSpeed[(i + Math.round(24 / step)) % N]; brk[i] = clamp((a - b) / 18, 0, 1); }
     // scenery.runoffPaint [{from, to, side (0 both), col, col2?, len?}]: painted paved run-off (Bahrain's pale 'sand' paint,
@@ -96552,10 +96574,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       // stop at the last track sample before a road end: no gap at the joint)
       const gRL = new Geo(); if (g.st) gRL.withStyle(); for (const r of roadList()) { const g = gRL;   // (their own mesh, well in front in depth: beside a wall the asphalt's layers broke them up from the driver's eye, Baku 2026-12-28)
         g.yF = r.tun ? tunYF : null;   // (a tunnel road's lines on its own surface)
-        const pts = roadPts(r, 2), line = (q, f0, f1) => {
-          const a = pts[q], b = pts[q + 1], a0 = f0(a[5]), a1 = f1(a[5]), b0 = f0(b[5]), b1 = f1(b[5]);
-          g.quad([a[0] + a[2] * a0, Y, a[1] + a[3] * a0], [a[0] + a[2] * a1, Y, a[1] + a[3] * a1], [b[0] + b[2] * b1, Y, b[1] + b[3] * b1], [b[0] + b[2] * b0, Y, b[1] + b[3] * b0], up, white);
-        };
+        const pts = roadPts(r, 2);
         // (an open start: the far line on the pulled-in edge, the near one only where clear of the track: it leaves the
         // track's edge line there)
         const sgI = -(T.pit.side || 1), EO = r.open > 0 ? pts.map(p => roadOpenEdges(r, p)) : null;
@@ -97709,7 +97728,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         G.quad([fA[0], yC, fA[1]], [fB[0], yC, fB[1]], [fB[0], gT - 0.15, fB[1]], [fA[0], gT - 0.15, fA[1]], nF, cHead);
         { const a2 = o(fA, 0.02), b2 = o(fB, 0.02);   // (a dark band under the coping)
           G.quad([a2[0], gT - 0.6, a2[1]], [b2[0], gT - 0.6, b2[1]], [b2[0], gT - 0.3, b2[1]], [a2[0], gT - 0.3, a2[1]], nF, cBand); }
-        { const a2 = o(fA, 0.1), b2 = o(fB, 0.1), a3 = o(tunPt(r, ac, -eX - 0.1), 0.1), b3 = o(tunPt(r, ac, eX + 0.1), 0.1);   // (the coping, 10 cm proud)
+        { const a3 = o(tunPt(r, ac, -eX - 0.1), 0.1), b3 = o(tunPt(r, ac, eX + 0.1), 0.1);   // (the coping, 10 cm proud)
           G.quad([a3[0], gT - 0.15, a3[1]], [b3[0], gT - 0.15, b3[1]], [b3[0], gT, b3[1]], [a3[0], gT, a3[1]], nF, cCap);
           G.quad([a3[0], gT, a3[1]], [b3[0], gT, b3[1]], [bB[0], gT, bB[1]], [bA[0], gT, bA[1]], up, cCap);
           G.quad([a3[0], gT - 0.15, a3[1]], [b3[0], gT - 0.15, b3[1]], [fB[0], gT - 0.15, fB[1]], [fA[0], gT - 0.15, fA[1]], dn, scaled(cCap, 0.7)); }
@@ -97743,7 +97762,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // ... and patched round them: a 1 m grid over each cut quad at the drawn ground's height (terrH), its vertices inside the cutting moved
   // out onto the retaining walls' outer face along the road's normal, the cells over the cutting left out
   function tunLid(g, H, F, S, gx, gz, cAt) {
-    const cs = F.cs * S, M = 10, up = [0, 1, 0];
+    const cs = F.cs * S, M = 10;
     const inCut = (x, z) => tunCut(x, z);
     for (let jz = 0; jz < gz; jz++) for (let jx = 0; jx < gx; jx++) {
       if (!H[jz * gx + jx]) continue;
@@ -97875,7 +97894,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const [g0, g1, sp] = RG ? [RG.a0, RG.a1, RG.sp] : garageRange;
     const len = RG ? RG.a1 - RG.a0 : loopLen(g0, g1);
     const depth = RG ? RG.depth : 17, openH = 5.0, lin1 = 6.0, sl1 = 6.35, l1Top = 9.6, sl2 = 10.0, l2Top = 13.3, H = 13.8, gDep = 12;
-    const cWall = col('#e6e8eb'), cConc = col('#cfd2d6'), cSlab = col('#f4f5f6'), cInt = col('#3e4248'), cFloor = col('#9aa0a7');
+    const cWall = col('#e6e8eb'), cConc = col('#cfd2d6'), cSlab = col('#f4f5f6'), cFloor = col('#9aa0a7');
     const cMull = col('#5a6068'), cCab = col('#2b2e33'), cCabTop = col('#b9bec5'), cRoof = col(((T.scenery || {}).pitBuilding || {}).roofCol || '#a3aab2');   // (pitBuilding.roofCol, opt-in)
     const cGl1 = col('#7f96ab'), cGl2 = col('#8ea79a'), cRail = col('#b8d0de'), cLight = scaled(col('#fff4e0'), 0.42), cUnder = underCol(0.8);
     const frontE = RG ? RG.frontE : s => {
@@ -98058,7 +98077,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const cInt = col('#9aa0a7'), cCab = col('#363a40'), cCabT = col('#b9bec5'), cLight = scaled(col('#fff4e0'), 0.42), cStair = col('#c9c8c3'), cTer = col('#b9b7b0');
     // levels
     const DH = 3.9, LN = 4.5, C0 = 4.95, C1 = 5.75, G1 = 9.1, S1 = 10.2, G2 = 14.0, RB = 14.9, LV = 16.0, RA = 17.0, eC = -2.4, eS = 0.8, eR = 2.6, eG = 4.4;
-    const f0 = rel(pb.fold[0]), f1 = rel(pb.fold[1]), fr = pb.frame.map(rel), ter = rel(pb.terrace), endG = 5, HT = pb.boards || {};
+    const f0 = rel(pb.fold[0]), f1 = rel(pb.fold[1]), fr = pb.frame.map(rel), ter = rel(pb.terrace), endG = 5;
     const v = (g, a, b, e, y0, y1, n, c) => g.quad(W(a, e, y0), W(b, e, y0), W(b, e, y1), W(a, e, y1), n, c), h = (g, a, b, e0, e1, y, n, c) => g.quad(W(a, e0, y), W(b, e0, y), W(b, e1, y), W(a, e1, y), n, c);
     const x = (g, u, e0, e1, y0, y1, sg, c) => g.quad(W(u, e0, y0), W(u, e1, y0), W(u, e1, y1), W(u, e0, y1), tn(u, sg), c);
     const bx = (g, a, b, e0, e1, y0, y1, c, cT) => { const p = W((a + b) / 2, (e0 + e1) / 2, 0); g.box(p[0], (y0 + y1) / 2, p[2], b - a, y1 - y0, e1 - e0, yaw((a + b) / 2), c, cT || c); };
@@ -98777,7 +98796,6 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   }
 
   function buildBoards({ S, B, TB, street }) {
-    const N = T.N, step = T.step;
     const spacing = street ? 32 : 70;
     let brand = 0;
     // scenery.boards: the barrier wrapped end to end in the stretch's board style (8 m boards; 4 / 2 m in bends, set in by the
@@ -99656,7 +99674,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   // m beyond the closed roads' barriers (negative inside) at (x, z) - off their decks; 1e4 far from them
   function crNearOff(x, z) { let m = 1e4; for (const E of CRS) m = Math.min(m, crNearOff1(x, z, E)); return m; }
   function crNearOff1(x, z, E) {
-    if (!E || !E.grid) return 1e4; const [i, dd] = crNear(x, z, 200, E); if (i < 0) return 1e4;
+    if (!E || !E.grid) return 1e4; const [i] = crNear(x, z, 200, E); if (i < 0) return 1e4;
     const T2 = E.T2, dx = x - T2.px[i], dz = z - T2.pz[i], a = Math.abs(dx * T2.tx[i] + dz * T2.tz[i]) - T2.step / 2, d = dx * T2.nx[i] + dz * T2.nz[i], e = d < 0 ? -d + T2.wallL[i] : d - T2.wallR[i];
     return Math.hypot(Math.max(0, a), Math.max(0, e)) * (e < 0 && a <= 0 ? -1 : 1);
   }
@@ -99665,10 +99683,10 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
   function crField(F) { crEach(() => crField1(F)); }
   function crField1(F) {
     if (!CR || !CR.grid) return;
-    const T2 = CR.T2, B = CR.box, out = {}, _p = {};
+    const T2 = CR.T2, B = CR.box, out = {};
     for (let jz = Math.max(0, Math.floor((B[2] - F.z0) / F.cs)); jz < F.nz && F.z0 + jz * F.cs <= B[3]; jz++)
       for (let jx = Math.max(0, Math.floor((B[0] - F.x0) / F.cs)); jx < F.nx && F.x0 + jx * F.cs <= B[1]; jx++) {
-        const x = F.x0 + jx * F.cs, z = F.z0 + jz * F.cs, k = jz * F.nx + jx, [i, dist] = crNear(x, z, 70); if (i < 0) continue;
+        const x = F.x0 + jx * F.cs, z = F.z0 + jz * F.cs, k = jz * F.nx + jx, [i] = crNear(x, z, 70); if (i < 0) continue;
         const dx = x - T2.px[i], dz = z - T2.pz[i], d = dx * T2.nx[i] + dz * T2.nz[i], al = dx * T2.tx[i] + dz * T2.tz[i];
         const beyond = d < 0 ? -d + T2.wallL[i] : d - T2.wallR[i];
         let w = 1 - U.smooth(clamp(beyond / 25, 0, 1)); if (!(w > 0)) continue;
@@ -100801,7 +100819,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     return true;
   }
   function townHouses(tc) {
-    const { rnd, lite } = tc, N = T.N, step = T.step, aq = {};
+    const { rnd, lite } = tc, aq = {};
     // 1) along the track in town stretches: one row facing the track (front lawn, sidewalk, the wall)
     for (const side of [-1, 1]) {
       for (let s = rnd() * 12; s < T.length;) {
@@ -102383,9 +102401,9 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
             const n = Math.max(3, Math.round(w / Math.max(0.6, h * 0.55))), lw = w / n * 0.62;
             for (let k = 0; k < n; k++) { const u = -w / 2 + (k + 0.5) * w / n, p = [x + ux * u + nx * 0.02, Y + h * 0.5, z + uz * u + nz * 0.02];
               H.quad([p[0] - ux * lw / 2, Y + h * 0.25, p[2] - uz * lw / 2], [p[0] + ux * lw / 2, Y + h * 0.25, p[2] + uz * lw / 2], [p[0] + ux * lw / 2, Y + h * 0.75, p[2] + uz * lw / 2], [p[0] - ux * lw / 2, Y + h * 0.75, p[2] - uz * lw / 2], [nx, 0, nz], cf); } }
-          else if (t === 'pool') { const [, ring, y, c, lanes, axis] = pt, P = RP(ring), Y = yb + y, { pts, I } = triRing(P), base = Wt.v, cw = lmCol(c);
+          else if (t === 'pool') { const [, ring, y, c, lanes] = pt, P = RP(ring), Y = yb + y, { pts, I } = triRing(P), base = Wt.v, cw = lmCol(c);
             for (const [x, z] of pts) Wt.vert(x, Y, z, 0, 1, 0, cw); for (const tr of I) Wt.tri(base + tr[0], base + tr[1], base + tr[2]);
-            if (lanes > 1) { const A = ringAxis(P); for (let k = 1; k < lanes; k++) { const v = (k / lanes - 0.5), cut = A.cut((A.u0 + A.u1) / 2); if (!cut) break; const vv = cut[0] + (cut[1] - cut[0]) * (k / lanes);
+            if (lanes > 1) { const A = ringAxis(P); for (let k = 1; k < lanes; k++) { const cut = A.cut((A.u0 + A.u1) / 2); if (!cut) break; const vv = cut[0] + (cut[1] - cut[0]) * (k / lanes);
                 beam(S, [...(([p, q]) => [p, Y - 0.15, q])(A.W(A.u0 + 1, vv))], [...(([p, q]) => [p, Y - 0.15, q])(A.W(A.u1 - 1, vv))], 0.25, 0.02, natural('#1d4f8a', 0.9)); } } }
           else if (t === 'cren') { const [, ring, y, h, c] = pt, P = RP(ring), cc = lmCol(c), Y = yb + y;
             for (let k = 0; k < (P.length === 2 ? 1 : P.length); k++) { const a = P[k], b = P[(k + 1) % P.length], L2 = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);   // (2 points: one open run)
@@ -102738,7 +102756,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         if (mid) { posts([X(0.42), X(0.6)], fb + 1.0, fb + 2.1, hb * 0.6); box(X(0.5), fb + 2.1, 0, L * 0.3, 0.07, hb * 1.3, ACC, W); }
         rails(0.62, 0.98, 0.6);
       } else if (key === 'cabin') {   // a cuddy cabin forward, the windscreen, the cockpit under its canvas cover (the blue covers of the port's pontoons)
-        const hs = house(0.45, 0.86, fb, 0.7, 0.85, { rf: 1.2, g0: 0.3, g1: 0.8, mul: false });
+        house(0.45, 0.86, fb, 0.7, 0.85, { rf: 1.2, g0: 0.3, g1: 0.8, mul: false });
         if (mid) box(X(0.47), fb + 0.95, 0, 0.12, 0.5, hb * 1.5, GLS, W, 0);
         box(X(0.24), fb + 0.42, 0, L * 0.4, 0.84, hb * 1.8, ACC, W); if (mid) box(X(0.24), fb + 0.86, 0, L * 0.38, 0.04, hb * 1.5, ACC, c('#d0d0d0'));
         rails(0.7, 0.98, 0.55); fenders([0.35, 0.6]); if (L > 6.5) outboard(1);
@@ -102755,7 +102773,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       platform(); fenders([0.4, 0.62]);
       if (key === 'sport') {
         band(0.42, 0.72, fb * 0.45, fb * 0.62, GLS, W);
-        const h = house(0.3, 0.72, fb, 0.9, 0.82, { rf: 1.3, g0: 0.25, g1: 0.85 }); slab(0.18, 0.56, fb + 1.95, 0.12, hb * 0.8);
+        house(0.3, 0.72, fb, 0.9, 0.82, { rf: 1.3, g0: 0.25, g1: 0.85 }); slab(0.18, 0.56, fb + 1.95, 0.12, hb * 0.8);
         posts([X(0.2), X(0.5)], fb, fb + 1.95, hb * 0.75); if (mid) { box(X(0.38), fb + 2.08, 0, L * 0.18, 0.02, hb * 0.9, GLS, W); box(X(0.14), fb + 0.3, 0, L * 0.12, 0.6, hb * 1.5, FIX, cCush); }
         sunpad(0.74, 0.88, Yd(0.8) - 0.05, hb * 0.55); rails(0.7, 0.98, 0.6); ensign(X(tA) + 0.2, Yd(tA), true);
       } else if (key === 'fly12') {
@@ -102772,7 +102790,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         if (mid) box(X(0.12), fb + 0.3, 0, L * 0.1, 0.6, hb * 1.4, FIX, cCush); sunpad(0.76, 0.9, Yd(0.83) - 0.05, hb * 0.5);
       } else {   // trawler: an upright saloon, a pilothouse, a mast, portholes
         const h = house(0.2, 0.74, fb, 2.0, 0.9, { rf: 0.12, g0: 0.42, g1: 0.78, back: true, mul: 1.1 });
-        const p = house(0.5, 0.72, h.top, 1.7, 0.8, { rf: 0.25, g0: 0.35, g1: 0.82, mul: 0.9 });
+        house(0.5, 0.72, h.top, 1.7, 0.8, { rf: 0.25, g0: 0.35, g1: 0.82, mul: 0.9 });
         slab(0.14, 0.5, h.top, 0.1, hb * 0.85); radarMast(X(0.42), h.top, 2.6, 0.3); portholes(0.25, 0.7, fb * 0.6, 5);
         rails(0.72, 0.98, 0.8); band(0.02, 0.98, fb - 0.2, fb - 0.05, ACC, W, 0.02, 3); ensign(X(tA) + 0.2, Yd(tA), false);
       }
@@ -102846,7 +102864,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
         platform(); house(0.32, 0.6, fb, 2.0, 0.6, { rf: 0.6, g0: 0.3, g1: 0.8 }); house(0.18, 0.3, fb, 1.0, 0.55, { rf: 0.3, g0: 0, g1: 0, slot: FIX, col: cTeak });
         rig(0.62, L * 1.15, 0.32, true, false); bulwark(0.04, 0.6); rails(0.04, 0.98, 0.2, 0.05); ensign(X(tA) + 0.3, Yd(tA), true); passerelle(Yd(tA) + 0.2);
       } else {
-        if (!D.racer) { const h = house(0.36, 0.62, fb, 0.6, 0.6, { rf: 0.8, ra: 0.2, g0: 0.25, g1: 0.75, mul: false }); if (mid) box(X(0.33), fb + 0.45, 0, 1.0, 0.9, hb * 1.15, ACC, W); }
+        if (!D.racer) { house(0.36, 0.62, fb, 0.6, 0.6, { rf: 0.8, ra: 0.2, g0: 0.25, g1: 0.75, mul: false }); if (mid) box(X(0.33), fb + 0.45, 0, 1.0, 0.9, hb * 1.15, ACC, W); }
         if (mid) { box(X(0.18), fb + 0.2, 0, L * 0.18, 0.4, hb * 1.2, FIX, cTeak); if (near) for (const sd of [-1, 1]) cyl(X(0.06), fb + 0.6, sd * hb * 0.4, 0.45, 0.04, FIX, cSteel, 1, 0.12); }
         rig(D.racer ? 0.58 : 0.6, L * (D.racer ? 1.5 : 1.35), 0.12, !!D.racer, false); if (D.ketch) rig(0.18, L * 0.85, 0.02, false, false);
         rails(0.04, 0.98, 0.65, 0.05); fenders([0.3, 0.5]); ensign(X(0) + 0.3, Yd(0), r01(key) < 0.6);
@@ -102918,7 +102936,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
     const tbl = new Geo(false); tbl.geom(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 12), M4(0, 0.74, 0), col('#f2f0ea')); tbl.geom(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 6), M4(0, 0.36, 0), col('#3a3a3a'));
     for (const [dx, dz] of [[0.85, 0], [-0.85, 0], [0, 0.85], [0, -0.85]]) { const yaw = Math.atan2(dz, dx); tbl.box(dx, 0.23, dz, 0.42, 0.04, 0.42, yaw, col('#6b4a2e')); tbl.box(dx * 1.24, 0.48, dz * 1.24, 0.06, 0.5, 0.42, yaw, col('#6b4a2e')); }
     const par = new Geo(false); par.geom(new THREE.CylinderGeometry(0.035, 0.035, 2.3, 6), M4(0, 1.15, 0), col('#d8d8d4')); par.geom(new THREE.ConeGeometry(1.5, 0.45, 12, 1, true), M4(0, 2.45, 0), col('#f4f1e8'));
-    const mT = new THREE.InstancedMesh(own(tbl.build()), lambert({ vertexColors: true }), n), mP = new THREE.InstancedMesh(own(par.build()), lambert({ vertexColors: true, side: THREE.DoubleSide }), n), m4 = new THREE.Matrix4();
+    const mT = new THREE.InstancedMesh(own(tbl.build()), lambert({ vertexColors: true }), n), mP = new THREE.InstancedMesh(own(par.build()), lambert({ vertexColors: true, side: THREE.DoubleSide }), n);
     let np = 0; for (let k = 0; k < n; k++) { const x = sets[k * 4], z = sets[k * 4 + 1], m = M4(x, GH(x, z), z, sets[k * 4 + 2]); mT.setMatrixAt(k, m); if (sets[k * 4 + 3] < 0.55) mP.setMatrixAt(np++, m); }
     mP.count = np; for (const m of [mT, mP]) { m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; m.computeBoundingSphere(); world.add(m); }
   }
@@ -103390,7 +103408,7 @@ if (agpPm > 0.002 && uRefOn > 0.5 && vRu.w > 0.05) {
       // (optional hEnd / wEnd: a saddle - the top rises to hEnd and the barrel widens to wEnd towards both ends, where it runs into the
       // towers' shells: one skin from tower to tower over the track; ext m: both ends carried on that far into the shells)
       const ext = Vt.ext || 0, d0x = Vt.p1[0] - Vt.p0[0], d0z = Vt.p1[1] - Vt.p0[1], L0 = Math.hypot(d0x, d0z), ex = d0x / L0, ez = d0z / L0;
-      const p0 = [Vt.p0[0] - ex * ext, Vt.p0[1] - ez * ext], dx = d0x + 2 * ex * ext, dz = d0z + 2 * ez * ext, L = Math.hypot(dx, dz), nu = Vt.nu || 14, nv = Vt.nv || 12, FL = GS.vault.fill || 0.92;
+      const p0 = [Vt.p0[0] - ex * ext, Vt.p0[1] - ez * ext], dx = d0x + 2 * ex * ext, dz = d0z + 2 * ez * ext, nu = Vt.nu || 14, nv = Vt.nv || 12, FL = GS.vault.fill || 0.92;
       const hU = u => Vt.h + ((Vt.hEnd || Vt.h) - Vt.h) * (2 * u - 1) ** 2, rU = u => (Vt.w + ((Vt.wEnd || Vt.w) - Vt.w) * (2 * u - 1) ** 2) / 2;
       const vp = (u, a) => { const x = p0[0] + dx * u, z = p0[1] + dz * u, r = rU(u), hh = hU(u); return [x - ez * r * Math.cos(a), gy(x, z) + Vt.y0 + (hh - Vt.y0) * Math.sin(a), z + ex * r * Math.cos(a)]; };
       for (let j = 0; j < nv * 2; j++) for (let i = 0; i < nu; i++) {
@@ -103977,14 +103995,14 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
         // a huge flat white roof, a wedge in section (thin at the front and back edges, deepest two thirds back), over a lower bank of orange-red seats with dark
         // red patches behind a pale concrete wall, a white-edged upper deck with a few grey rows, a maroon glazed box strip under the roof, slanted flat concrete
         // piers every ~9.5 m and dark steel ties down the back; solar panels on top. e = m back from the roof's front edge, heights over the front's ground
-        const [p0, p1, p2, p3] = P, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ca = (p1[0] - p0[0]) / L, sa = (p1[1] - p0[1]) / L, D = Math.abs(-(p2[0] - p0[0]) * sa + (p2[1] - p0[1]) * ca), sg = -(p2[0] - p0[0]) * sa + (p2[1] - p0[1]) * ca > 0 ? 1 : -1;
+        const [p0, p1, p2] = P, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), ca = (p1[0] - p0[0]) / L, sa = (p1[1] - p0[1]) / L, D = Math.abs(-(p2[0] - p0[0]) * sa + (p2[1] - p0[1]) * ca), sg = -(p2[0] - p0[0]) * sa + (p2[1] - p0[1]) * ca > 0 ? 1 : -1;
         const pt = (u, e) => [p0[0] + u * ca - sg * e * sa, p0[1] + u * sa + sg * e * ca], yB = (() => { let m = 1e9; for (let u = 0; u <= L; u += 20) m = Math.min(m, GH(...pt(u, 2))); return m; })();
         const V3 = (u, e, y) => { const q = pt(u, e); return [q[0], yB + y, q[1]]; }, nF = [sg * sa, 0, -sg * ca], nB = [-nF[0], 0, -nF[2]], nU = g2 => [ca * g2, 0, sa * g2], UP = [0, 1, 0], DN = [0, -1, 0], ang = Math.atan2(sa, ca);
         const q4 = (g2, u0, u1, e0, y0, e1, y1, n, c) => g2.quad(V3(u0, e0, y0), V3(u1, e0, y0), V3(u1, e1, y1), V3(u0, e1, y1), n, c), side = (g2, u, pts, s2, c) => g2.quad(V3(u, ...pts[0]), V3(u, ...pts[1]), V3(u, ...pts[2]), V3(u, ...pts[3] || pts[2]), nU(s2), c);
         const bx = (g2, u, e, y, su, sy, se, c, cT) => { const q = pt(u, e); g2.box(q[0], yB + y, q[1], su, sy, se, ang, c, cT || c); };
         const cW = col('#d8d5cc'), cPier = col('#c3beb4'), cSofA = col('#bcb2a6'), cSofB = col('#6e6861'), cMar = natural('#7d1730', 0.95), cDark = col('#33363a'), cSeat = ['#e8421c', '#e8421c', '#ea4a22', '#df3a1a', '#e8421c', '#a32228', '#5e2547'].map(c => col(c)), cGry = col('#7f8c96'), cTie = col('#2f3a45'), cSun = col('#3a3d44');
         const u0 = 4, u1 = L - 4, eA = 4, yA = 2.7, eB = 18.5, yBk = 9.4, nR = 17, bank = (ua, ub, ea, ya, eb, yb2, n, pick, den) => { const face = Math.atan2(nF[2], nF[0]);
-          for (let k = 0; k < n; k++) { const f0 = k / n, f1 = (k + 1) / n, e0 = ea + (eb - ea) * f0, e1 = ea + (eb - ea) * f1, y0r = ya + (yb2 - ya) * f0, y1r = ya + (yb2 - ya) * f1, em = e0 + (e1 - e0) * 0.45;
+          for (let k = 0; k < n; k++) { const f0 = k / n, f1 = (k + 1) / n, e0 = ea + (eb - ea) * f0, e1 = ea + (eb - ea) * f1, y1r = ya + (yb2 - ya) * f1, em = e0 + (e1 - e0) * 0.45;
             q4(R, ua, ub, e0, y1r - 0.02, em, y1r - 0.02, UP, C.riser);   // (the step, then the row of seats)
             for (let u = ua; u < ub - 0.1; u += 2.5) q4(R, u, Math.min(ub, u + 2.5), em, y1r + 0.02, e1, y1r + 0.42, UP, pick(Math.floor(u / 2.5), k));
             if (quality === 'low' || quality === 'medium' && k % 2) continue;
@@ -106249,7 +106267,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
   }
   // the cockpit / T-cam glass targets: the glasses' on-screen size in canvas pixels (bounding box of the projected quad,
   // the larger side, 8 px steps; resized only when that changes by more than ~12 % so the head's sway doesn't thrash them)
-  const _gb = new THREE.Box3(), _gc = new THREE.Vector3();
+  const _gc = new THREE.Vector3();
   function glassSize(glass) {
     const m = mirror, g = glass[0].geometry;
     if (!g.boundingBox) g.computeBoundingBox();
@@ -106307,7 +106325,6 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
     ensureMirror();
     const glass = inCar && playerView ? mirrorGlass(playerView.model) : null;
     if (!strip && !glass) return false;
-    frameNo++;
     const ch = Math.cos(player.h), sh = Math.sin(player.h);
     const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     if (strip) {
@@ -106352,6 +106369,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
     if (!renderer) { quality = q; return; }
     if (qualitySet && q === quality) return;
     qualitySet = true; quality = q;
+    arReset();   // (auto resolution: a new quality starts at full size)
     pixelCap = { low: 1, medium: 1.25, high: 1.5, ultra: 2 }[quality];
     const sz = quality === 'ultra' && renderer.capabilities.maxTextureSize >= 8192 ? 4096 : quality === 'low' ? 1024 : 2048;
     SHADOW_EXT = { low: 60, medium: 55, high: 46, ultra: 52 }[quality];
@@ -106451,6 +106469,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
   }
   function sizePost(w, h) {
     if (!post) return;
+    w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
     post.rt.setSize(w, h);
     const q4w = Math.max(1, w >> 2), q4h = Math.max(1, h >> 2), q8w = Math.max(1, w >> 3), q8h = Math.max(1, h >> 3);
     post.small[0].setSize(q4w, q4h); post.small[1].setSize(q4w, q4h); post.small[2].setSize(q8w, q8h); post.small[3].setSize(q8w, q8h);
@@ -106495,18 +106514,17 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
   }
 
   return {
-    init, loadTrack, setCars, render, setActive, resize,
+    init, loadTrack, setCars, render, setActive, resize, autoRes, get autoResK() { return AR.k; },
     // optional extras
     rewound,   // (rewind agent: after a rewind, see above)
-    debugCam, stats, _world: () => world, _ow: () => OW, _tr: () => TR, _pd: () => PD, _tunRay: (x, z) => { const rc = new THREE.Raycaster(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0)); return rc.intersectObjects(world.children, true).slice(0, 6).map(h => [+h.point.y.toFixed(2), h.object.type, h.object.material && h.object.material.type, h.object.renderOrder]); }, _tun: (x, z) => ({ holes: TUNH ? TUNH.reduce((a, b) => a + b, 0) : -1, tunr: TUNR && TUNR.map(t => [t.a0, t.c0, t.c1, t.a1]), near: x != null && tunNear(x, z) ? { a: _tq.a, e: _tq.e } : null, ry: x != null ? tunRoadY(x, z) : null, gh: x != null ? [GH(x, z), terrH(x, z)] : null, hf: !!HF }), _lvx: () => LVX, _fw: () => ({ fx: FWX, sites: FWS.sites, auto: FWS.auto, mask: !!FWS.mask, done: FWS.done, err: FWS.err, ph: ENV.ph, tod: ENV.tod }), _coast: () => COAST, _riv: () => RIV, _hzn: () => HZN, _cr: () => { const f = E => ({ track: E.T2.id, parts: E.parts, decks: E.XC ? E.XC.list.length : 0, dup: E.dup.map(a => a.reduce((x, y) => x + y, 0)), masked: E.mask.reduce((x, y) => x + y, 0) }); return CRS.length > 1 ? CRS.map(f) : CR && f(CR); }, _stands: () => STANDS_DBG, _standsDrop: () => STANDS_DROP, _scen: () => SCNFP, _fam: () => FAM && FAM.M.map(t => t.id), _camLog: (on, old) => { if (on) { CAMLOG = []; CAMOLD = !!old; } return CAMLOG; }, _gh: (x, z) => [GH(x, z), terrH(x, z)],
+    debugCam, stats, _world: () => world, _ow: () => OW, _tun: (x, z) => ({ holes: TUNH ? TUNH.reduce((a, b) => a + b, 0) : -1, tunr: TUNR && TUNR.map(t => [t.a0, t.c0, t.c1, t.a1]), near: x != null && tunNear(x, z) ? { a: _tq.a, e: _tq.e } : null, ry: x != null ? tunRoadY(x, z) : null, gh: x != null ? [GH(x, z), terrH(x, z)] : null, hf: !!HF }), _lvx: () => LVX, _coast: () => COAST, _riv: () => RIV, _hzn: () => HZN, _cr: () => { const f = E => ({ track: E.T2.id, parts: E.parts, decks: E.XC ? E.XC.list.length : 0, dup: E.dup.map(a => a.reduce((x, y) => x + y, 0)), masked: E.mask.reduce((x, y) => x + y, 0) }); return CRS.length > 1 ? CRS.map(f) : CR && f(CR); }, _stands: () => STANDS_DBG, _standsDrop: () => STANDS_DROP, _scen: () => SCNFP, _fam: () => FAM && FAM.M.map(t => t.id), _gh: (x, z) => [GH(x, z), terrH(x, z)],
     // (_geoMB: tests / memory work: the scene's geometry bytes (attributes + index; instanced counted once) by mesh kind / material)
     _geoMB: () => { const o = {}, seen = new Set(); if (!scene) return o; scene.traverse(m => { const g = m.geometry; if (!g || seen.has(g)) return; seen.add(g); let b = 0;
       const sz = a => a ? a.count * a.itemSize * (a.array ? a.array.BYTES_PER_ELEMENT : 4) : 0; for (const k in g.attributes) b += sz(g.attributes[k]); b += sz(g.index); if (m.instanceMatrix) b += sz(m.instanceMatrix);
       const key = (m.isInstancedMesh ? 'inst ' : m.isPoints ? 'pts ' : m.isLineSegments ? 'line ' : '') + ((m.material && (m.material.type + (m.material.map ? '+map' : ''))) || '?'); o[key] = (o[key] || 0) + b / 1048576; });
       for (const k in o) o[k] = +o[k].toFixed(1); let nO = 0, nV = 0; scene.traverse(m => { nO++; if (m.visible) nV++; }); o.objects = nO; o.visible = nV; return o; }, _terr: (x, z) => terrH(x, z),   // (_lvx: the Las Vegas spectacle, tests / shots; _terr: the terrain mesh's height as drawn - tests: monaco_fit/clear_check.js)
-    get warmMs() { return warmMs; }, get bldLog() { return BLOG; }, setQuality, get quality() { return quality; }, get ver() { return ver; }, get menuDpr() { return menuDpr; }, set menuDpr(v) { menuDpr = +v || 0; resize(); }, toggleMirror, get mirrorOn() { return mirrorOn; },
-    setEye(cockpit, tcam) { if (cockpit) cockpitEye = cockpit; if (tcam) tcamEye = tcam; },
-    get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; }, get _post() { return post; },
+    get warmMs() { return warmMs; }, get bldLog() { return BLOG; }, setQuality, get quality() { return quality; }, get ver() { return ver; }, toggleMirror,
+    get renderer() { return renderer; }, get scene() { return scene; }, get camera() { return camera; },
     get views() { return views; },   // [{car, model}] (multiplayer ghosting: net.js fades nearby cars)
     _bar: () => ({ meshes: BRD.m.map(E => ({ kind: E.kind, n: E.m.count, vis: E.m.visible, inWorld: !!E.m.parent })), act: BRD.actN }),   // (race control, phase 6: the instanced barriers: tests)
     _rcd: () => {   // (tests: what race control draws now - the SC / MC, the vehicles in view, the marshals' instance positions)
@@ -106517,8 +106535,7 @@ vec3 gsProg(float id, vec3 p, float u, float hy, float sid, float hs, float t) {
     },
     _rc: () => ({ panels: PNL.cell ? PNL.cell.array.length : 0, lit: PNL.cell ? PNL.cell.array.filter(v => v > 0).length : 0, cells: PNL.cell ? Array.from(PNL.cell.array) : [] }),   // (race control light panels: tests)
     rcPark: () => RCP,   // (race control vehicles parked in the pit limiter zone: { spot, sc, mc, warm }, null without a pit lane)
-    _dmg: () => ({ pieces: DMG.pcs ? DMG.pcs.count : 0, shards: DMG.sh ? DMG.sh.m.count : 0, wheels: WHL.m ? WHL.m.count : 0, cosWheels: WHL.L.length, live: DMG.live, sparks: sparks ? sparks.n : 0, smoke: smoke ? smoke.n : 0 }),   // (damage visuals: tests)
-    _refl: () => ({ on: RF.on, near: RF.near, slow: RF.slow, ms: +RF.ms.toFixed(3), calls: RF.calls, w: RF.rt ? RF.rt.width : 0, h: RF.rt ? RF.rt.height : 0, field: !!FT }),   // (tests)
+    _dmg: () => ({ pieces: DMG.pcs ? DMG.pcs.count : 0, shards: DMG.sh ? DMG.sh.m.count : 0, wheels: WHL.m ? WHL.m.count : 0, cosWheels: WHL.L.length, live: DMG.live, sparks: sparks ? sparks.n : 0, smoke: smoke ? smoke.n : 0 }),   // (tests)
   };
 })();
 
@@ -106719,7 +106736,7 @@ const Render2D = (() => {
     if (pit && pit.laneD) {
       const side = pit.side, hw = pit.laneHalfW;
       const ss = sampleS(pit.entryS, pit.exitS, 2).filter(s => pit.laneD(T.wrapS(s)) != null);
-      const lp = [], lin = [], lout = [];
+      const lin = [], lout = [];
       for (const s of ss) { const d = pit.laneD(T.wrapS(s)); lin.push(at(s, d - side * hw)); lout.push(at(s, d + side * hw)); }
       poly(S.lane, [...lin, ...lout.slice().reverse()]);
       line(S.laneLines, lin); line(S.laneLines, lout);
@@ -108810,29 +108827,6 @@ const HUD = (() => {
     if (gh && gh.visible !== false) h += 'g' + Math.round((gh.x || 0) * k) + ',' + Math.round((gh.z || 0) * k);
     return h;
   }
-  // each car's position (the player's in a white tag) beside its dot: the player first, then by position; a tag that would sit on
-  // an earlier one or outside the map tries the other sides of its dot, and is left out when none is free
-  function paintTags(g, G, M) {
-    const me = G.player, u = M.u, dot = 1.9 * u * M.k, fs = Math.max(9, Math.round(3.5 * u)), ph = fs + 2, pad = 3;
-    const cars = (G.cars || []).filter(c => c && !c.dnf && isNum(c.x) && isNum(c.z) && c.pos > 0 && !(G.race && G.race.qs && (c.qSt === 'garage' || c.qSt === 'parked')));
-    cars.sort((a, b) => (a === me ? -1 : b === me ? 1 : a.pos - b.pos));
-    g.font = '700 ' + fs + 'px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const placed = [];
-    const hit = r => placed.some(q => r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y);
-    for (const c of cars) {
-      const t = String(c.pos), w = Math.ceil(g.measureText(t).width) + 2 * pad, X = M.ox + c.x * M.sc, Y = M.oz + c.z * M.sc, d = dot + 2;
-      const cand = [[d, -ph / 2], [-d - w, -ph / 2], [-w / 2, -d - ph], [-w / 2, d], [d * 0.7, -d * 0.7 - ph], [-d * 0.7 - w, -d * 0.7 - ph], [d * 0.7, d * 0.7], [-d * 0.7 - w, d * 0.7]];
-      for (const [dx, dy] of cand) {
-        const r = { x: X + dx, y: Y + dy, w, h: ph };
-        if (r.x < 1 || r.y < 1 || r.x + w > M.w - 1 || r.y + ph > M.h - 1 || hit(r)) continue;
-        placed.push(r);
-        if (c === me) { g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect ? g.roundRect(r.x, r.y, w, ph, 2) : g.rect(r.x, r.y, w, ph); g.fill(); g.fillStyle = '#10131a'; g.fillText(t, r.x + w / 2, r.y + ph / 2 + 0.5); }
-        else { g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.85)'; g.strokeText(t, r.x + w / 2, r.y + ph / 2 + 0.5); g.fillStyle = '#e9edf3'; g.fillText(t, r.x + w / 2, r.y + ph / 2 + 0.5); }
-        break;
-      }
-    }
-  }
-
   // ---------- minimap, ZOOMED (heading-up): the player's car fixed in the centre pointing up, the circuit around it
   // (ZOOM_R m from the centre to the rim) turning and sliding under it, fading out to transparent towards the rim. The track (surface with
   // its width + edges, pit lane, Straight-mode zones, sector / start-finish lines) is built once per circuit as Path2D in
@@ -110073,12 +110067,6 @@ const HUD = (() => {
   }
   // ==================== end proximity arrows ====================
 
-  // (tests) the minimap's mode + the zoomed map's last transform: world (x, z) -> canvas px X = a*x - b*z + e, Y = b*x + a*z + f
-  function mapInfo() {
-    const a = Math.cos(ZM.rot) * ZM.k, b = Math.sin(ZM.rot) * ZM.k;
-    return { mode: MAP.mode, w: MAP.w, h: MAP.h, dpr: MAP.dpr, u: MAP.u, viewR: ZOOM_R, heading: ZM.h, k: ZM.k, rot: ZM.rot, cx: ZM.cx, cz: ZM.cz, a, b, e: ZM.e, f: ZM.f };
-  }
-
   // (tests, DOM-free) the timing panel's state without the DOM: frame = update's timing part + the player's sector / lap
   // events of that frame (st.delta: the live delta); view = the sector boxes
   const _int = {
@@ -110096,7 +110084,7 @@ const HUD = (() => {
     prox: () => (PX.s || []).map(s => ({ v: s.v, r: s.r, arm: s.arm, hit: s.hit, held: !!s.car, vis: s.vis, op: s.ov, red: s.or, bd: s.b * PX_DEG, x: s.x, y: s.y, th: s.th })),   // proximity arrows: eased opacity / red blend / bearing + what is written
   };
 
-  return { toggleMap: () => fmSet(!FM.open), zoomMap: d => fmZoom(d), init, update, setVisible, flash, onEvent, rewound, teamColor, teamColor2, teamBar, mapInfo, pauseMap, mapRC, outXY, ghostDot,
+  return { toggleMap: () => fmSet(!FM.open), init, update, setVisible, flash, onEvent, rewound, teamColor, teamColor2, teamBar, pauseMap, mapRC, outXY, ghostDot,
     qWeather, qTimeline, qWxHead, _int };   // (Q1 / Q2 / Q3: minute weather cells, session timeline, headline; the garage uses them too)
 })();
 
@@ -110142,7 +110130,7 @@ const Mobile = (() => {
     } catch (e) { /* private mode: defaults */ }
   }
 
-  let G = null, Game = null, M = null, layer = null, rotEl = null, promptEl = null, toastEl = null, wheelEl = null, dragKnob = null;
+  let G = null, Game = null, layer = null, rotEl = null, promptEl = null, toastEl = null, wheelEl = null, dragKnob = null;
   const E = {};                     // control elements by action
   const rects = {};                 // cached hit rects
   const ptrs = new Map();           // pointerId -> {x, y, drag, x0}
@@ -110649,7 +110637,7 @@ html.agp-touch .agp-rl-head kbd, html.agp-touch .agp-rl-head > em { display: non
   }
 
   function init(o) {
-    G = o.G; Game = o.Game; M = o.M;
+    G = o.G; Game = o.Game;
     if (TOUCH || ctlOn()) document.documentElement.classList.add('agp-touch');
     build();
     paintTilt();
@@ -110657,9 +110645,8 @@ html.agp-touch .agp-rl-head kbd, html.agp-touch .agp-rl-head > em { display: non
   return {
     init, merge, enableTilt, recenter,
     get touch() { return TOUCH; }, get active() { return ctlOn(); }, get shown() { return shown; },
-    get tiltState() { return tilt.state; }, tiltText, tiltHint, paintTilt, steerMode,
+    get tiltState() { return tilt.state; }, tiltHint, paintTilt,
     get debug() { return { shown, mode: steerMode(), tilt: { state: tilt.state, roll: +tilt.roll.toFixed(2), zero: +tilt.zero.toFixed(2) }, thr, brk, ptrs: ptrs.size, rects }; },
-    _orient: onOrient,   // tests: feed a DeviceOrientation-like {beta, gamma}
   };
 })();
 
@@ -110681,6 +110668,7 @@ const Menu = (() => {
     livery: '',      // custom livery id (livery.js; '' = race the chosen team's livery) - see "custom livery" below
     graphics: 'high', mirror: true, telemetry: false,   // telemetry: record the player's laps (Telemetry); default OFF since 2026-10-17 (user)
     maxFps: 60,   // frame rate limit: 30 | 60 | 120 | 0 = unlimited (main.js frame cap)
+    autoRes: false,   // auto resolution (render3d autoRes)
     reflections: 'auto',   // puddle reflections: 'auto' | 'on' | 'off' (render3d)
     fireworks: true,   // night races: fireworks from the winner's flag through the cool-down lap (render3d / fireworks.js)
     minimap: 'full',   // HUD minimap: 'full' (whole circuit) | 'zoom' (heading-up close-up around your car) | 'off'
@@ -110696,12 +110684,6 @@ const Menu = (() => {
     setupPick: {},   // the setup list entry last picked per circuit ({ trackId: 'eng' | 'base' | 'low' | 'high' | 's:<name>' }): its name shown while the wings still match
   };
   // the line under the Damage row (contact damage, damage.js): what each level does
-  const DMG_HELP = {
-    off: 'No damage: cars touch and bounce, nothing breaks.',
-    visual: 'Parts fly off and debris lands on the track, but the car drives the same.',
-    reduced: 'Contact damage at about 60 % of the hit: wings, floor, suspension and punctures change the handling; only big crashes retire a car.',
-    full: 'Full contact damage: a hard hit costs wing parts, a big crash is a retirement. New front wing in the pits ~9 s.',
-  };
   const OPT = {
     mode: [['race', 'QUICK RACE'], ['timetrial', 'TIME TRIAL'], ['championship', 'CHAMPIONSHIP'], ['freeroam', 'FREE ROAM']],
     laps: [3, 5, 10, 15, 20, 25].map(n => [n, String(n)]),   // (20: user 2026-10-28)
@@ -110824,7 +110806,7 @@ const Menu = (() => {
   }
   const gState = () => { try { return typeof G !== 'undefined' ? G : null; } catch (e) { return null; } };
 
-  let root = null, H = {}, S = clone(DEFAULTS), screen = null, helpOpen = false, lastG = null, wiped = false;   // (wiped: Clear all data under way)
+  let root = null, H = {}, S = clone(DEFAULTS), screen = null, helpOpen = false, wiped = false;   // (wiped: Clear all data under way)
   const E = {}, lists = {};
 
   // ---------- settings ----------
@@ -110856,6 +110838,7 @@ const Menu = (() => {
     s.reflections = pick(s.reflections, OPT.reflections, 'auto');
     s.fireworks = s.fireworks !== false;
     s.maxFps = pick(+s.maxFps, OPT.maxFps, 60);
+    s.autoRes = s.autoRes === true;
     s.teamIndex = Math.max(0, Math.min((typeof TEAMS !== 'undefined' ? TEAMS.length : 10) - 1, (s.teamIndex | 0)));
     s.livery = lvValid(s.livery);   // (a deleted / unknown custom livery: the team's own)
     if (!s.tyreAuto) { if (s.compound === 'M' || s.compound == null) s.compound = 'A'; s.tyreAuto = 1; }   // (once: the old default MEDIUM -> AUTO)
@@ -111191,6 +111174,7 @@ const Menu = (() => {
     { k: 'reflections', label: 'Puddle reflections', type: 'cycle', opts: OPT.reflections, tab: 'graphics' },
     { k: 'fireworks', label: 'Fireworks (night races)', type: 'toggle', tab: 'graphics' },   // after the winner's flag (render3d / fireworks.js)
     { k: 'maxFps', label: 'Frame rate limit', type: 'cycle', opts: OPT.maxFps, tab: 'graphics' },
+    { k: 'autoRes', label: 'Auto resolution (holds 60 fps)', type: 'toggle', tab: 'graphics', showIf: () => S.graphics !== 'low' },   // (a less sharp 3D picture while the frame rate is short; render3d autoRes)
     { k: 'volume', label: 'Master volume', type: 'slider', tab: 'audio' },
     { k: 'music', label: 'Music (menus · pause · results)', type: 'toggle', tab: 'audio' },
     { k: 'musicVolume', label: 'Music volume', type: 'slider', tab: 'audio' },
@@ -112118,7 +112102,7 @@ const Menu = (() => {
   const nextSetupName = id => { const L = (S.savedSetups && S.savedSetups[id]) || []; let k = L.length + 1; while (L.some(x => x.n === 'SETUP ' + k)) k++; return 'SETUP ' + k; };
 
   // readouts, all from the physics helpers: axle grip = CFG.perf.mu(load) × load with the setup's downforce / balance
-  const lapBase = typeof WeakMap === 'function' ? new WeakMap() : null, bestRw = new Map();
+  const lapBase = typeof WeakMap === 'function' ? new WeakMap() : null;
   function setupStats(st, tr, grip) {   // grip: the car's tyre grip now (pre-race; wet = lower), default dry
     const su = SU();
     if (!su) return null;
@@ -112136,18 +112120,6 @@ const Menu = (() => {
     return { a, b, kg: CFG.perf.downforce(V1, a.clK) / CFG.g, top, dTop: top - top0, lap,
       dfF: a.clK * a.bal / b.bal - 1, dfR: a.clK * (1 - a.bal) / (1 - b.bal) - 1,
       gF: h[0] / h0[0] - 1, gR: h[1] / h0[1] - 1, lF: l[0] / l0[0] - 1, lR: l[1] / l0[1] - 1 };
-  }
-  // the quickest rear wing on this circuit for a front wing (lap estimate), cached
-  function bestRear(tr, fw) {
-    const su = SU();
-    if (!tr || !su || !su.lapTime) return null;
-    const key = tr.id + ':' + fw;
-    if (!bestRw.has(key)) {
-      let best = null;
-      try { for (let rw = su.min; rw <= su.max; rw++) { const t = su.lapTime(tr, su.aero({ fw, rw })); if (!best || t < best.t - 1e-6) best = { rw, t }; } } catch (e) { best = null; }
-      bestRw.set(key, best);
-    }
-    return bestRw.get(key);
   }
   // plain-English handling line, e.g. "Sharper turn-in · lighter rear at speed · -2 km/h top speed"
   function handlingText(x) {
@@ -112170,7 +112142,6 @@ const Menu = (() => {
   const pct = (v, d = 1) => (v >= 0.0005 ? '+' : v <= -0.0005 ? '\u2212' : '±') + Math.abs(v * 100).toFixed(d) + '%';
   const sgn = (v, d = 0) => { const r = +v.toFixed(d); return (r > 0 ? '+' : r < 0 ? '\u2212' : '±') + Math.abs(r).toFixed(d); };
   const tone = v => (v > 0.0005 ? ' is-up' : v < -0.0005 ? ' is-dn' : '');       // direction (more / less)
-  const good = dt => (dt < -0.005 ? ' is-good' : dt > 0.005 ? ' is-bad' : '');   // lap time: quicker / slower
   // side view of the car: wing flaps steepen with the setting, arrows = downforce on each axle at 250 km/h, "aero wind" =
   // streamlines over / under both wings (turned up off the trailing edges, more with more wing) + the rear wing's wake.
   // Drawn to scale in metres (2022+ car: 3.5 m wheelbase, 18" wheels; 64 units / m). Each wing element hinges off the
@@ -112410,7 +112381,7 @@ const Menu = (() => {
     const id = setupTrackId(), st = getSetup(id), ti = trackInfo(id), x = setupStats(st, ti.track);
     const head = `<div class="agp-mn-ptitle">CAR SETUP <span>${esc(ti.name.toUpperCase())}</span></div>`;
     if (!x) return head + '<div class="agp-setup-feel">SETUP UNAVAILABLE</div>';
-    const team = teamObjNow(), a = x.a, b = x.b;
+    const team = teamObjNow();
     const wx = setupWx(id);   // (championship: that circuit's round)
     const eng = engineerText(id, ti.track, st, wx === 'wet' ? 1 : wx === 'damp' || wx === 'snow' ? 0.5 : 0, wx === 'dynamic' || wx === 'custom');
     return head +
@@ -113106,7 +113077,7 @@ const Menu = (() => {
     const L = g && g.track ? g.track.length : 0, ph = race.phase, pre = ph === 'grid' || ph === 'lights' || ph === 'quali' || !ph;
     const lead = order.find(c => !outC(c)) || order[0], fl = race.fastestLap;
     const ring = c => `<i class="agp-ring" style="--tc:${compColor(c)}">${esc(c)}</i>`;
-    const tm = x => (isNum(x) && x > 0 ? fmtT(x) : '\u2014'), sec = x => (isNum(x) && x > 0 ? x.toFixed(3) : '\u2014');
+    const tm = x => (isNum(x) && x > 0 ? fmtT(x) : '\u2014');
     const bar = (f, col) => `<s class="agp-pt-bar"><b style="width:${Math.round(U.clamp(f, 0, 1) * 100)}%;background:${col}"></b></s>`;
     const HD = { gaps: ['INTERVAL', 'GAP TO LEADER', 'LAP'], tyres: ['TYRE', 'AGE', 'WEAR', 'SETS USED'], stops: ['STOPS', 'LAST STOP', 'PIT LANE', 'STATUS'],
       battery: ['CHARGE', 'ENERGY', 'MODE'], pen: ['PENDING', 'SERVED', 'TOTAL'], laps: ['LAST LAP', 'BEST LAP', 'S1', 'S2', 'S3'] }[psView];
@@ -113147,7 +113118,6 @@ const Menu = (() => {
   // ---------- results ----------
   function showResults(G) {
     if (!root) return;
-    lastG = G;
     const race = (G && G.race) || {}, tr = (G && G.track) || {};
     const me = G && G.player;
     const tt = race.mode === 'timetrial' || (G && G.cars && G.cars.length < 2);
@@ -113601,7 +113571,6 @@ const Menu = (() => {
   }
   function preRace(kind, G, onContinue) {
     if (!root) return;
-    lastG = G;
     const race = (G && G.race) || {}, tr = (G && G.track) || {}, me = G && G.player;
     const grid = (race.grid && race.grid.length ? race.grid : race.order && race.order.length ? race.order : (G && G.cars) || []).slice();
     const q = race.quali, qt = q && Array.isArray(q.times) ? q.times : null;
@@ -113620,7 +113589,6 @@ const Menu = (() => {
     if (chR && chR.round < chR.rounds.length) bits.push('ROUND ' + (chR.round + 1) + ' / ' + chR.rounds.length);
     if (isNum(race.laps) && race.laps > 0 && race.laps < 999) bits.push(race.laps + ' LAPS');
     bits.push(kind === 'grid' ? (post ? 'STARTING ORDER FROM QUALIFYING' : qt ? 'QUALIFYING RESULT' : 'GRID ORDER') : qf ? qEntryTxt(race) : race.gridMode === 'quali' ? 'ONE-SHOT QUALIFYING NEXT' : race.gridMode === 'keep' ? 'STARTING ORDER FROM QUALIFYING' : race.gridMode === 'random' ? 'RANDOM GRID' : '');
-    const w = G && G.weather;
     E.rsSub.textContent = bits.filter(Boolean).join('  \u00b7  ');
 
     const myIdx = rows.findIndex(r => r.car === me);
@@ -113780,7 +113748,7 @@ const Menu = (() => {
   let preStrat = null;    // the pre-race screen's ENTRY LIST / STRATEGY switch (the tower key), null without the STRATEGY view
 
   // ---------- time trial garage (car parked in its box): session laps by run + next tyres / wings ----------
-  let garageGoFn = null, garageQuitT = 0;
+  let garageQuitT = 0;
   // time-trial garage BACK TO MENU (top left button, Esc): the first press arms it ("QUIT TIME TRIAL? PRESS AGAIN", 3.5 s), the second quits to the menu
   function garageQuit() {
     if (screen !== 'garage' || E.menu.dataset.q || !E.rsBack.classList.contains('on')) return;
@@ -113833,7 +113801,6 @@ const Menu = (() => {
   }
   function showGarage(G, onGo) {
     if (!root || !G || !G.race) return;
-    lastG = G;
     const race = G.race, tr = G.track || {}, me = G.player || {}, tid = tr.id || S.trackId;
     E.rsTitle.textContent = 'GARAGE';
     const nRuns = (race.runs && race.runs.length) || 1;
@@ -113877,10 +113844,8 @@ const Menu = (() => {
     const go = () => {
       if (done || screen !== 'garage') return; done = true; sfx('start');
       const st = getSetup(tid);
-      garageGoFn = null;
       if (onGo) onGo({ compound: comp, fw: st.fw, rw: st.rw });
     };
-    garageGoFn = go;
     const items = [{ k: 'tyre', type: 'tyre', el: tp, act: go, step: d => { const i = ids.indexOf(comp), j = ((i + d) % ids.length + ids.length) % ids.length; if (j !== i) { comp = ids[j]; paint(); sfx('change'); } } }];
     tp.querySelectorAll('.agp-tp-chip').forEach(ch => ch.addEventListener('click', ev => { ev.stopPropagation(); comp = ch.dataset.c; paint(); setFocus('garage', 0, false); sfx('change'); }));
     if (sb) {   // FRONT / REAR WING rows (as on the setup screen): saved as this circuit's setup, fitted when leaving
@@ -114138,7 +114103,6 @@ const Menu = (() => {
   }
   function showQualiGarage(G, ctl) {
     if (!root || !G || !G.race || !G.race.qs || !G.track) return;
-    lastG = G;
     const race = G.race;
     if (QG.race !== race) { QG.race = race; QG.comp = null; }
     QG.G = G; QG.ctl = ctl || qCtlSP(G); QG.mode = ''; QG.t = 0; QG.wxT = 0; QG.msg = ''; QG.first = true;
@@ -114295,7 +114259,6 @@ const Menu = (() => {
   const RCS = { G: null, ctl: null, t: 0, mt: 0, raf: 0, first: false };
   function showRaceControl(G, ctl) {
     if (!root || !G || !G.race || !G.track) return;
-    lastG = G;
     RCS.G = G; RCS.ctl = ctl; RCS.t = 0; RCS.first = true;
     rsPick = null;
     E.rsTitle.textContent = 'RACE CONTROL';
@@ -114391,7 +114354,6 @@ const Menu = (() => {
   const RFS = { G: null, ctl: null, t: 0, mt: 0, raf: 0, first: false, comp: null };
   function showRedFlag(G, ctl) {
     if (!root || !G || !G.race || !G.track) return;
-    lastG = G;
     RFS.G = G; RFS.ctl = ctl; RFS.t = 0; RFS.first = true; RFS.comp = ctl.tyre();
     rsPick = null;
     E.rsTitle.textContent = 'RED FLAG';
@@ -114592,7 +114554,6 @@ const Menu = (() => {
   // ---------- session result: classification of session idx (knocked out: on to the grid, or watch the rest) ----------
   function showQualiResult(G, idx, onContinue, onWatch, opts) {   // (opts.mp: multiplayer)
     if (!root || !G || !G.race || !G.race.qs) return;
-    lastG = G;
     const qs = G.race.qs, me = G.player, n = sNames(qs), k = qs.fmt.k, last = idx >= k - 1, rows = qRows(G, idx), tr = G.track || {};
     const myI = me ? rows.findIndex(r => r.id === me.id) : -1, cut = qCut(qs, idx), ko = !!me && me.qOut === idx, spec = !!me && me.qOut >= 0 && me.qOut < idx;
     rsPick = null;
@@ -115344,13 +115305,6 @@ const Menu = (() => {
   // a text box in the editor still focused (pointerdown on a row keeps the focus) is committed to ITS livery before
   // another one is shown: else its blur wrote the typed name over the next livery (two with the same name)
   function lvBlur() { const a = document.activeElement; if (a && a.tagName === 'INPUT' && LE.list && (LE.list.contains(a) || a === LE.hex)) a.blur(); }
-  function lvEdit(id) { const d = LV().get(id); if (d) { lvBlur(); lvCur = d; lvHSV = null; lvNote = ''; lvDirty(); } }
-  function lvAdd(d) {
-    if (!d) { lvNote = 'ALL ' + LV().MAX + ' PLACES USED · DELETE ONE FIRST'; lvNoteT = performance.now(); lvPaint(); return sfx('move'); }
-    lvBlur();
-    lvCur = d; lvHSV = null; lvNote = 'NEW LIVERY: ' + d.name.toUpperCase(); lvNoteT = performance.now(); lvDirty(); sfx('select');
-    setFocus('livery', 0, true);
-  }
   // ---------- delete (with a confirm): the editor's DELETE row, the × on a saved livery's card (TEAM step), DEL on it ----------
   // Racing it now (settings.livery): your car goes back to its team's livery. A season started with it keeps its own copy
   // (champ.livery, Livery.forSession), so nothing in a season changes. Multiplayer: net.js falls back to the team's livery.
@@ -115816,7 +115770,7 @@ const Menu = (() => {
   }
 
   return { init, showMain, showSetup, homeGroup: g => showHome(g),   // (homeGroup: 'race' | 'garage' | null, the home screen on that group; tests)
-            showPause, showResults, showEntryList, showGrid, titleBanner, showChampFinal, showGarage, hide, visible, settings: () => clone(S), setupBox, remember, liveryBg: swPat,   // (swPat: the livery-card background, also the lobby's LIVERY tab)
+            showPause, showResults, showEntryList, showGrid, titleBanner, showGarage, hide, visible, settings: () => clone(S), setupBox, remember, liveryBg: swPat,   // (swPat: the livery-card background, also the lobby's LIVERY tab)
     showQualiGarage, showQualiResult,   // Q1 / Q2 / Q3: the garage (ctl: the single-player default, or net.js'), a session's result
     showRaceControl,   // a DNF in a single-player race: the race control screen (ctl: { speed(k?), skip() })
     showRedFlag,   // the red flag's suspension screen (ctl: { tyre(c?), resume(), mp })
@@ -116812,7 +116766,6 @@ const SFX = (() => {
     get context() { return ctx; },
     get stats() { return inst ? Object.assign({ errors, lastError, state: ctx.state, time: ctx.currentTime }, inst.stats) : { errors, lastError }; },
     // tests: build an independent instance on any (e.g. Offline) AudioContext
-    _create: (c, o) => build(c, (o && o.dest) || c.destination, o || {}),
     _inst: () => inst,
   };
 })();
@@ -117220,7 +117173,7 @@ const Music = (() => {
     init, update,
     get ready() { return !!inst; }, get mode() { return mode; }, get playing() { return !!inst && inst.running; },
     get stats() { return inst ? Object.assign({ mode, want, level: inst.level, timer: !!timer, ticks, errors, lastErr }, inst.stats, inst.pos) : null; },
-    _create: create, _render, _variation: makeVariation, _lead: leadLine, PROGS, SECS, BPM,
+    _render, SECS,
   };
 })();
 
@@ -117360,8 +117313,7 @@ const Input = (() => {
     return out;
   }
 
-  function isDown(code) { return down.has(code); }
-  return { init, poll, isDown,
+  return { init, poll,
     // key bindings: ACTIONS [{id, group, label, keys}], GROUPS [[id, title]], bindings() / setBindings(map) / defaults(),
     // is(action, code), codes(action), actionOf(code), keyName(code), label(action), rev (bumped on every change)
     // shares(a, b): the two actions may hold the same key (a key belongs to one action otherwise)
@@ -117753,9 +117705,9 @@ html.agp-touch .agp-hud .agp-eng-pop { left: auto; right: .8em; top: 38%; bottom
     return set(G, 'engVoice', true) !== false && speak(G, m);
   }
 
-  return { init, update, logHTML, voiceOptions, test, COL, ICON,
-    radioOpen: () => R.open, radioHold: () => holdStart('touch'), radioRelease: () => holdEnd('touch'), openRadio, closeRadio, ask,
-    get speechAvailable() { return !!SS(); }, get voice() { return voiceSel ? voiceSel.name : null },
+  return { init, update, logHTML, voiceOptions, test, COL,
+    radioOpen: () => R.open, radioHold: () => holdStart('touch'), radioRelease: () => holdEnd('touch'), closeRadio, ask,
+    get voice() { return voiceSel ? voiceSel.name : null },
     show: (m) => show(Object.assign({ pri: 1, cat: 'info' }, m), false) };   // (tests / previews)
 })();
 
@@ -117790,7 +117742,7 @@ const Net = (() => {
     cpu: { frame: 0, post: 0, msg: 0, tick: 0, frames: 0 } };   // (ms spent in networking code, for profiling)
   let S = null;                   // NetCore session while racing
   let pending = null;             // setup waiting for startSession's hook
-  let root = null, E = {}, scr = null, toastT = 0, lastSetup = null, lbShown = false, statsT = 0;
+  let root = null, E = {}, scr = null, toastT = 0, lastSetup = null, statsT = 0;
   const sbuf = new DataView(new ArrayBuffer(NC.STATE_LEN));
 
   function load() {
@@ -118054,7 +118006,6 @@ const Net = (() => {
     if (S.mode === 'race' && !S.sched) flash('WAITING FOR THE OTHER DRIVERS', 'THE LIGHTS START WHEN EVERYONE HAS LOADED', '#ffffff', 25, 'mpwait');
     if (S.free) flash('MULTIPLAYER FREE ROAM', 'CONTACT ON · OUT THROUGH THE MARSHAL GAPS · R: BACK TO THE TRACK', '#8fd3ff', 6);
     else if (S.mode === 'timetrial') flash('MULTIPLAYER TIME TRIAL', 'THE OTHERS ARE LIVE GHOSTS · G: CHASE A LEADERBOARD GHOST', '#27d7f5', 5);
-    lbShown = false;
   }
   function endSession(keepRoom) {
     if (S && S.mode === 'timetrial') send({ t: 'ttleave' });
@@ -118413,7 +118364,6 @@ const Net = (() => {
       `<div class="agp-net-lbr${r.pid === C.id ? ' is-me' : ''}${r.pid === S.chasing ? ' is-chase' : ''}${off[i] ? ' is-off' : ''}" data-pid="${r.pid}"><span>${i + 1}</span><i style="background:${tcol(teamOfP(r))}"></i><b><span>${esc(String(r.name).toUpperCase())}</span>${off[i] ? SIG_OFF : ''}</b><em>${i ? '+' + (r.best - best).toFixed(3) : fmtT(r.best)}</em></div>`).join('');
   }
   // dev tools (devtools.js; the host's Tab keys in the dev overlay): 'devn' {op, id, txt, loc, k, you} / 'devr' {op, why}
-  function devCmd(op, id, pid) { return send({ t: 'devc', op, id: id != null ? id : -1, pid: pid != null ? pid : undefined }); }
   function devNote(m, rej) {
     const D = api && api.M && api.M.dev, T = typeof DevTools !== 'undefined' ? DevTools : null, G = api && api.G;
     if (!rej && m.op === 'kick' && m.you) {   // (this client was kicked: out of the session and the room)
@@ -118557,7 +118507,6 @@ const Net = (() => {
   const autoMemo = {};   // (per weather mode: the lobby asks on every update)
   const autoTyre = w => { if (w === 'dynamic' || w === 'custom' || typeof Weather === 'undefined' || !Weather.startChoice) return null; if (w in autoMemo) return autoMemo[w]; try { return (autoMemo[w] = Weather.startChoice(Weather.create({ mode: w || 'dry' }), { slick: 'M' })); } catch (e) { return null; } };
   const TYRES = { S: 'SOFTS', M: 'MEDIUMS', H: 'HARDS', I: 'INTERS', W: 'WETS' };
-  const tyreLabel = (c, w) => (c === 'A' || !c ? 'AUTO · ' + (autoTyre(w) ? TYRES[autoTyre(w)] : 'FROM THE FORECAST') : (COMPS.find(x => x[0] === c) || COMPS[0])[1]);
   // START TYRE is fitted exactly as picked (race and time trial): a note when it doesn't suit the room's weather
   const tyreWarn = (c, w) => { if (c === 'A' || !c) return ''; const wetT = c === 'I' || c === 'W', msg = !wetT && (w === 'wet' || w === 'damp' || w === 'snow') ? `SLICKS ON A ${w === 'snow' ? 'DAMP' : w.toUpperCase()} TRACK` : wetT && w === 'dry' ? 'WET-WEATHER TYRES ON A DRY TRACK' : '';
     return msg ? `<p class="agp-net-tyw">${msg} · YOU START ON WHAT YOU PICK</p>` : ''; };
@@ -118572,7 +118521,7 @@ const Net = (() => {
   // rewritten while a mouse button / finger is down on the lobby (the click lands on the element it started on); one
   // delegated click handler on the root. Local changes (a tab, a setting, your car) are drawn at once, before the server's
   // room message confirms them.
-  let tab = 'ov', held = 0, pendR = false, emoOpen = false, numErr = '', lockOn = false, pinFor = '', roomList = null, browseT = 0, skelKey = '';
+  let tab = 'ov', held = 0, pendR = false, emoOpen = false, numErr = '', lockOn = false, pinFor = '', roomList = null, skelKey = '';
   const regC = {};
   const TABS = [['ov', 'RACE OVERVIEW'], ['lv', 'LIVERY']], HTABS = [['track', 'TRACK'], ['field', 'FIELD'], ['rules', 'RULES'], ['wx', 'WEATHER']];
   const ROW_TAB = { mode: 'track', trackId: 'track', layout: 'track', laps: 'track', humanSlots: 'field', aiCount: 'field', difficulty: 'field', grid: 'field', qualiLen: 'field', qualiQ1: 'field', qualiQ2: 'field', qualiQ3: 'field',
@@ -118636,7 +118585,7 @@ const Net = (() => {
       if (scr === 'room') { if (confirmLeave()) { leave(); render(); } } else closeLobby();
     }, true);
     // OPEN ROOMS: asked for while the join screen is up (the server answers with its list)
-    browseT = setInterval(() => { if (scr === 'connect' && C.state === 'open' && !C.room && !document.hidden) send({ t: 'rooms' }); }, 2500);
+    setInterval(() => { if (scr === 'connect' && C.state === 'open' && !C.room && !document.hidden) send({ t: 'rooms' }); }, 2500);
   }
   // LEAVE ROOM asks once more ("PRESS AGAIN TO LEAVE" on the button for 2.5 s); cleared on leaving / hosting / joining
   let leaveArm = 0, armT = 0, srvOpen = false;
@@ -119466,12 +119415,11 @@ const Net = (() => {
   return { init, sessionHook, tick, afterStep, frame, postRender, live, onQuit, onRestart, menuItem, openLobby, onReset, redTyre, redWings, retire,
     mode: () => (S ? (S.free ? 'freeroam' : S.mode) : null),   // the multiplayer session's mode ('race' / 'timetrial' / 'freeroam'), null outside one
     // tests / console
-    connect, host, join, setReady, setMe, setRoomSettings, start, leave, emote, honk, chaseNext, core: NC, devCmd,
+    connect, host, join, setReady, setRoomSettings, start, leave, emote, honk, chaseNext, core: NC,
     qReturn, qCanReturn, get qScreen() { return Q.scr; },   // qualifying: pause menu RETURN TO GARAGE (main / menu), the screen up (tests)
     get state() { return { conn: C.state, url: C.url, id: C.id, ping: C.clock.ping, off: C.clock.off, room: C.room, err: C.err, cerr: C.cerr, bytesIn: C.bytesIn, bytesOut: C.bytesOut, secs: (nowMs() - C.t0) / 1000, cpu: C.cpu }; },
-    resetStats() { C.bytesIn = C.bytesOut = 0; C.t0 = nowMs(); C.cpu = { frame: 0, post: 0, msg: 0, tick: 0, frames: 0 }; },
     get session() { return S; }, get inQuit() { return inQuit; },
-    joinRid, get lobby() { return { tab, rooms: roomList, numErr, emo: emoOpen, pin: pinFor }; },   // (tests: the room browser / lobby tabs)
+    get lobby() { return { tab, rooms: roomList, numErr, emo: emoOpen, pin: pinFor }; },   // (tests: the room browser / lobby tabs)
     forecast: st => { const h = forecastHTML(st); return { html: h, W: fcMemo.W, sg: fcMemo.sg }; },   // (tests: the lobby's race forecast for room settings st)
     dropForTest() { if (C.ws) C.ws.close(); },   // (tests: a dropped connection; the client reconnects by itself)
   };
@@ -119729,7 +119677,7 @@ html.agp-touch #agp-reel .rl-bar button small{display:none}
 // Pages: always a header (fps, frame split, draw calls, resolution, preset, heap, build, screen, seeds); race CAR / AI / WEATHER /
 //   PIT, qualifying QUALI / CAR / WEATHER, menus MENU, results DOTD / INPUTS / POINTS / CLASS / TITLE, NET while connected.
 const DevInfo = (() => {
-  let G = null, M = null, params = null, el = null, on = false;
+  let G = null, M = null, el = null, on = false;
   const RING = 600;                                    // frames of history (10 s at 60 fps): average fps, 1 % low
   const ring = new Float32Array(RING), scratch = new Float32Array(RING);
   let rn = 0, rIdx = 0, frames = 0, lastN = 0, lastT = 0, fpsNow = 0, nextT = 0;
@@ -119751,7 +119699,7 @@ const DevInfo = (() => {
 
   // ---------------------------------------------------------------- hooks
   function init(g, m, p) {
-    G = g; M = m; params = p;
+    G = g; M = m;
     addEventListener('keydown', e => {   // (capture: before the game's keys - Tab+W is the weather, not the throttle)
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) return;
       if (e.code === 'Tab') { if (on) { e.preventDefault(); e.stopImmediatePropagation(); tabDn = true; } return; }   // (the modifier: no focus jumps)
@@ -120279,11 +120227,9 @@ const DevInfo = (() => {
 
   return {
     init, event, frame, toggle, note,
-    _tool: (op, car, pid) => run(op, car, pid), _devLog: () => devLog,   // (tests)
     get on() { return on; },
     get page() { return pageName; },
-    _build: () => { try { return build(); } catch (e) { return 'ERR ' + e.stack; } },   // (tests)
-    _log: () => log,
+    _build: () => { try { return build(); } catch (e) { return 'ERR ' + e.stack; } },
   };
 })();
 
@@ -120304,6 +120250,7 @@ const Game = (() => {
     grid: 'choose', gridPos: 7, playerName: 'Player', playerNumber: 7, timeOfDay: 'dynamic', todTo: 'none', todMins: 20, weather: 'dry', penalties: true, investigations: true, graphics: 'high', mirror: true,   // (investigations: race.js penalise)
     grassSlip: 0.8,   // grass slipperiness 0..1 (Settings > Rules; CFG.grass: 0 = grips like the track, 0.8 = standard, 1 = 15 % less grip)
     maxFps: 60,   // frame rate limit: 30 | 60 | 120 | 0 = unlimited (frame cap below)
+    autoRes: false,   // auto resolution: the 3D picture gets less sharp while the frame rate is short (render3d autoRes)
     reflections: 'auto',   // wet-track puddle reflections: 'auto' | 'on' | 'off' (render3d)
     fireworks: true,   // night races: fireworks from the winner's flag through the cool-down (Settings > Graphics; render3d / fireworks.js)
     minimap: 'full',   // HUD minimap: 'full' | 'zoom' (heading-up, around the player) | 'off' (Settings > Display; hud.js)
@@ -120316,7 +120263,7 @@ const Game = (() => {
     setups: {},   // car setup per circuit { trackId: { fw, rw } } (CFG.setup; missing = baseline 6 / 6), player's car only
     // race engineer (engineer.js / engineer_ui.js, docs/ENGINEER.md): on/off, voice, on-screen callouts, how much it talks
     engineer: true, engVoice: true, engVisual: true, engPopups: true, engVerbosity: 'normal', engVoiceVol: 1, engVoiceName: '',
-    damage: 'reduced',   // contact damage 'off' | 'visual' | 'reduced' | 'full' (damage.js; only with its flag on: ?damage)
+    damage: 'reduced',   // contact damage 'off' | 'visual' | 'reduced' | 'full' (damage.js; ?damage=0 hides it)
     raceControl: { on: true, yellow: true, vsc: true, sc: true, red: true, freq: 'realistic', fail: true, crash: 'normal', avoid: true },   // (crash / avoid: AI crashes, CFG.aiCrash)   // race control (racecontrol.js; Settings > Rules)
   };
   const VIEWS = ['chase', 'cockpit', 'tcam', 'top'];
@@ -120491,10 +120438,10 @@ const Game = (() => {
     M.awards = typeof Awards !== 'undefined' ? Awards : null;   // Driver of the Day + championship title maths (awards.js)
     M.honk = typeof Honk !== 'undefined' ? Honk : null;   // honk (H key): points / levels / sounds (honk.js, localStorage 'apexgp.honk')
     if (M.honk) { try { M.honk.init(localStorage); M.honk.attach({ G, Game, M }); } catch (e) { M.honk = null; } }
-    M.reel = typeof Reel !== 'undefined' ? Reel : null;         // highlight reel recorder (reel.js; off unless its flag: ?reel)
+    M.reel = typeof Reel !== 'undefined' ? Reel : null;         // highlight reel recorder (reel.js; on by default; ?reel=0 turns it off)
     M.reelUI = typeof ReelUI !== 'undefined' ? ReelUI : null;   // ... its playback from the results page (reel_ui.js)
     if (M.reelUI) { try { M.reelUI.init(); } catch (e) { M.reelUI = null; } }
-    // contact damage (damage.js): the feature is on (the Damage setting, default OFF, picks the level); ?damage=0 hides it (localStorage apexgp.damage)
+    // contact damage (damage.js): the feature is on (the Damage setting, default REDUCED, picks the level); ?damage=0 hides it (localStorage apexgp.damage)
     M.damage = typeof Damage !== 'undefined' ? Damage : null;   // (Game.modules.damage: tests)
     M.rc = typeof RaceControl !== 'undefined' ? RaceControl : null;
     M.roam = typeof Roam !== 'undefined' ? Roam : null;   // (Game.modules.roam: free roam's world, tests)   // (Game.modules.rc: race control, tests)
@@ -120984,6 +120931,7 @@ const Game = (() => {
     if (wiping) return;   // (Clear all data: the page reloads)
     requestAnimationFrame(frame);
     if (capSkip()) return;   // (PERF: frame cap)
+    G.rawDt = lastT ? (now - lastT) / 1000 : 0;   // (s, not capped: auto resolution)
     const dt = Math.min(0.1, lastT ? (now - lastT) / 1000 : 1 / 60);
     lastT = now;
     G.frameDt = dt;
@@ -121020,6 +120968,10 @@ const Game = (() => {
         if (G.track) {
           const r = G.view === 'top' && M.r2d ? M.r2d : M.r3d;
           const rd = r ? drawDue(r, now, dt) : -1;   // (PERF: idle views draw less)
+          if (rd >= 0 && r === M.r3d && r.autoRes && PF.mode === 'full' && !rp && !G.attract && !G.paused && G.race && G.race.phase === 'racing') {   // (PERF: auto resolution)
+            const cap = +(G.settings.maxFps == null ? 60 : G.settings.maxFps);
+            r.autoRes(!!G.settings.autoRes, G.rawDt, cap > 0 ? Math.min(60, cap) : 60);
+          }
           if (rd >= 0 && !((RCD.open || RFS.open) && !G.paused)) r.render(G, rd);   // (the race control / red-flag screen covers the view: not drawn)
         }
         if (M.net) M.net.postRender(G, dt);   // multiplayer: name tags, ping, leaderboard
@@ -121522,6 +121474,6 @@ window.G = G; window.Game = Game;   // debugging / headless tests
 Game.boot();
 
 </script>
-<!-- Apex GP build 2026-12-30 17:53 -->
+<!-- Apex GP build 2027-01-01 10:12 -->
 </body>
 </html>

@@ -964,7 +964,7 @@ const Livery = (() => {
   const champTeam = (champ, ti) => (champ && champ.livery && isNum(champ.team) && (ti | 0) === (champ.team | 0) ? team(champ.livery)
     : (typeof TEAMS !== 'undefined' && TEAMS[ti]) || null);
 
-  return { KEY, MAX, NAME_MAX, PATTERNS, IDS, PRESETS, SPOTS, SPOT_IDS, SP_N, SP_D, SP_Z, cleanSp, clean, hex, team, list, get, save, remove, duplicate, create, freeName, forSession, patch, champTeam, pickSlot,
+  return { KEY, MAX, NAME_MAX, PATTERNS, IDS, PRESETS, SPOTS, SPOT_IDS, SP_N, cleanSp, clean, hex, team, list, get, save, remove, duplicate, create, forSession, patch, champTeam, pickSlot,
     reload: () => { mem = null; return list(); } };   // (tests: re-read storage)
 })();
 
@@ -13377,11 +13377,11 @@ const Weather = (() => {
   }
 
   return {
-    todPath, todProgress, todPhase, TOD_PH, TOD_TO, trackTod, trackTodTo, sessionTod, skip,
-    MODES, LV, WHEN, snowAt, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
-    allowed, category, gripAt, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
+    todPath, todProgress, todPhase, TOD_PH, TOD_TO, sessionTod, skip,
+    LV, WHEN, snowAt, create, bind, step, forecast, probRain, windows, slots, rainIn, wetAhead, plan, bestNow, startChoice, odds,
+    allowed, category, crossovers: () => { tables(); return { I: CROSS.I, W: CROSS.W }; }, wetStep, eqW,
     rainLabel, trackLabel, nowKind, kindOf, iconSVG, cat, now, winSize, RAIN_T,
-    outlook, lapPace, trackLaps, cellAt, tyreWindowHTML, lapFactor: lapF,
+    outlook, lapPace, cellAt, tyreWindowHTML, lapFactor: lapF,
     wetAt, wetAxle, waterAt, lookAt, fieldResync, fieldReset, FIELD: { C: FC, MAX: F_MAX, UPD: F_UPD },
     advance, createQuali, outlookT,   // qualifying (quali.js): time clock, break skip / instant simulation, the session strip
   };
@@ -14937,7 +14937,7 @@ const Physics = (() => {
 ;
 // ===== damage.js
 // Apex GP — contact damage (logic, DOM-free: runs in Node, the browser and the multiplayer server). Declares only `Damage`.
-// Behind a feature flag (Damage.enabled, default false; main: ?damage / localStorage apexgp.damage). Off: world.damage is
+// Behind a feature flag (Damage.enabled: false in this file, main turns it on; ?damage=0 / localStorage apexgp.damage hide it). Off: world.damage is
 // null, Physics keeps its old two-circle contacts and nothing here runs (race_mock identical).
 // On: world.damage = Damage.world(level) (settings.damage 'off' | 'visual' | 'reduced' | 'full', races and qualifying: Q1 / Q2 / Q3
 // and one-shot, HANDOFF "Damage in qualifying"; not time trial). Physics then
@@ -15502,7 +15502,7 @@ const Damage = (() => {
 
   return {
     get enabled() { return enabled; }, set enabled(v) { enabled = !!v; },
-    P, VIS, LEVELS, TH, TERM, CAR, DEBRIS, STAGE, BEND, SNAP, OFF, WH, stageOf, cornerStage, csOf, wheelFly, world, worldFor, live, ensure, any, major, derive, fx, hit, carStep,
+    P, VIS, LEVELS, TH, CAR, DEBRIS, STAGE, BEND, SNAP, OFF, WH, stageOf, cornerStage, csOf, wheelFly, world, worldFor, live, ensure, any, major, derive, fx, hit, carStep,
     seen, raceStep, dropDebris, clearDebris, pitRepair, repair, fixAll, wantPit, retireInput, pack, unpack, packDebris, unpackDebris, list, rnd,
   };
 })();
@@ -15554,7 +15554,7 @@ const RaceControl = (() => {
   // phase 2: posts <= POST_MAX m apart (>= POST_MIN), a GAP_W m gap in the wall GAP_OFF m past each post; vehicle depots
   // >= DEP_GAP m apart per side; speeds (m/s): marshals running / pushing a car, vehicles on the service road / off it /
   // towing, crane truck, sweeper; job phase modes (M)
-  const POST_MAX = 135, POST_MIN = 70, GAP_W = 5, GAP_OFF = 6, DEP_GAP = 800, DEP_MAX = 700, ROAD = 4.5;
+  const POST_MAX = 135, POST_MIN = 70, GAP_W = 5, GAP_OFF = 6, DEP_MAX = 700, ROAD = 4.5;
   // a post: POST_OUT m behind the barrier, then out by POST_EX m / along by POST_DS m until clear of every run-off
   const POST_OUT = 1.2, POST_EX = [0, 1, 2.5, 5, 8, 12, 18, 25], POST_DS = [0, 3, -3, 6, -6, 10, -10, 15, -15];
   // (user 2026-10-25, faster marshal work: was run 4.5, push 2.0, road 11, off 6, tow 4, crane 9, sweep 4, sweepRoad 15)
@@ -17408,7 +17408,7 @@ const RaceControl = (() => {
   // every step under the VSC: each car's delta cs.vD (s; + = slower than the minimum: fine), cs.vU (the same, never capped:
   // tests), a human under -DTOL at a zone end: an offence (then its delta from 0 again); the green at the end
   function vscStep(G, race, rc, Lo, H, dt) {
-    const T = G.track, t = race.t;
+    const t = race.t;
     if (rc.vs === 2 && t >= rc.vsEnd) {
       rc.vs = 0; rc.vsEnd = 0; rc.rev++;
       for (let z = 0; z < rc.n; z++) rc.gT[z] = t + 8;
@@ -17983,8 +17983,8 @@ const RaceControl = (() => {
     }
   }
 
-  function leaderOf(race) {
-    for (const c of race.order) if (c._race && !c.finished && !c.dnf && !c.retired && !c.kinematic && !c.inPitLane && !c._race.pit) return c;
+  function leaderOf(race, G) {
+    for (const c of race.order) if (c._race && !c.finished && !c.dnf && !c.retired && !c.kinematic && !c.inPitLane && !c._race.pit && !exitRoad(G, c)) return c;
     return null;
   }
   // the race level reached the SC (rc.lvl >= LV.sc): deploy it (a VSC running turns into it); the level dropped: the track
@@ -18028,7 +18028,7 @@ const RaceControl = (() => {
   // after SC_HL laps of it
   const SC_M = 3, SC_HW = 3, SC_HL = 1.3, SDK_MIN = 0.6, SC_BTW = 150;
   function scCall(G, race, rc, Lo) {
-    const T = G.track, L = T.length, lp = leaderOf(race);
+    const T = G.track, L = T.length, lp = leaderOf(race, G);
     if (!lp) return 1;
     const tr = refLap(T, Infinity), vq = tr / Math.max(20, race.lapTimeEst || tr), vc = vscCap(T, tr);
     const X = Lo.deploy, dL = T.wrapS(X - lp.s), ref = refTo(T, vc, vq, lp.s, X), bank = D0 - 0.2, need = scLaneT(T, Lo) + SC_M + bank;
@@ -18076,7 +18076,7 @@ const RaceControl = (() => {
     return e;
   }
   const byId = [];
-  const _ch = [];
+  const _ch = [], _cn = [];
   // one step of a car's SC delta (the SC on its way out / an incident zone while catching it): cs.dE counts its starts (a
   // client's own follower restarts with it)
   function scDelta(G, race, rc, Lo, H, dt, c, cs) { if (cs.vN !== rc.vsN) cs.dE = (cs.dE | 0) + 1; deltaCar(G, race, rc, Lo, H, dt, c, cs, false, 'scd'); }
@@ -18115,7 +18115,7 @@ const RaceControl = (() => {
     for (const c of G.cars) byId[c.id] = c;
     // 1. the SC left its spot when it was called (scDeploy; user 2026-10-20: at once, never held at the exit); on the track
     // the delta's share is back to 1
-    const lp = leaderOf(race);
+    const lp = leaderOf(race, G);
     if (rc.sp === 1 && V.st === 0 && !rc.inL) { vehOut(T, Lo, V); rc.rev++; rc.log.push([+t.toFixed(2), 'scOut', -1, lp ? lp.id : -1]); }   // (a fallback: a state restored)
     if (V.st === 2 && rc.sdk !== 1) { rc.sdk = 1; rc.vf = VC_K * rc.vq; rc.rev++; }
     if (race.leaderLap > rc.scLp) { if (rc.sp <= 2) rc.scL += race.leaderLap - rc.scLp; rc.scLp = race.leaderLap; }
@@ -18137,38 +18137,43 @@ const RaceControl = (() => {
     _ch.sort((a, b) => a._scB - b._scB);
     let prevB = 0, prevId = -1, first = true;
     rc.lg = 0;
+    _cn.length = 0;   // (the cars counted as ahead so far, in road order)
     for (const c of _ch) {
-      const cs = rc.cs[c.id], b = c._scB, R = c._race;
+      const cs = rc.cs[c.id], b = c._scB, R = c._race, px = exitRoad(G, c);
+      // (user 2026-12-31) the car it follows: the nearest ahead on the track - not one still on the pit exit road (that one joins
+      // the queue at the pit exit line), nor one that owes it the place (it goes by it and closes up on the next)
+      prevB = 0; prevId = -1; first = true;
+      for (let k = _cn.length - 1; k >= 0 && first; k--) if (!owes(rc, _cn[k], c)) { prevB = _cn[k]._scB; prevId = _cn[k].id; first = false; }
       // passing (waved past the SC / a lapped car): until PASSED m ahead of the SC, then catching up
       if (cs.sx === N) {
         if (on && cs.pb < 200 && b > L - 200) cs.sxA = 1;
         cs.pb = b;
         if (cs.sxA && L - b >= PASSED) { cs.sx = 0; cs.sm = 5; cs.pdT = t; rc.log.push([+t.toFixed(2), 'passed', -1, c.id]); }
-        else { cs.sm = 3; scZone(G, race, rc, Lo, H, dt, c, cs, 3); if (!first) { prevB = b; prevId = c.id; } continue; }   // (the cars behind follow it: they don't pass it)
+        else { cs.sm = 3; scZone(G, race, rc, Lo, H, dt, c, cs, 3); if (_cn.length) _cn.push(c); continue; }   // (the cars behind follow it: they don't pass it)
       }
       cs.pb = b;
       // (the SC on its way out, user 2026-10-20: everyone runs to the SC delta - shown on the HUD as the VSC's, judged - until
       // it is on the track; this gives it the time to come out ahead of the leader. Before: no delta (2026-10-20 a.m.), and
       // before that a hidden one)
       if (!on && rc.sp === 1) { cs.sm = 1; cs.sa = -2; if (cs.iz) izSet(G, rc, H, c, cs, 0); scDelta(G, race, rc, Lo, H, dt, c, cs); continue; }
-      if (rc.sp === 1 && !rc.pick && first && lp && c !== lp && b < WAVE_R && R.dist < lp._race.dist - 30) {   // (before the pick-up: not the leader right behind the SC, waved past)
+      if (rc.sp === 1 && !px && !rc.pick && first && lp && c !== lp && b < WAVE_R && R.dist < lp._race.dist - 30) {   // (before the pick-up: not the leader right behind the SC, waved past)
         cs.sx = N; cs.sxA = 0; cs.sm = 3;
         rc.log.push([+t.toFixed(2), 'wave', -1, c.id]);
         H.emit(G, { type: 'rcWave', car: c });
         continue;
       }
-      const gap = b - prevB;
+      const gap = b - prevB, gapQ = _cn.length ? b - _cn[_cn.length - 1]._scB : b;   // (gapQ: to the queue's last car, one that owes it the place too: in the queue)
       let m;
       if (rc.sp === 3) m = c.lap > cs.rL || (lp && c === lp && cs.rx) ? 0 : 6;
-      else if (rc.sp === 2 && first) m = 4;
-      else if (gap <= Q_JOIN || (cs.sm === 2 && gap <= Q_LEAVE) || cs.sq === N) m = 2;   // (in the queue: it follows, however far back)
+      else if (rc.sp === 2 && first && !px) m = 4;
+      else if (gapQ <= Q_JOIN || (cs.sm === 2 && gapQ <= Q_LEAVE) || cs.sq === N) m = 2;   // (in the queue: it follows, however far back)
       else if (cs.sm === 5 || rc.sp === 2) m = 5;   // (the restart: no delta for anyone)
       else m = 1;
       if (rc.sp === 1 && first && c === lp && m === 2 && !rc.pick) { rc.pick = 1; rc.pkT = t; rc.log.push([+t.toFixed(2), 'pick', -1, c.id]); }
       cs.gT = (prevId === -1 ? 3 + 2 * rnd(race, c.id, 90 + N) : 2 + 1.5 * rnd(race, c.id, 80 + N)) * CL;   // (behind the SC: a longer gap; + 0.3 s of travel: aiSc)
       scZone(G, race, rc, Lo, H, dt, c, cs, m);
       if (m === 2) {
-        cs.sq = N; cs.wq += dt;
+        if (!px) cs.sq = N; cs.wq += dt;
         if (Math.abs((c.d || 0) - T.raceLine[c.idx >= 0 ? c.idx : T.idxAt(c.s)] - cs.pd) / dt > 0.7) cs.ww += dt;   // (weaving: off the racing line, side to side)
         // (a human more than 10 car lengths behind the car / SC ahead, not closing: a warning, then 5 s)
         const av = prevId === -1 ? V.v : byId[prevId] ? byId[prevId].speed || 0 : 0;
@@ -18178,18 +18183,18 @@ const RaceControl = (() => {
         // player got repeated 5 s: the window ran on whatever held the car back)
         const zq = zoneAt(Lo, c.s), Zi = rc.zi, izq = Zi && ((Zi[zq] | Zi[(zq + 1) % rc.n]) & YY);
         // (2026-10-30: not while lapped cars go through - lapW 1, the queue told not to surge: aiSc's cap)
-        const free = isHuman(c) && rc.sp === 1 && rc.pick && rc.lapW !== 1 && t - (rc.pkT || 0) > Q_F && !izq && !cs.iz && gap > Q_MAX && (c.speed || 0) < av + 1
+        const free = isHuman(c) && !px && !owesNow(c, t) && rc.sp === 1 && rc.pick && rc.lapW !== 1 && t - (rc.pkT || 0) > Q_F && !izq && !cs.iz && gap > Q_MAX && (c.speed || 0) < av + 1
           && (prevId === -1 || (rc.cs[prevId] && rc.cs[prevId].sm === 2 && rc.cs[prevId].sg <= Q_MAX)) && !passerNear(G, c);
         if (!free) { if (cs.qT > 0) cs.qT = 0; cs.qG = gap; }
         else if (gap < (cs.qG == null ? gap : cs.qG) - 3) { cs.qT = Math.min(cs.qT, 0); cs.qG = gap; }   // (closing: a new window)
         else if ((cs.qT += dt) > Q_T) { cs.qT = -Q_RE; cs.qG = gap; offence(G, race, rc, Lo, H, c, zq, 'scq', gap / CL); }
       }
       cs.pd = (c.d || 0) - T.raceLine[c.idx >= 0 ? c.idx : T.idxAt(c.s)];
-      if (prevId === -1) rc.lg = gap;   // (the SC waits for a car falling back behind it)
+      if (prevId === -1 && !px) rc.lg = gap;   // (the SC waits for a car falling back behind it)
       cs.sm = m; cs.sa = prevId; cs.sg = gap;
       // (m 1, catching the SC: no delta, full speed up to the queue - user 2026-10-19; no overtaking still)
       if (rc.sp === 1 && H.vscPit && cs.vp !== rc.vsN && !isHuman(c)) cheapTry(G, race, rc, H, c, cs, R, 'sc');   // (the AI: a cheaper stop? decided once, before its pit entry)
-      prevB = b; prevId = c.id; first = false;
+      if (!px) _cn.push(c);
     }
     // (the SC's lights green while a car is being waved past it)
     if (on && V.li) { let w = 0; for (const c of _ch) { const q = rc.cs[c.id]; if (q.sx === N && !q.sxA) { w = 1; break; } } V.li = w ? 2 : 1; }
@@ -18331,11 +18336,11 @@ const RaceControl = (() => {
   }
   // the SC in the pit lane: the restart (rc.sp 2); the leader goes between the pit entry and 150 m before the line
   function restart(G, race, rc, H) {
-    const T = G.track, L = T.length, P = T.pit, span = T.wrapS(-P.entryS);
+    const T = G.track, L = T.length;
     rc.sp = 2; rc.go = 0; rc.rsLap = race.leaderLap | 0; rc.rev++;
     // (user 2026-10-19: the leader picks its moment - usually in the last sector, by its own personality (p); now and then
     // soon after the lights go out)
-    const lp = leaderOf(race), s3 = T.sectorS && T.sectorS[1] != null ? T.sectorS[1] : 2 * L / 3, u = rnd(race, rc.scN, 73), p = rnd(race, (lp ? lp.id : 0) * 31 + rc.scN, 74);
+    const lp = leaderOf(race, G), s3 = T.sectorS && T.sectorS[1] != null ? T.sectorS[1] : 2 * L / 3, u = rnd(race, rc.scN, 73), p = rnd(race, (lp ? lp.id : 0) * 31 + rc.scN, 74);
     const ls = lp ? lp.s : s3, a0 = Math.min(L - 200, Math.max(s3, ls + 80)), b0 = L - 150;
     rc.goS = rc.fin ? -1 : u < 0.15 ? T.wrapS(ls + 80 + 150 * p) : a0 + (b0 - a0) * Math.pow(p, 0.8) * (0.4 + 0.6 * u);
     for (const c of G.cars) { const cs = rc.cs[c.id]; if (cs) { cs.rL = c.lap | 0; cs.rx = 0; cs.kb = 0; cs.kbM = 0; cs.kbE = 0; if (cs.lpd === rc.scN) { cs.lw = 0; if (cs.sx === rc.scN && !cs.sxA) cs.sx = 0; } } }   // (a lapped car still waiting / not past the SC yet: back in the order, user 2026-10-30)
@@ -18347,7 +18352,7 @@ const RaceControl = (() => {
     const t = race.t, L = G.track.length;
     rc.sp = 3; rc.rsT = t; rc.rev++;
     for (let z = 0; z < rc.n; z++) rc.gT[z] = t + 8;
-    const lp = leaderOf(race);
+    const lp = leaderOf(race, G);
     if (lp) rc.cs[lp.id].rx = 1;
     if (rc.scL >= 2) for (const c of G.cars) {
       const cs = rc.cs[c.id], R = c._race;
@@ -18428,7 +18433,7 @@ const RaceControl = (() => {
     rc.log.push([+race.t.toFixed(2), 'scTgt', k, Math.round(best)]);
   }
   function scWait(G, race, rc, Lo, V, r, dt) {
-    const T = G.track, L = T.length, lp = leaderOf(race);
+    const T = G.track, L = T.length, lp = leaderOf(race, G);
     if (!lp) { V.wS = 0; return; }
     const vq = Math.max(0.5, rc.vq || 1), vr = Math.max(8, T.raceSpeed[lp.idx >= 0 ? lp.idx : T.idxAt(lp.s)] * vq), e = Math.min(1, dt / SW_E);
     if (rc.scPN !== rc.scN) { scTarget(G, race, rc, Lo, V, false); rc.lpK = 1; rc.lpV = lp.speed || 0; }
@@ -18851,11 +18856,36 @@ const RaceControl = (() => {
   // every pass in a yellow zone is logged ('rcPass'); a human driver gets a give-the-place-back order (then 5 s). The AI does
   // not attack there (ai.js); an AI pass that still happens (the start, a mistake ahead) is not penalised.
   // a car may pass one that has a problem: stopped / slow / off / spinning / in the pit lane / retired / in an incident
+  // (user 2026-12-31) a car let go at the limiter's end but not yet across the pit exit line (track.pit.exitS; R.pxEnd: Race.release)
+  function exitRoad(G, c) {
+    const R = c._race, P = G.track.pit;
+    if (!R || !P || R.pit || R.pxEnd == null || R.lastPitExitDist == null) return false;
+    return R.dist < R.pxEnd && R.dist > R.lastPitExitDist - 5 && R.pxEnd - R.lastPitExitDist < G.track.wrapS(P.exitS - P.entryS) + 5;
+  }
+  const pitSide = (G, c) => { const R = c._race; return !!(c.inPitLane || (R && (R.pit || R.preLane)) || exitRoad(G, c)); };   // (anywhere from the entry road to the pit exit line)
+  // places a human took under the VSC / SC and still holds: rc.np = { his id: [ids of the cars he passed] } (judgePasses; also with
+  // the penalties off, and after the give-back's time ran out): those cars may go by again whenever he is slower than they may be
+  const YIELD_T = 10;   // (s after a give-back order: slow on purpose, not judged for falling back in the queue)
+  const owesNow = (Y, t) => !!(Y._race && Y._race.gb && Y._race.gb.some(o => o.kind === 'place' && t - o.t0 < YIELD_T));
+  function owes(rc, Y, by) {
+    const L = rc && rc.np && rc.np[Y.id], g = Y._race && Y._race.gb;
+    return !!((L && L.indexOf(by.id) >= 0) || (g && g.length && g.some(o => o.kind === 'place' && o.to === by)));
+  }
+  function owedStep(G, race, rc) {   // (given back, one of the two in the pits / out, or green: forgotten)
+    if (!rc.np) return;
+    if (!(rc.vs || rc.sp)) { rc.np = null; return; }
+    for (const id in rc.np) {
+      const Y = G.cars.find(c => c.id === +id);
+      const L = !Y || Y.dnf || Y.finished || pitSide(G, Y) ? [] : rc.np[id].filter(k => { const c = G.cars.find(x => x.id === k); return c && !c.dnf && !c.finished && !pitSide(G, c) && c._race.dist < Y._race.dist + 0.3; });
+      if (L.length) rc.np[id] = L; else delete rc.np[id];
+    }
+  }
   function passOK(G, Y, rc, by) {
     const T = G.track, R = Y._race;
     rc = rc || (G.race && G.race.rc);
     const sc = !!(rc && rc.sp && rc.sp < 3);   // (user 2026-10-20, the SC: no passing a car just out of the pits once it is back on the track, nor one slowing for the pit entry before it is in it (SC line 1))
-    if (!R || Y.dnf || Y.retired || Y.kinematic || Y.finished || Y.inPitLane || R.pit || R.preLane || Y.aiPitOut || (!sc && R.lastPitExitDist != null && R.dist - R.lastPitExitDist < 300)) return true;   // (just out of the pits: may be passed)
+    if (!R || Y.dnf || Y.retired || Y.kinematic || Y.finished || pitSide(G, Y)) return true;   // (user 2026-12-31, VSC and SC, every car: ahead of the cars on the track only from the pit exit line on, not from the limiter's end; before: the VSC 300 m from the limiter, the SC at once from it)
+    if (by && owes(rc, Y, by)) return true;   // (it passed this car under the VSC / SC: the place is there to be taken back)
     if (Y.wantPit && R.nextEntry - R.dist < (sc ? 25 : 500)) return true;   // (slowing for the pit entry)
     const i = Y.idx >= 0 ? Y.idx : T.idxAt(Y.s);
     if (by && rc && rc.sp && scFree(G, rc, by)) return true;   // (the SC: waved / lapped through, pitting before SC line 1, across the restart line)
@@ -18874,26 +18904,29 @@ const RaceControl = (() => {
     if (R && (R.preLane || by.wantPit) && Lo.sc1 != null) { const to = G.track.deltaS(by.s, Lo.sc1); if (to > 0 && to < 600) return true; }
     return false;
   }
+  const MERGE_M = 60;
   function yellowAt(rc, Lo, s) { return rc.zf[zoneAt(Lo, s)] & 3; }
   function prevPos(race, pp) { const o = race.order; for (let k = 0; k < o.length; k++) pp[o[k].id] = k; }
   function judgePasses(G, race, rc, Lo, H) {
     const ev = G.events, pp = rc.pp || (rc.pp = {});
+    owedStep(G, race, rc);
     if (!ev || !(rc.vs || rc.sp)) { prevPos(race, pp); return; }   // (the VSC / SC: no overtaking anywhere; under yellow overtaking is allowed, user 2026-10-18)
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
       if (e.type !== 'posChange' || e._rc || !(e.to < e.from)) continue;
       e._rc = true;
       const c = e.car;
-      if (!c || !c._race || c.inPitLane || c._race.pit || c.finished || c.aiPitOut || (rc.cs[c.id] && rc.cs[c.id].ic) || (c._race.lastPitExitDist != null && c._race.dist - c._race.lastPitExitDist < 150)) continue;   // (out of the pits: the merge)
+      if (!c || !c._race || c.inPitLane || c._race.pit || c.finished || c.aiPitOut || (rc.cs[c.id] && rc.cs[c.id].ic) || exitRoad(G, c) || (c._race.pxEnd != null && c._race.dist >= c._race.pxEnd && c._race.dist - c._race.pxEnd < MERGE_M)) continue;   // (on the exit road, and MERGE_M m past its line: two cars level there sort themselves out)
       for (let q = e.to; q < e.from && q < race.order.length; q++) {
         const Yc = race.order[q];
         if (!Yc || Yc === c || (Yc.dnf && !Yc.finished) || !(pp[Yc.id] < pp[c.id]) || passOK(G, Yc, rc, c)) continue;   // (a retired car keeps its place until passed, Race aheadOf: no pass)   // (it was ahead of c a step ago: a car ahead retiring / pitting moves c up, no pass)
         const sc = rc.sp && (rc.sp < 3 || (rc.cs[c.id] && rc.cs[c.id].sm === 6));   // (the SC; after the green: not across the line yet)
         if (!rc.vs && !sc) continue;
-        if ((Yc.giveBack && Yc.giveBack.to === c) || (c._race.gb || []).some(o => o.to === Yc)) continue;   // (a place handed back / owed already)
+        if (owes(rc, Yc, c) || (c._race.gb || []).some(o => o.to === Yc)) continue;   // (a place handed back / owed already)
         const z = zoneAt(Lo, c.s);
         rc.log.push([+race.t.toFixed(2), 'pass', z, c.id * 100 + Yc.id]);
         H.emit(G, { type: 'rcPass', car: c, other: Yc, zone: z, turn: Lo.zones[z].turn });
+        if (isHuman(c)) { const N = rc.np || (rc.np = {}), q = N[c.id] || (N[c.id] = []); if (q.indexOf(Yc.id) < 0) q.push(Yc.id); }
         if (race.pen && race.pen.adv && isHuman(c)) H.giveBack(G, race, c, { kind: 'place', to: Yc, turn: Lo.zones[z].turn, win: race.pen.adv.passWin, sec: 5, reason: rc.vs && !rc.scH ? 'Overtaking under the VSC' : rc.vs ? 'Overtaking under the safety car' : rc.sp >= 2 ? 'Overtaking before the restart line' : 'Overtaking under the safety car' });
       }
     }
@@ -19545,7 +19578,7 @@ const RaceControl = (() => {
   // wrecked) s a segment, by the barrier crew + a truck (KJ.fix) -> the incident's VSC / SC / red flag (BAR_RED s). (user 2026-10-30:
   // no repair in the race any more - barScan only drops tiny dents; a red flag for another reason repairs them all: suspend / qGreen)
   const BK = { none: 0, concrete: 1, armco: 2, tyres: 3, tecpro: 4 };
-  const BAR_SEG = 4, BAR_TAU = 0.35, BAR_SETTLE = 1, BAR_RED = 300, BAR_NEAR = 40, BAR_MIN = 0.03;
+  const BAR_SEG = 4, BAR_TAU = 0.35, BAR_RED = 300, BAR_NEAR = 40, BAR_MIN = 0.03;
   const BP = [null, null,
     { A: 1200, dmax: 0.35, keep: 0.85, ab: 0.8, v0: 6, rep: 0.1, w0: 40, wk: 350, wb: 90 },   // armco: bends a little, stays bent
     { A: 420, dmax: 0.7, keep: 0.5, ab: 0.55, v0: 5, rep: 0.2, w0: 15, wk: 110, wb: 60 },     // tyre wall
@@ -19665,58 +19698,10 @@ const RaceControl = (() => {
   }
   // scan: a dent too small to see goes. (user 2026-10-30: a damaged / wrecked barrier is no race-control event - no incident,
   // no flag, no VSC / SC / red flag, no repair job: it stays pushed back until a red flag for another reason (suspend / qGreen
-  // repair every barrier). Before: a settled stretch keeping >= BP.rep m -> incident 'barrier' + the barrier crew's job (barFix))
+  // repair every barrier))
   function barScan(G, race, rc, Lo, H, fk) {
     const t = race.t;
     for (let j = rc.bar.length - 1; j >= 0; j--) { const e = rc.bar[j]; if ((e.r1 && t >= e.r1) || (!e.o && e.k < BAR_MIN && t - e.t >= 3)) { rc.bar.splice(j, 1); rc.brv++; rc.rev++; } }   // (repaired / a dent too small to see)
-  }
-  function barFix(G, race, rc, Lo, H, fk) {   // (unused since 2026-10-30: the old repair incident + job)
-    const T = G.track, t = race.t, B = bars(T);
-    const need = x => !x.o && t - x.t >= BAR_SETTLE && (x.k >= BP[B.seg[x.g].k].rep || x.b);
-    for (const e of rc.bar) {
-      if (!need(e)) continue;
-      const S = B.seg[e.g], E = rc.bar.filter(x => need(x) && B.seg[x.g].side === S.side && Math.abs(T.deltaS(S.c, B.seg[x.g].c)) <= BAR_NEAR);
-      let sm = 0; for (const x of E) sm += T.deltaS(S.c, B.seg[x.g].c);
-      const s = T.wrapS(S.c + sm / E.length);
-      let lo = 0, hi = 0; for (const x of E) { const u = T.deltaS(s, B.seg[x.g].c), h = B.seg[x.g].len / 2; lo = Math.min(lo, u - h); hi = Math.max(hi, u + h); }
-      const o = { id: ++rc.seq, car: null, kind: 'barrier', zone: zoneAt(Lo, s), s, d: S.side * wallD(T, s, S.side), side: S.side, lvl: LV.yy, want: LV.vsc,
-        why: W.barrier, white: false, slip: false, t0: t, until: null, est: 0, by: e.c != null ? e.c : -1 };   // (by: the car that hit it)
-      rc.inc.push(o);
-      for (const x of E) x.o = o.id;
-      let work = 0; for (const x of E) { const P = BP[B.seg[x.g].k]; work += P.w0 + P.wk * x.k + (x.b ? P.wb : 0); }
-      work *= 0.85 + 0.3 * rnd(race, o.id, 42);
-      const J = fixJob(G, race, rc, Lo, o, work, hi - lo);
-      if (J) { o.est = J.clr - t; o.clr = J.clr; o.job = J.id; }
-      else { o.est = 60 + work; o.clr = t + o.est; }
-      for (const x of E) { x.r0 = o.clr - work; x.r1 = o.clr; }
-      // (2026-10-19, AI crashes: a stretch well clear of the track - ESC[3], the old VSC distance - is repaired under a double yellow)
-      o.want = barFar(T, Lo, s, S.side, fk) ? LV.yy : o.est > BAR_RED + 60 / fk - 60 ? LV.red : o.est >= 100 + 20 / fk ? LV.sc : LV.vsc;
-      rc.brv++; rc.rev++;
-      rc.log.push([+t.toFixed(2), 'barrier', o.zone, o.want]);
-    }
-  }
-  // the barrier crew's truck from its depot: the service road behind the wall to the stretch, the repair (the crew at the
-  // barrier: n 4), back; it starts after a car's job at the same place (the car out of the barrier first)
-  function planFix(T, Lo, race, rc, o, di, work, span) {
-    const D = Lo.dep[di], sd = o.side, s = o.s, r = rnd(race, o.id, 43 + di);
-    const J = newJob(race, rc, o, KJ.fix, null, sd, -1, di, 0);
-    J.n = 4; J.cs = s; J.cd = o.d; J.fs = span;
-    ph(J, M.WAIT, 8 + 6 * r, D.s, D.d);
-    if (D.side !== sd) go(T, J, M.GO, MV.off, 3, D.s, D.d, D.s, sd * (gwAt(T, D.s, sd) + ROAD));   // (the depot across the track: over it)
-    ph(J, M.ROAD, Math.abs(T.deltaS(D.s, s)) / MV.road + 2, D.s, ROAD, s, ROAD);
-    ph(J, M.WORK, work, s, sd * (gwAt(T, s, sd) + ROAD));
-    J.ci = J.P.length - 1;
-    ph(J, M.ROAD, Math.abs(T.deltaS(s, D.s)) / MV.road + 2, s, ROAD, D.s, ROAD);
-    return J;
-  }
-  function fixJob(G, race, rc, Lo, o, work, span) {
-    const T = G.track, seq = rc.jseq, C = [];
-    Lo.dep.forEach((D, k) => { if (D.kind === 'truck') C.push(planFix(T, Lo, race, rc, o, k, work, span)); });
-    for (const J of C) J.id = seq + 1;
-    rc.jseq = seq;
-    let after = race.t;
-    for (const J of rc.jobs) if (J.car >= 0 && J.side === o.side && Math.abs(T.deltaS(J.cs, o.s)) < BAR_NEAR + 10) after = Math.max(after, J.clr);
-    return assign(rc, C, after);
   }
   // multiplayer: [brv, [g, p, k, t, b, o, r0, r1, ...]] | 0; a client keeps its own pushes of the last 1.5 s until the server has them
   function barPack(rc) {
@@ -19814,7 +19799,7 @@ const RaceControl = (() => {
       h0: a[9], hf: a[10], vh: a[11], cs: a[12], cd: a[13], fs: a[14], fd: a[15], end: a[16], clr: a[17], P: a[18] || [], hw: a[19] != null ? a[19] : -1, pk: 1e9, parked: 2, inc: 0 }));   // (drawn only: the server moves the cars)
   }
 
-  return { create, step, preRain, preRed, PRE_T, force, endNow, devYellow, layout, zoneAt, turnAt, clean, effLevel, aiFlag, passOK, ahead, panelState, pack, unpack,
+  return { create, step, preRain, preRed, force, endNow, devYellow, layout, zoneAt, turnAt, clean, effLevel, aiFlag, passOK, pitSide, exitRoad, owes, ahead, panelState, pack, unpack,
     actors, stopInput, jobInfo, obstacles, bluePanels, aiVsc, vscV, delta, deltaView, ownStep, F: { Y, YY, SLIP, WHITE, GREEN }, LV, BUILT, DEF, WHY, AI_SLOW, KJ, GAP_W, carWhy, hitWatch, isMech: mechWhy,
     VSC_K, VSC_PIT, OB_V, OB_LAT, OB_T0, DY_V,
     aiSc, scOb, inQueue, passerNear, scInfo, vehicles, doctor, mcGrid, mcOut, MC_VMAX, solidLocal, gripLocal, setPark, parkSpot: T => (T && T.pit ? layout(T).spot : null), postClear, contactK, restartPh, vprof, scLine, CL, Q_MAX, PASS_K, PASS_K3, SC_K, SC_PIT, GRIP_DROP, RS_K,
@@ -20472,7 +20457,7 @@ const AI = (() => {
       return false;
     }
     wetSet(car); wxSet(G, car);
-    const V = pfSpeeds(Q, car, G), u = clamp(pf.x / Math.max(0.5, j + 1 < Q.n ? Q.D[j + 1] - Q.D[j] : 2), 0, 1), jn = Math.min(Q.n - 1, j + 1), jv = Math.min(Q.n - 1, j + Math.round(v * 0.05 / PF.step));
+    const V = pfSpeeds(Q, car, G), jv = Math.min(Q.n - 1, j + Math.round(v * 0.05 / PF.step));
     let vT = V[jv], aFF = jv + 1 < Q.n && V[jv + 1] < V[jv] ? (V[jv] * V[jv] - V[jv + 1] * V[jv + 1]) / (2 * Math.max(0.5, Q.D[jv + 1] - Q.D[jv])) : 0;
     if (!pf.out && car._race && car._race.pitSpd && Q.U[j] > Q.uE - 60) vT = Math.max(vT, CFG.race.pitSpeedLimit + PF.spd);   // (the rare speeding at the line, Race's draw)
     if (b.rcV > 0 && !pf.out && Q.U[j] < 0) vT = Math.min(vT, b.rcV * RaceControl.vscV(G, car.idx >= 0 ? car.idx : 0));
@@ -21963,6 +21948,7 @@ const AI = (() => {
     const onStr = toBrk > 0 && Math.abs(A.lk[idx]) < 1 / 450;
     b.strOpen = onStr && toBrk > 40; b.vLimAdd = 0;
     let ah = null, ahDs = 1e9, bh = null, bhDs = -1e9, lapper = null, lapDs = -1e9, near = false, lapAh = null, lapAhDs = 1e9;
+    const neuOn = !!(b.rcF & 1) && !!(G.race.rc.vs || G.race.rc.sp) && !b.pitIn && !b.pitOut && !car.inPitLane;   // (no overtaking, the VSC / SC - not the red flag, everyone into the lane)
     let tgDs = null, bkDs = null;   // (blue flags: m to the car I am unlapping / backing off from, null = out of sight)
     // (cut: m before the braking point an unlap is clear by; ub: m to that braking point - the corner list's or the plan's
     // first real slowdown, not its straight-line cap: an unlapping car is above that on the tow / boost)
@@ -22014,7 +22000,9 @@ const AI = (() => {
         }
       }
       // (an AI car still on the pit exit road behind its white line is nobody to attack, defend against or yield to)
-      const inLane = o.aiPitRoad && behindLine(A, o.s, o.d);
+      // (user 2026-12-31: under the VSC / SC the same for any car, the player's too, from the entry road to the pit exit line: only
+      // there is it ahead of me on the track - before, the field queued behind the player as soon as the limiter let him go)
+      const inLane = (o.aiPitRoad && behindLine(A, o.s, o.d)) || (neuOn && RaceControl.pitSide(G, o));
       if (ds > 0 && ds < ahDs && !inLane) { ah = o; ahDs = ds; }
       if (ds < 0 && ds > bhDs && !inLane) { bh = o; bhDs = ds; }
       // (not the car I am unlapping, nor the one I just unlapped: half a lap without blue flags for it)
@@ -22079,6 +22067,9 @@ const AI = (() => {
           if (stl && v > lim + 0.3) b.stBr = 1;   // (a real stop behind it: the coasting below rolled on into its tail at walking pace)
           // only a car that is really braking hands its deceleration on (one merely lifting = follow by coasting)
           if (lim < b.vLim) { b.vLim = lim; b.vLimA = o.aLong < (b.rsPh ? -2.5 : -6) || (o.brake || 0) >= 0.15 ? -o.aLong : 0; b.vLimCar = o; b.vLimAdd = add; b.vLimDs = ds; }
+          // (user 2026-12-31: a car coming out of the pits under the VSC / SC, slow, across my line - I don't queue behind it before the
+          // pit exit line, so a real brake down to the limit, no coasting: ran into the player at 14 km/h more, Singapore)
+          if (neuOn && inLane && b.vLimCar === o && v > b.vLim) b.vLimA = Math.max(b.vLimA, 1);
           // (P.emBrk: about to run into it - in my path, closing, under emBrk s to its tail: full braking (the friction circle's),
           // no coasting. Following close, a car lifting into a hairpin / braking zone was followed by a coast and a soft brake
           // and run into at 40-90 km/h more: Montreal's hairpin, Silverstone)
@@ -22246,14 +22237,15 @@ const AI = (() => {
       if (b.atk && b.atk !== ah) { b.atk = null; b.atkEnd = 5; }
       // race control (racecontrol.js): no overtaking under yellow flags (a car with a problem may be passed); an attack not
       // yet alongside is called off
-      const rcNo = (b.rcF & 1) && (!RaceControl.passOK(G, ah, null, car) || (P.rcAtkEnd && !(ah.offTrack || ah.speed < 8)));   // (P.rcAtkEnd: under the VSC / SC / red flag only a car really in trouble - stopped / spinning / off / crawling - is attacked: race control's 'slow' (a car braking hard for the SC queue) let one be attacked from 60 m at +90 km/h, rc_test)   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
+      // (it owes me the place, Race: car.giveBack - it is letting me by: go for it wherever, no backing out; under the VSC / SC every
+      // car it passed there, RaceControl.owes: before 2026-12-31 the 'no overtaking' rule won and the place was never taken back)
+      const owed = !!(ah.giveBack && ah.giveBack.kind === 'place' && ah.giveBack.to === car) || !!((b.rcF & 1) && RaceControl.owes(G.race.rc, ah, car));
+      const rcNo = (b.rcF & 1) && !owed && (!RaceControl.passOK(G, ah, null, car) || (P.rcAtkEnd && !(ah.offTrack || ah.speed < 8)));   // (P.rcAtkEnd: under the VSC / SC / red flag only a car really in trouble - stopped / spinning / off / crawling - is attacked: race control's 'slow' (a car braking hard for the SC queue) let one be attacked from 60 m at +90 km/h, rc_test)   // (the VSC / SC / red flag: 1 / 3; under yellow overtaking is allowed, user 2026-10-18)
       // (P.rcAtkEnd: any attack, level or not - back in behind (no passing under the VSC / SC / red flag); before (to 2026-12-12)
       // only one still a half-length behind ended: an attack level with its car ran on and passed under the SC - more of them
       // with the closer following / the attack rules of 2026-12-12, rc_test)
       if (rcNo && b.atk === ah && (ahDs > LEN * 0.5 || P.rcAtkEnd)) { if (ahDs <= LEN * 0.5) b.vLim = Math.min(b.vLim, Math.max(6, ah.speed - 2)); b.atk = null; b.atkCool = 1; b.atkEnd = 18; }
       const lappedAhead = !qm && ah.raceDist != null && myRD > ah.raceDist + L * 0.5;
-      // (it owes me the place, Race: car.giveBack - it is letting me by: go for it wherever, no backing out)
-      const owed = !!(ah.giveBack && ah.giveBack.kind === 'place' && ah.giveBack.to === car);
       // blue flags: a car lapping me (stopped / spinning: lapStop, just a car to get round) is never attacked: no late braking,
       // no inside line. Unlapping it (b.ulOK: it has been crawling for 3 s; b.ulFast: genuinely slower, blueWatch): a clean
       // pass on a straight only - both cars on the track and on their lines, from the tow with Straight mode / boost, out a
@@ -22359,7 +22351,13 @@ const AI = (() => {
           const lb = atkCraft(b), defInside = Math.sign(ah.d - car.d) === cn.dir && ahDs > 0 && Math.abs(ah.d - car.d) > 1.2;
           if (toBrk < 160 && !unlisted && !lapsMe && !qm && ahDs < LEN * lb.reach && (b.atkSide === cn.dir || ahDs < LEN * 0.5) && !defInside) { b.lateBrk = 1 + lb.late * clamp((cn.vMin - 18) / 22, 0.35, 1); b.lateCap = lb.cap * (b.adaptive ? 1 : Math.max(1, b.brkP / P.brk)); }   // (hairpins / chicanes: a third; the cap scales with the car's own braking envelope, brkP: before (to 2026-10-11) Extreme's 0.98 sat under the ~1.07 the defender brakes at in clean air)
           const odp = ah.d + ah.speed * Math.sin(wrapA(ah.h - A.th[ah.idx >= 0 ? ah.idx : 0])) * 0.6;
-          const room = b.atkSide > 0 ? (hw - EDGE) - (odp + SEP) : (odp - SEP) + (hw - EDGE);
+          let room = b.atkSide > 0 ? (hw - EDGE) - (odp + SEP) : (odp - SEP) + (hw - EDGE);
+          // (user 2026-12-31: a car letting me by moved over to the side I had picked: the open side instead - before, stuck behind
+          // it with nowhere to go, both slower and slower)
+          if (owed && b.atkPh === 2 && ahDs > LEN * 0.8 && room < 0.3) {
+            const r2 = b.atkSide > 0 ? (odp - SEP) + (hw - EDGE) : (hw - EDGE) - (odp + SEP);
+            if (r2 > room + 0.6) { b.atkSide = -b.atkSide; room = r2; offT = oRel + b.atkSide * (SEP + 0.5 + 0.4 * hg); }
+          }
           // its space: still behind its middle and it is coming across (defending / turning in) -> back out, tuck in behind
           const across = b.atkSide * ah.speed * Math.sin(wrapA(ah.h - A.th[ah.idx >= 0 ? ah.idx : 0]));
           // (also squeezed: no room left between it and the edge / wall while not yet ahead)
@@ -22870,7 +22868,7 @@ const AI = (() => {
       return false;
     }
     b.yieldOn = true; b.bfT += dt;
-    const str = toBrk > 0 && Math.abs(A.lk[idx]) < BF.k, ln = lineAt(A, car.s, b.kw), lane = b.bfSide * (A.hw[idx] - BF.m);
+    const str = toBrk > 0 && Math.abs(A.lk[idx]) < BF.k, ln = lineAt(A, car.s, b.kw);
     if (!b.bfMv) {
       const tLift = (-fDs + LEN + 6) / Math.max(0.5, F.speed - BF.lift * v), tB = toBrk / Math.max(v, 10);
       if (scQ || (str && tLift < tB - BF.mv) || fDs > -BF.near || (b.bfT > BF.wait && toBrk > BF.anyB)) {
@@ -24765,7 +24763,7 @@ const AI = (() => {
     b.atk = null; b.stuckT = 0; b.beachT = 0;
   }
   return {
-    create, _pitPath: pitPath, PF, drive, relaunch, anticipate, P, _prep: prep, _mk: { MK, plan: mkPlan, corners: mkCorners }, _sbs: SBS, _sbsOf: sbsOf, _vCorner: vCorner, _lineAt: lineAt, _ersMap: ersMap, _ers: ERS, _xPace: X_PACE, _xl: XL, _xlw: XLW, _xlWet: XL_WET, _xlPort: { segs: xlSegs, feats: xlFeats, net: xlNet, table: xlTable, line: xlLine, auto: xlAuto }, get _xlNet() { return XL_NET; }, set _xlNet(n) { XL_NET = n; XL_VER++; }, _xlTracks: XL_TRACKS,
+    create, _pitPath: pitPath, PF, drive, relaunch, anticipate, P, _prep: prep, _mk: { MK, plan: mkPlan, corners: mkCorners }, _sbs: SBS, _vCorner: vCorner, _lineAt: lineAt, _xPace: X_PACE, _xl: XL, _xlw: XLW, _xlPort: { segs: xlSegs, feats: xlFeats, net: xlNet, table: xlTable, line: xlLine, auto: xlAuto }, get _xlNet() { return XL_NET; }, set _xlNet(n) { XL_NET = n; XL_VER++; }, _xlTracks: XL_TRACKS,
     // adaptive difficulty / skill profile (CONTRACT §6b additions)
     observe,                              // main: once per physics step after Race.update (player timing for the skill profile)
     recordPlayerLap,                      // manual whole-lap feed (ignored while observe() is running)
@@ -24840,7 +24838,7 @@ const Race = (() => {
   // causing a collision (collisionFault), track limits / corner cuts (trackLimitsStep), pit speeding and jump starts.
   // Track limits: all four wheels off (kerbs = track) and time gained vs the car's own pace -> a strike; tl.warn warnings,
   // the next one is a tl.sec penalty; a clear cut (gain > tl.cut s) is an immediate one
-  const TL_WARN = CFG.penalties.standard.tl.warn, TYRE_HALF_W = 0.2, TL_WIDE = 2;
+  const TYRE_HALF_W = 0.2, TL_WIDE = 2;
   // the level from the session options: opts.penaltyLevel, else a level name in opts.penalties, else the legacy boolean
   // (false = 'off', default CFG.penalties.def); penalties false (the old switch) always means off
   function penaltyLevel(o) {
@@ -25712,7 +25710,7 @@ const Race = (() => {
       t: 0, phaseT: 0, holdT: U.lerp(R.holdMin, R.holdMax, rnd()),
       order: [], grid: [], leaderLap: 0, fastestLap: null, sessionBestSectors: [null, null, null],
       results: null, resultsFinal: false, resultsT: 0, messages: [],
-      debris: [], debrisN: 0, debrisRev: 0, incidents: [],   // contact damage (damage.js, flag off): pieces on the track; crashes / retirements (race-control hook)
+      debris: [], debrisN: 0, debrisRev: 0, incidents: [],   // contact damage (damage.js): pieces on the track; crashes / retirements (race-control hook)
       wearRefK: track.wearRefDist > 0 && track.raceLaps > 0 && track.length > 0 ? track.wearRefDist / (track.raceLaps * track.length) : 1,
       difficulty, tyreWear, wearScale: WEAR_SCALE[tyreWear], twoCompound: !!opts.twoCompound, twoCompoundActive: false,
       penalties: true, penaltyLevel: 'standard', pen: null, pitTolKmh: PIT_TOL_KMH, wet, gridMode, quali: null, driverNames: null,
@@ -26651,7 +26649,6 @@ const Race = (() => {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   const invActive = race => !!(race && race.inv && race.inv.on) && race.mode !== 'timetrial' && !qLike(race) && race.phase !== 'quali' && race.phase !== 'finished' && !race.attract;
-  const secN = car => (car._race && car._race.secN) | 0;
   // sectors driven, with the part of the one it is in (user 2026-10-30: a case opens / is decided anywhere in a sector, not
   // on its lines): the lines crossed + the share of the current sector from its last line to the next
   function secF(G, car) {
@@ -29408,10 +29405,10 @@ const Race = (() => {
       try { return { lapTimeEst: track.length / Math.max(20, vAvg * diff.pace * 0.97), pitLossEst: estimatePitLoss(track, diff.pace * 0.97, pitGeometry(track)) }; }
       finally { CFG.race.pitLimTrack = was; }
     },
-    REL, _startPit: (G, car, u) => startPit(G, G.race, car, u, car.isPlayer), _releaseRisk: (G, car) => { const ps = car._race && car._race.pit; return ps ? Object.assign({}, releaseRisk(G, car, ps)) : null; },   // (tests; HUD: car.pitHold / pitHoldBy / pitHoldT)
+    REL, _startPit: (G, car, u) => startPit(G, G.race, car, u, car.isPlayer),   // (tests; HUD: car.pitHold / pitHoldBy / pitHoldT)
     invPack, invUnpack,   // investigations (penalise): the open cases for multiplayer clients (server -> info r.inv)
     INV: { OVER: INV_OVER, LAPS: INV_LAPS, SLOW: INV_SLOW, rnd: invRnd, active: invActive, secF, pen: (G, car, ev, sub, oth, o) => penalise(G, G.race, car, ev, sub, oth, o), BT_SEC },   // (tests: a penalty through penalise)
-    PIT_TOL_KMH, TL_WARN, collisionFault, turnLabel, wheelsOff,   // (HUD pit-speed colour; tests; wheelsOff(track, car): all four wheels beyond the white line)
+    PIT_TOL_KMH, collisionFault, turnLabel, wheelsOff,   // (HUD pit-speed colour; tests; wheelsOff(track, car): all four wheels beyond the white line)
     sectorFlag,   // sectorFlag(race, car, i, time, storedFlag) -> 'purple' | 'green' | 'yellow' against the current bests (HUD)
     // fastLaneD(G, s) -> the pit lane's fast lane d at s (the cars' own lateral path, beside the dashed line; pit roads
     // included), null off the lane (race control's safety car / medical car drive it, user 2026-10-20)
@@ -29682,7 +29679,7 @@ const DevTools = (() => {
     return no('?');
   }
 
-  return { OPS, KEY, WXS, apply, local, step, wxSet, wxState, armSpin, get busy() { return armed.length > 0; }, _armed: armed };
+  return { OPS, KEY, apply, local, step, wxSet, wxState, get busy() { return armed.length > 0; } };
 })();
 
 ;
@@ -29757,7 +29754,7 @@ const Quali = (() => {
   const COL = { off: null, lenient: { places: 0, again: 2, big: 2 }, standard: { places: 3, big: 3 }, strict: { places: 3, big: 5 } };
   const QP = { out: 0.78, cool: 0.7, in: 0.7 };           // AI pace caps on slow laps (car.qPace -> ai.js cool-down speeds)
   const TURN = 30;                                        // s in the garage between two runs (at least; shorter in short sessions)
-  const OUT_GAP = 2.5, SPACE = 6;                         // s to the car ahead at the end of an out lap; s between two cars leaving
+  const SPACE = 6;                         // s between two cars leaving
   // spacing (aiTrack, garage): an out / cool lap before a push lap slows (x gapK) from fr of the lap to the last corner while
   // the car ahead (out / cool / push) is within gap s at full pace (raceSpeed time over the distance: the gap the two will
   // have at the line); the garage release waits (until its deadline) for a gap on track at the pit exit: no car on an out /
@@ -31150,9 +31147,6 @@ const Quali = (() => {
     if (m.out) qs.out[m.i] = m.out.slice();
     return true;
   }
-  // client between 'qs' messages: the clock runs on locally (green / break / wait)
-  function clientTick(G, dt) { const qs = G.race && G.race.qs; if (qs && qs.mirror && qs.st !== 'done' && qs.st !== 'flag') { qs.t += dt; qs.clock += dt; } }
-
   // ---------- rewind ----------
   // snapshot: race.qs (no weather objects; the quali weather's scalars) + every car's quali state. canRewind: live, in a
   // session (not in garage mode, a break, done) and not across a flag / session (st or idx changed since s)
@@ -31180,9 +31174,9 @@ const Quali = (() => {
   }
 
   return {
-    PRESETS, IMP, COL, CAL, SPEEDS, collision, format, opts, start, update, frame, garageMode, setSpeed, speed,
+    PRESETS, IMP, COL, CAL, collision, format, opts, start, update, frame, garageMode, setSpeed, speed,
     goOut, returnToGarage, endInLap, skipBreak, ready, cont, simulateRest, finish, classify, status, remaining, humansIn,
-    stateMsg, applyState, mirror, resMsg, applyRes, clientTick, snapshot, restore, canRewind,
+    stateMsg, applyState, mirror, resMsg, applyRes, snapshot, restore, canRewind,
     _int: { expLap, runLap, projPos, inOf, sampleLap, wearF, plan, tlOf, lapSum, timeBack, toModel, handBack, impeding, advanceW, splits, paceOf, offPace, shareAt, held, coolJudge, compPace, setPick, exitClear, aiTrack, laps, lapCounts },   // (tests)
   };
 })();
@@ -31270,8 +31264,6 @@ const Ghost = (() => {
     rec.qt -= lapTime; rec.pt -= lapTime;   // the last poses now straddle t = 0 of the new lap
     return out;
   }
-  function startLap(rec) { rec.n = 0; rec.overflow = false; rec.has = false; }
-
   function createPlayer(lap) { return { lap, out: { x: 0, z: 0, h: 0 }, done: false }; }
   function sample(p, t) {
     const L = p.lap, o = p.out, n = L.n;
@@ -31462,7 +31454,7 @@ const Ghost = (() => {
     return new Set(keys.map(k => (k.endsWith(F1) ? k.slice(0, -F1.length) : k))).size;
   }
 
-  return { DT, KEY, createRecorder, record, finishLap, startLap, createPlayer, sample, serialize, deserialize,
+  return { DT, KEY, createRecorder, record, finishLap, createPlayer, sample, serialize, deserialize,
     profile, timeAt, splits, save, load, clear };
 })();
 
@@ -32590,14 +32582,13 @@ const NetCore = (() => {
   const cleanName = n => String(n == null ? '' : n).replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
 
   return {
-    VERSION, PORT, HZ, MT, STATE_LEN, SNAP_HEAD, SNAP_CAR, RACE_HEAD, RACE_CAR, NEAR, FAR_EVERY, VEH_ID, INTERP, PRED_NEAR, PRED_FAR, MAX_EXTRAP, COMP, OPT, DEF, EMOTES,
-    newState, stateFromCar, writeState, readState, copyState, writeSnapHead, writeSnapCar, readSnap, writeRace, readRace,
-    infoOf, applyInfo, packEvent, unpackEvent, EV_SKIP,
-    makeClock, clockSample, serverNow, makeBuf, bufPush, bufReset, bufSample, extrap,
+    VERSION, PORT, HZ, MT, STATE_LEN, SNAP_HEAD, SNAP_CAR, RACE_HEAD, RACE_CAR, NEAR, FAR_EVERY, VEH_ID, MAX_EXTRAP, COMP, OPT, DEF, EMOTES,
+    newState, stateFromCar, writeState, readState, copyState, writeSnapHead, writeSnapCar, readSnap, writeRace,
+    infoOf, applyInfo, packEvent, unpackEvent,
+    makeClock, clockSample, serverNow, makeBuf, bufPush, bufSample, extrap,
     roomSettings, gridSize, cleanSetups, MAX_CARS, sessionSettings, raceOpts, rcOf, rulesOf, patchRace, towFor, contactFor, ttStep, SOFT, plausible,
     WX_K, raceSeed, wxSeedOf,   // (the room's weather seed: lobby forecast = race weather)
-    createSession, setRoster, aiInput, sessionTick, sessionFrame, onBinary, onMessage, outState, ttEvents, chaseGhost, adopt, latStats, HOLD,
-    toGridClient,   // (qualifying: 'qgrid')
+    createSession, aiInput, sessionTick, sessionFrame, onBinary, onMessage, outState, ttEvents, chaseGhost, latStats, HOLD,
     fmtCode, cleanCode, cleanName,
   };
 })();
